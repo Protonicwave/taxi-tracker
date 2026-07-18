@@ -63,7 +63,8 @@ _(Each session appends its notes here on completion.)_
   `run.bat`, `run-prod.bat`) were deliberately **left out** of this commit.
 - **No secrets staged:** confirmed `app/.env` and `migration/serviceAccountKey.json` are
   git-ignored and untracked.
-- **PR:** _recorded in the follow-up commit below._
+- **PR:** #2 — https://github.com/Protonicwave/taxi-tracker/pull/2 (base `main`, head
+  `fix/instant-tabs`). Diff is exactly the six files above.
 
 **Phase 2 — Verify and deploy (built + deployed 2026-07-18; on-device confirmed by user 2026-07-18):**
 
