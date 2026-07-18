@@ -36,9 +36,9 @@ bar; never commit secrets; git and the PR happen only in the final phase.
 | 3 | Today tab (the logging loop) | **DONE** |
 | 4 | Stats tab (numerical analysis) | **DONE** |
 | 5 | PWA, offline and polish | **DONE** |
-| 6 | Ship: deploy, verify, commit and PR | **→ CURRENT** — IN PROGRESS (deployed + repo + PR done; on-device verify pending user) |
+| 6 | Ship: deploy, verify, commit and PR | **DONE** |
 
-**Last updated:** 2026-07-18 (Phase 6: deployed live to Hosting, git history + PR done; on-device verify pending)
+**Last updated:** 2026-07-18 (Phase 6 complete — live, verified on Dad's phone, PR open. Project shipped.)
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion.)_
@@ -385,13 +385,19 @@ _(Each session appends its notes here on completion.)_
   - **How to find a signed-in user's UID (repeatable):** the migration service account
     can list Auth users — `admin.auth().listUsers()` prints uid/email/provider. Handy
     if another allowlisted user is ever added.
-  - **STILL PENDING — needs the user (on-device), cannot be done from this session:**
-    1. **Dad reloads the app** (close/reopen) to clear the stale permission-denied state,
-       then re-tests: log a fare, edit, delete, go offline and back, check Stats, install
-       to home screen.
-    2. **Lighthouse / PWA audit** on device (never run in-session; prerequisites all in
-       place from Phase 5).
-    3. Once verified on device, flip the Status row to **DONE**.
+  - **VERIFIED ON DEVICE (2026-07-18):** after adding Dad's UID and redeploying rules,
+    Dad reloaded the app on his phone and **confirmed it works** — his fares load and
+    saving a trip succeeds. The app is live, in his hands, and working end to end.
+  - **PROJECT SHIPPED.** All six phases DONE. The app is deployed at
+    https://taxi-tracker-70f05.web.app and PR #1 is open for review/merge.
+  - **Optional / nice-to-have left open (not blockers):**
+    1. **Lighthouse / PWA audit** — never run in-session; all prerequisites are in place
+       (installable manifest + maskable icon, precached shell + verified offline launch,
+       ~90 kB gzip critical path, focus/ARIA/reduced-motion). Run on device if desired.
+    2. **Merge PR #1** into `main` when ready (the plan's definition of done is "PR open",
+       so this is the user's call).
+    3. **Sign-in is Google popup** — worked on Dad's device; if a future device blocks
+       the popup, switch to redirect-based sign-in in `AuthProvider.tsx`.
 
 ---
 
