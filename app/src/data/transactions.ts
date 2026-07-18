@@ -1,0 +1,172 @@
+/**
+ * The single data-access layer for the `transactions` collection. It owns every
+ * Firestore read and write for fares and exposes them as a typed real-time hook
+ * plus add/edit/delete mutations. UI and features import from here and never
+ * touch the Firebase SDK directly.
+ *
+ * Offline behaviour comes for free from Firestore's persistent cache (configured
+ * in `lib/firebase`): mutations update the local cache immediately, the
+ * subscription reflects them at once, and the writes sync when back online. So
+ * `add/edit/delete` are optimistic without any extra client state.
+ */
+import { useEffect, useState } from 'react';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  Timestamp,
+  updateDoc,
+} from 'firebase/firestore';
+import type { QueryDocumentSnapshot } from 'firebase/firestore';
+import { z } from 'zod';
+import { db } from '@/lib/firebase/db';
+import {
+  TRANSACTION_CATEGORIES,
+  TRANSACTION_TYPES,
+  type FareEdit,
+  type NewFare,
+  type Transaction,
+} from '@/domain/transaction';
+
+const COLLECTION = 'transactions';
+const transactionsRef = collection(db, COLLECTION);
+
+/**
+ * Tolerant reader for a stored document. The historical import spans several
+ * generations of messy data, so this accepts what is genuinely usable (and the
+ * mapper drops anything that is not) rather than assuming every legacy row is
+ * pristine. `note` is optional here because older records may lack it.
+ */
+const storedFareSchema = z.object({
+  date: z.string(),
+  amount: z.number().finite(),
+  type: z.enum(TRANSACTION_TYPES),
+  category: z.enum(TRANSACTION_CATEGORIES),
+  createdAt: z.instanceof(Timestamp),
+  note: z.string().optional(),
+});
+
+/**
+ * Firestore snapshot -> domain {@link Transaction}. Returns `null` for a
+ * document that cannot be read as a valid fare, so one bad legacy row never
+ * breaks the whole list. `serverTimestamps: 'estimate'` gives a usable
+ * `createdAt` for a just-written doc whose server timestamp is still pending.
+ */
+function toTransaction(snapshot: QueryDocumentSnapshot): Transaction | null {
+  const parsed = storedFareSchema.safeParse(snapshot.data({ serverTimestamps: 'estimate' }));
+  if (!parsed.success) return null;
+  const stored = parsed.data;
+  return {
+    id: snapshot.id,
+    date: stored.date,
+    amount: stored.amount,
+    type: stored.type,
+    category: stored.category,
+    createdAt: stored.createdAt.toDate(),
+    note: stored.note ?? '',
+  };
+}
+
+export type TransactionsStatus = 'loading' | 'ready' | 'error';
+
+export interface TransactionsState {
+  /** Newest first. Records that failed validation are excluded. */
+  readonly transactions: readonly Transaction[];
+  readonly status: TransactionsStatus;
+  /** Data is being served from the offline cache, not confirmed by the server. */
+  readonly fromCache: boolean;
+  /** There are local writes not yet acknowledged by the server. */
+  readonly pendingWrites: boolean;
+  /** How many stored documents could not be read as valid fares. */
+  readonly droppedCount: number;
+  readonly error: Error | null;
+}
+
+const INITIAL_STATE: TransactionsState = {
+  transactions: [],
+  status: 'loading',
+  fromCache: true,
+  pendingWrites: false,
+  droppedCount: 0,
+  error: null,
+};
+
+/**
+ * Subscribe to all fares live, newest first. Re-renders on every local or
+ * remote change, including offline writes, from Firestore's single snapshot
+ * stream. Aggregation (Stats) runs as pure functions over this array.
+ */
+export function useTransactions(): TransactionsState {
+  const [state, setState] = useState<TransactionsState>(INITIAL_STATE);
+
+  useEffect(() => {
+    const q = query(transactionsRef, orderBy('createdAt', 'desc'));
+    const unsubscribe = onSnapshot(
+      q,
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        const transactions: Transaction[] = [];
+        for (const docSnapshot of snapshot.docs) {
+          const transaction = toTransaction(docSnapshot);
+          if (transaction !== null) transactions.push(transaction);
+        }
+        const droppedCount = snapshot.size - transactions.length;
+        if (import.meta.env.DEV && droppedCount > 0) {
+          console.warn(`[transactions] dropped ${String(droppedCount)} unreadable document(s)`);
+        }
+        setState({
+          transactions,
+          status: 'ready',
+          fromCache: snapshot.metadata.fromCache,
+          pendingWrites: snapshot.metadata.hasPendingWrites,
+          droppedCount,
+          error: null,
+        });
+      },
+      (error) => {
+        setState((previous) => ({ ...previous, status: 'error', error }));
+      },
+    );
+    return unsubscribe;
+  }, []);
+
+  return state;
+}
+
+/**
+ * Log a new fare. Resolves once the write is acknowledged by the server; while
+ * offline the local cache and subscription update immediately and the returned
+ * promise stays pending until the connection returns, so callers should treat
+ * the live subscription — not this promise — as their success signal and use a
+ * rejection only to surface a genuine failure.
+ */
+export async function addFare(fare: NewFare): Promise<void> {
+  await addDoc(transactionsRef, {
+    date: fare.date,
+    amount: fare.amount,
+    type: 'income',
+    category: fare.category,
+    note: fare.note ?? '',
+    createdAt: serverTimestamp(),
+  });
+}
+
+/** Change fields on an existing fare. Only the provided fields are written. */
+export async function editFare(id: string, changes: FareEdit): Promise<void> {
+  const payload: Record<string, string | number> = {};
+  if (changes.amount !== undefined) payload.amount = changes.amount;
+  if (changes.category !== undefined) payload.category = changes.category;
+  if (changes.date !== undefined) payload.date = changes.date;
+  if (changes.note !== undefined) payload.note = changes.note;
+  await updateDoc(doc(db, COLLECTION, id), payload);
+}
+
+/** Remove a fare. */
+export async function deleteFare(id: string): Promise<void> {
+  await deleteDoc(doc(db, COLLECTION, id));
+}
