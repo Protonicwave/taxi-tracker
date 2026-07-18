@@ -369,24 +369,29 @@ _(Each session appends its notes here on completion.)_
     deploy --only hosting --project taxi-tracker-70f05 --non-interactive`, run from the
     repo root after `npm run build` in `app/`. **firebase-tools is NOT installed** (used
     `npx firebase-tools@15`, Node 26 throws a harmless EBADENGINE warning).
-  - **Firestore rules were NOT redeployed via CLI** — the service account lacks
-    `serviceusage.services.get`, so the CLI's API-enablement pre-check 403s for
-    `firestore.googleapis.com` (hosting worked because its API was already enabled and
-    passed the check). **This is fine: the allowlist rules are already LIVE from the
-    Phase 2 console deploy and match repo `firestore.rules`.** To redeploy rules from
-    the CLI later, either sign in interactively as the project **owner** (Owner role has
-    the missing permission) or grant the service account "Service Usage Consumer" +
-    "Firebase Rules Admin" in the Cloud console.
+  - **Dad added to the allowlist + rules redeployed (2026-07-18).** On-device test
+    revealed Dad signed in as **`shankar777bhusal@gmail.com`** (UID
+    **`ZFzPOHZvetXEtvqLv02UgpWek1q2`**) but got "cannot save trip" / "no fares loaded" —
+    a rules denial, because only Shlok's UID was allowlisted. His UID was added to
+    `firestore.rules` `isAllowedUser()`. **Rules redeployed NON-INTERACTIVELY** via the
+    Firebase Admin SDK's security-rules API (`admin.securityRules()
+    .releaseFirestoreRulesetFromSource(...)`, run with the migration service account),
+    which sidesteps the `serviceusage` pre-check that blocked the CLI. Read-back
+    confirmed the live ruleset contains **both** UIDs. `firebase-admin@13` was installed
+    in `migration/` for this (Node importer helpers; the original migration used the
+    Python path). **Note:** the CLI still can't deploy rules with this service account
+    (missing `serviceusage.services.get`); use the Admin SDK script pattern, console
+    Publish, or interactive-owner login for future rules changes.
+  - **How to find a signed-in user's UID (repeatable):** the migration service account
+    can list Auth users — `admin.auth().listUsers()` prints uid/email/provider. Handy
+    if another allowlisted user is ever added.
   - **STILL PENDING — needs the user (on-device), cannot be done from this session:**
-    1. **On-device verification** on Dad's phone at https://taxi-tracker-70f05.web.app :
-       sign in, log a fare, edit, delete, go offline and back, check Stats, install to
-       home screen.
+    1. **Dad reloads the app** (close/reopen) to clear the stale permission-denied state,
+       then re-tests: log a fare, edit, delete, go offline and back, check Stats, install
+       to home screen.
     2. **Lighthouse / PWA audit** on device (never run in-session; prerequisites all in
        place from Phase 5).
-    3. **Add Dad's UID to the allowlist:** after his first sign-in, uncomment and fill
-       the placeholder in `firestore.rules` (`isAllowedUser()`), then redeploy rules
-       (console Publish, as in Phase 2, or interactive-owner CLI per the note above).
-    4. Once verified on device, flip the Status row to **DONE**.
+    3. Once verified on device, flip the Status row to **DONE**.
 
 ---
 

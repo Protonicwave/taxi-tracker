@@ -10,10 +10,9 @@ service cloud.firestore {
     function isAllowedUser() {
       return request.auth != null && request.auth.uid in [
         // Shlok
-        'WQUvN8MwW0SlDL1M7T8Ci4AMS9e2'
-        // Dad — once he has signed in once, add a comma to the line above and
-        // put his UID here on its own line:
-        // , 'PASTE_DADS_UID_HERE'
+        'WQUvN8MwW0SlDL1M7T8Ci4AMS9e2',
+        // Dad (shankar777bhusal@gmail.com)
+        'ZFzPOHZvetXEtvqLv02UgpWek1q2'
       ];
     }
 
