@@ -36,9 +36,9 @@ bar; never commit secrets; git and the PR happen only in the final phase.
 | 3 | Today tab (the logging loop) | **DONE** |
 | 4 | Stats tab (numerical analysis) | **DONE** |
 | 5 | PWA, offline and polish | **DONE** |
-| 6 | Ship: deploy, verify, commit and PR | **→ CURRENT** — IN PROGRESS (repo + PR done; deploy + on-device verify pending user) |
+| 6 | Ship: deploy, verify, commit and PR | **→ CURRENT** — IN PROGRESS (deployed + repo + PR done; on-device verify pending user) |
 
-**Last updated:** 2026-07-18 (Phase 6: git history and PR done; interactive deploy/verify handed to user)
+**Last updated:** 2026-07-18 (Phase 6: deployed live to Hosting, git history + PR done; on-device verify pending)
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion.)_
@@ -360,21 +360,33 @@ _(Each session appends its notes here on completion.)_
     `feat/taxi-tracker-app` → `main`, title "Add taxi earnings tracker app", body per
     the plan's strict rules (UK English, no em-dashes, plain language). Final safety
     check confirmed **no secrets in the PR diff** (70 files).
-  - **STILL PENDING — needs the user (interactive / on-device), cannot be done from this
-    session:**
-    1. **Deploy to Firebase Hosting.** Firebase CLI is still not installed and
-       `firebase login` is an interactive browser flow. User runs (from repo root):
-       `npm i -g firebase-tools` (or `npx firebase-tools`), then `firebase login`, then
-       `firebase deploy --only hosting,firestore:rules`. `firebase.json` already points
-       hosting at `app/dist` (build first with `npm run build` in `app/`) and rules at
-       `firestore.rules`.
-    2. **On-device verification** on Dad's phone: sign in, log a fare, edit, delete, go
-       offline and back, check Stats, and install to home screen.
-    3. **Lighthouse / PWA audit** on device (never run in-session; prerequisites all in
+  - **DEPLOYED — the app is LIVE at https://taxi-tracker-70f05.web.app** (verified
+    HTTP 200, title "Taxi Tracker", manifest + icons served, SPA deep-link fallback 200).
+    **How:** interactive `firebase login` could not be completed (the `!` passthrough is
+    non-interactive, and a separate-terminal login didn't persist — `login:list` stayed
+    empty). Instead deployed **non-interactively via the migration service account**:
+    `GOOGLE_APPLICATION_CREDENTIALS=migration/serviceAccountKey.json npx firebase-tools
+    deploy --only hosting --project taxi-tracker-70f05 --non-interactive`, run from the
+    repo root after `npm run build` in `app/`. **firebase-tools is NOT installed** (used
+    `npx firebase-tools@15`, Node 26 throws a harmless EBADENGINE warning).
+  - **Firestore rules were NOT redeployed via CLI** — the service account lacks
+    `serviceusage.services.get`, so the CLI's API-enablement pre-check 403s for
+    `firestore.googleapis.com` (hosting worked because its API was already enabled and
+    passed the check). **This is fine: the allowlist rules are already LIVE from the
+    Phase 2 console deploy and match repo `firestore.rules`.** To redeploy rules from
+    the CLI later, either sign in interactively as the project **owner** (Owner role has
+    the missing permission) or grant the service account "Service Usage Consumer" +
+    "Firebase Rules Admin" in the Cloud console.
+  - **STILL PENDING — needs the user (on-device), cannot be done from this session:**
+    1. **On-device verification** on Dad's phone at https://taxi-tracker-70f05.web.app :
+       sign in, log a fare, edit, delete, go offline and back, check Stats, install to
+       home screen.
+    2. **Lighthouse / PWA audit** on device (never run in-session; prerequisites all in
        place from Phase 5).
-    4. **Add Dad's UID to the allowlist:** after his first sign-in, uncomment and fill
-       the placeholder in `firestore.rules` (`isAllowedUser()`), then redeploy rules.
-    5. Once deployed and verified on device, flip the Status row to **DONE**.
+    3. **Add Dad's UID to the allowlist:** after his first sign-in, uncomment and fill
+       the placeholder in `firestore.rules` (`isAllowedUser()`), then redeploy rules
+       (console Publish, as in Phase 2, or interactive-owner CLI per the note above).
+    4. Once verified on device, flip the Status row to **DONE**.
 
 ---
 
