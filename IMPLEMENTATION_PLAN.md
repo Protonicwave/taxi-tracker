@@ -36,9 +36,9 @@ bar; never commit secrets; git and the PR happen only in the final phase.
 | 3 | Today tab (the logging loop) | **DONE** |
 | 4 | Stats tab (numerical analysis) | **DONE** |
 | 5 | PWA, offline and polish | **DONE** |
-| 6 | Ship: deploy, verify, commit and PR | **→ CURRENT** — NOT STARTED |
+| 6 | Ship: deploy, verify, commit and PR | **→ CURRENT** — IN PROGRESS (repo + PR done; deploy + on-device verify pending user) |
 
-**Last updated:** 2026-07-18 (Phase 5 complete)
+**Last updated:** 2026-07-18 (Phase 6: git history and PR done; interactive deploy/verify handed to user)
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion.)_
@@ -338,7 +338,42 @@ _(Each session appends its notes here on completion.)_
        needs `npm i -D firebase-tools` + interactive `firebase login` to deploy
        Hosting and redeploy `firestore.rules`, and to **add Dad's UID to the
        allowlist** on his first sign-in.
-- _Phase 6: pending_
+- **Phase 6 (in progress, 2026-07-18):**
+  - **Pre-flight verification (all clean):** `tsc -b`, `eslint --max-warnings 0`,
+    `vitest` (**34 pass**), and `vite build` all green. Build prints **no chunk-size
+    warning** — largest chunk is the lazy `firebase-firestore` at 478 kB (138 kB gzip).
+  - **`.gitignore` hardened + `.gitattributes` added.** Added `migration/__pycache__/`
+    and the two root `setup*.PNG` console screenshots (scaffolding, one exposes the
+    public web config) to `.gitignore`. New `.gitattributes` normalises line endings to
+    LF and marks images binary. **Verified before staging** that `app/.env`,
+    `migration/serviceAccountKey.json`, the setup PNGs, `__pycache__`, `node_modules`
+    and `dist` are all ignored (`git check-ignore`), and that the staged tree contains
+    **no secrets** (only `app/.env.example`, the intended committed template).
+  - **Git history (this machine had no repo — `git init -b main`):** clean two-part
+    history. **`main`** = baseline commit of the pre-existing scaffolding (Firebase
+    config, `migration/`, `daily_logs.csv`, `docs/mockup.html`, the plan). Working
+    branch **`feat/taxi-tracker-app`** = the app itself (`app/` + the Phase 5 icon
+    source SVGs in `docs/`), so the **PR diff is exactly "the app"**. Git identity set
+    locally to Shlok Bhusal <shlokbhusal19@gmail.com>. `gh` is authenticated as
+    **Protonicwave**.
+  - **PR opened:** against `Protonicwave/taxi-tracker`, `feat/taxi-tracker-app` → `main`,
+    title "Add taxi earnings tracker app", body per the plan's strict rules (UK English,
+    no em-dashes, plain language). URL recorded in the closing message to the user.
+  - **STILL PENDING — needs the user (interactive / on-device), cannot be done from this
+    session:**
+    1. **Deploy to Firebase Hosting.** Firebase CLI is still not installed and
+       `firebase login` is an interactive browser flow. User runs (from repo root):
+       `npm i -g firebase-tools` (or `npx firebase-tools`), then `firebase login`, then
+       `firebase deploy --only hosting,firestore:rules`. `firebase.json` already points
+       hosting at `app/dist` (build first with `npm run build` in `app/`) and rules at
+       `firestore.rules`.
+    2. **On-device verification** on Dad's phone: sign in, log a fare, edit, delete, go
+       offline and back, check Stats, and install to home screen.
+    3. **Lighthouse / PWA audit** on device (never run in-session; prerequisites all in
+       place from Phase 5).
+    4. **Add Dad's UID to the allowlist:** after his first sign-in, uncomment and fill
+       the placeholder in `firestore.rules` (`isAllowedUser()`), then redeploy rules.
+    5. Once deployed and verified on device, flip the Status row to **DONE**.
 
 ---
 
