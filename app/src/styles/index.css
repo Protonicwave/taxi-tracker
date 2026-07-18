@@ -1,0 +1,237 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens — the single source of truth, taken from docs/mockup.html
+ * (committed light/white theme). Components reference these semantic tokens
+ * through Tailwind utilities (bg-panel, text-ink, ...) or the component
+ * classes below — never raw hex.
+ */
+@theme {
+  /* Surfaces */
+  --color-bg: #e7e5e0;
+  --color-bg-2: #f3f2ee;
+  --color-screen: #ffffff;
+  --color-panel: #ffffff;
+  --color-panel-2: #f4f3f0;
+
+  /* Text hierarchy */
+  --color-ink: #1e1b16;
+  --color-ink-2: #615d54;
+  --color-muted: #a8a499;
+
+  /* Lines */
+  --color-line: #eceae4;
+
+  /* Accent */
+  --color-amber: #d99400;
+  --color-amber-bright: #ffc02a;
+  --color-amber-soft: #fbeecb;
+
+  /* Semantic (comparison / category) */
+  --color-green: #1e9a60;
+  --color-red: #da5a44;
+  --color-teal: #1f9488;
+
+  /* Meter card */
+  --color-meter-bg: #16130c;
+  --color-meter-line: #2c2413;
+  --color-meter-glow: #ffc42e;
+  --color-meter-dim: #8a6e28;
+  --color-meter-sub: #c9ae6a;
+  --color-meter-flag-ink: #1a1509;
+
+  /* Type */
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono:
+    ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  /* Radii */
+  --radius-card: 26px;
+  --radius-meter: 22px;
+  --radius-seg: 14px;
+  --radius-key: 15px;
+  --radius-btn: 16px;
+  --radius-tile: 16px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background: var(--color-screen);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Figures that line up in a column use tabular monospace. */
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /*
+   * A single, consistent keyboard-focus ring across every interactive element.
+   * Only shows for keyboard users (:focus-visible), follows each element's
+   * border-radius, and sits in the base layer so a component can still opt out
+   * with an `outline-none` utility (e.g. the edit sheet's focus container).
+   */
+  :focus-visible {
+    outline: 2px solid var(--color-amber);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* ---- meter hero card ---- */
+  .meter-card {
+    background: radial-gradient(120% 120% at 50% 0%, #241c0e, var(--color-meter-bg) 70%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.05),
+      inset 0 0 0 1px var(--color-meter-line);
+  }
+  .meter-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.03) 0 1px,
+      transparent 1px 3px
+    );
+    opacity: 0.4;
+    pointer-events: none;
+  }
+  .meter-digits {
+    color: var(--color-meter-glow);
+    text-shadow: 0 0 18px rgba(255, 196, 46, 0.45);
+    letter-spacing: -0.01em;
+  }
+
+  /* ---- keypad keys ---- */
+  .keypad-key {
+    background: var(--color-panel);
+    box-shadow: 0 1px 0 var(--color-line);
+    transition:
+      transform 0.06s,
+      background 0.15s;
+  }
+  .keypad-key:active {
+    transform: scale(0.95);
+    background: var(--color-panel-2);
+  }
+
+  /* ---- primary Add button ---- */
+  .add-button {
+    background: linear-gradient(180deg, var(--color-amber-bright), var(--color-amber));
+    color: #241703;
+    box-shadow: 0 8px 20px -8px rgba(227, 154, 0, 0.7);
+    transition:
+      transform 0.07s,
+      filter 0.15s;
+  }
+  .add-button:active {
+    transform: translateY(1px) scale(0.995);
+  }
+  .add-button:disabled {
+    filter: grayscale(0.5) opacity(0.5);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  /* ---- segmented control active pill ---- */
+  .seg-active {
+    background: var(--color-panel);
+    color: var(--color-ink);
+    box-shadow: 0 2px 8px -3px rgba(0, 0, 0, 0.25);
+  }
+
+  /* ---- entry row slide-in ---- */
+  .row-enter {
+    animation: row-slide 0.25s ease;
+  }
+  @keyframes row-slide {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* ---- edit sheet (overlay not in the mockup; on-brand additive UI) ---- */
+  .sheet-backdrop {
+    background: color-mix(in srgb, var(--color-meter-bg) 45%, transparent);
+    animation: sheet-fade 0.2s ease;
+  }
+  .sheet-panel {
+    box-shadow: 0 -20px 50px -20px rgba(30, 28, 20, 0.35);
+    animation: sheet-up 0.22s ease;
+  }
+  @keyframes sheet-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes sheet-up {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* ---- splash loading pulse ---- */
+  .splash-pulse {
+    animation: splash-pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes splash-pulse {
+    0%,
+    100% {
+      opacity: 0.35;
+      transform: scaleX(0.6);
+    }
+    50% {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+  }
+
+  /* ---- saved toast ---- */
+  .toast {
+    background: var(--color-meter-bg);
+    color: var(--color-meter-glow);
+    box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.5);
+    transition: all 0.25s;
+    transform: translate(-50%, 10px);
+    opacity: 0;
+  }
+  .toast.is-visible {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
