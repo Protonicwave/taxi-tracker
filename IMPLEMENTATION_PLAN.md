@@ -356,9 +356,10 @@ _(Each session appends its notes here on completion.)_
     source SVGs in `docs/`), so the **PR diff is exactly "the app"**. Git identity set
     locally to Shlok Bhusal <shlokbhusal19@gmail.com>. `gh` is authenticated as
     **Protonicwave**.
-  - **PR opened:** against `Protonicwave/taxi-tracker`, `feat/taxi-tracker-app` → `main`,
-    title "Add taxi earnings tracker app", body per the plan's strict rules (UK English,
-    no em-dashes, plain language). URL recorded in the closing message to the user.
+  - **PR opened:** **https://github.com/Protonicwave/taxi-tracker/pull/1** —
+    `feat/taxi-tracker-app` → `main`, title "Add taxi earnings tracker app", body per
+    the plan's strict rules (UK English, no em-dashes, plain language). Final safety
+    check confirmed **no secrets in the PR diff** (70 files).
   - **STILL PENDING — needs the user (interactive / on-device), cannot be done from this
     session:**
     1. **Deploy to Firebase Hosting.** Firebase CLI is still not installed and
