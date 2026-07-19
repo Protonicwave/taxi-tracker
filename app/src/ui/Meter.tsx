@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
 import { formatAmount } from '@/lib/currency';
+import { useCountUp } from './useCountUp';
 
 interface MeterProps {
   /** Eyebrow label, e.g. "Today's takings". */
@@ -10,55 +10,9 @@ interface MeterProps {
   tripCount: number;
 }
 
-/**
- * Animate the total from its previous value to the current one, ease-out over
- * 420ms. The real value is shown immediately on first render (so first paint and
- * tests see the exact figure); the count-up only plays on later changes — a
- * reward for adding a fare, not a distraction on load. Reduced motion jumps
- * straight to the final value.
- */
-function useCountUp(target: number): string {
-  const [display, setDisplay] = useState(target);
-  const previous = useRef(target);
-  const frame = useRef<number | undefined>(undefined);
-
-  useEffect(() => {
-    const from = previous.current;
-    const to = target;
-    previous.current = target;
-    if (from === to) return;
-
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) {
-      setDisplay(to);
-      return;
-    }
-
-    const duration = 420;
-    let start: number | null = null;
-    const step = (ts: number) => {
-      if (start === null) start = ts;
-      const p = Math.min((ts - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - p, 3); // ease-out cubic, matches the mockup
-      setDisplay(from + (to - from) * eased);
-      if (p < 1) frame.current = requestAnimationFrame(step);
-    };
-    frame.current = requestAnimationFrame(step);
-
-    return () => {
-      if (frame.current !== undefined) cancelAnimationFrame(frame.current);
-    };
-  }, [target]);
-
-  return formatAmount(display);
-}
-
 /** The light, amber-forward takings hero, with a count-up on the total. */
 export function Meter({ label, amount, tripCount }: MeterProps) {
-  const display = useCountUp(amount);
+  const display = formatAmount(useCountUp(amount));
 
   return (
     <section
