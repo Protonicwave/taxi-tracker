@@ -122,9 +122,14 @@ function SwipeRow({ row, onEdit, onDelete }: SwipeRowProps) {
   const [open, setOpen] = useState(false);
   const surfaceRef = useRef<HTMLButtonElement>(null);
   const startX = useRef(0);
+  const startY = useRef(0);
   const delta = useRef(0);
   const dragging = useRef(false);
   const moved = useRef(false);
+  // Which way the gesture committed: `null` until the finger has moved far
+  // enough to tell a horizontal swipe from a vertical scroll. Once `'v'`, we
+  // let go entirely so the browser scrolls the list; once `'h'`, we own it.
+  const axis = useRef<'h' | 'v' | null>(null);
 
   const setSurface = (transform: string, transition: string) => {
     const surface = surfaceRef.current;
@@ -137,17 +142,35 @@ function SwipeRow({ row, onEdit, onDelete }: SwipeRowProps) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     dragging.current = true;
     moved.current = false;
+    axis.current = null;
     startX.current = event.clientX;
+    startY.current = event.clientY;
     setSurface(`translateX(${open ? -DELETE_WIDTH : 0}px)`, 'none');
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (!dragging.current) return;
     const travel = event.clientX - startX.current;
-    if (Math.abs(travel) > TAP_SLOP) {
-      moved.current = true;
-      surfaceRef.current?.setPointerCapture(event.pointerId);
+    const rise = event.clientY - startY.current;
+
+    // Decide the gesture's axis once, on the first meaningful movement, by
+    // comparing horizontal against vertical travel. If it's a vertical scroll,
+    // bail out and hand the touch back to the browser — never capture it. Only
+    // a clearly-horizontal drag becomes a swipe.
+    if (axis.current === null && Math.max(Math.abs(travel), Math.abs(rise)) > TAP_SLOP) {
+      if (Math.abs(travel) > Math.abs(rise)) {
+        axis.current = 'h';
+        moved.current = true;
+        surfaceRef.current?.setPointerCapture(event.pointerId);
+      } else {
+        axis.current = 'v';
+        dragging.current = false;
+        setSurface('', '');
+        return;
+      }
     }
+    if (axis.current !== 'h') return;
+
     // Clamp between fully open and a touch of overscroll to the right.
     delta.current = Math.min(0, Math.max(-90, travel + (open ? -DELETE_WIDTH : 0)));
     setSurface(`translateX(${delta.current}px)`, 'none');
