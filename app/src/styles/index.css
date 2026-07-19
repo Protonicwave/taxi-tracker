@@ -91,7 +91,12 @@
   body {
     font-family: var(--font-sans);
     color: var(--color-ink);
-    background: var(--color-screen);
+    /* Match the app canvas, not white: the greige backdrop is what shows
+       through when a phone rubber-bands past the bottom of the scroll area,
+       so keeping it white leaks a white strip on overscroll. */
+    background: var(--color-bg);
+    /* Stop the elastic overscroll from chaining up to the page/body. */
+    overscroll-behavior: none;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }

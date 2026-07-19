@@ -21,7 +21,7 @@ export default function AuthedApp() {
     <main className="app-canvas relative mx-auto flex h-full w-full max-w-[440px] flex-col">
       <ToastProvider>
         <TransactionsProvider>
-          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-[18px] pt-1.5 pb-[96px]">
+          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-[18px] pt-1.5 pb-[96px]">
             {tab === 'today' ? <TodayScreen /> : <StatsScreen />}
           </div>
           <TabBar active={tab} onChange={setTab} />
