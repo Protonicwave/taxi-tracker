@@ -9,7 +9,7 @@
  * subscription reflects them at once, and the writes sync when back online. So
  * `add/edit/delete` are optimistic without any extra client state.
  */
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import {
   addDoc,
   collection,
@@ -32,6 +32,7 @@ import {
   type NewFare,
   type Transaction,
 } from '@/domain/transaction';
+import { TransactionsContext } from './transactions-context';
 
 const COLLECTION = 'transactions';
 const transactionsRef = collection(db, COLLECTION);
@@ -100,8 +101,13 @@ const INITIAL_STATE: TransactionsState = {
  * Subscribe to all fares live, newest first. Re-renders on every local or
  * remote change, including offline writes, from Firestore's single snapshot
  * stream. Aggregation (Stats) runs as pure functions over this array.
+ *
+ * Internal: this opens the real Firestore stream and is called exactly once, by
+ * `TransactionsProvider`. Screens read the shared result through the
+ * `useTransactions` consumer hook below, so only one subscription ever exists
+ * per signed-in session.
  */
-export function useTransactions(): TransactionsState {
+export function useTransactionsSubscription(): TransactionsState {
   const [state, setState] = useState<TransactionsState>(INITIAL_STATE);
 
   useEffect(() => {
@@ -135,6 +141,19 @@ export function useTransactions(): TransactionsState {
     return unsubscribe;
   }, []);
 
+  return state;
+}
+
+/**
+ * Read the shared live {@link TransactionsState}. Both screens use this, so a
+ * tab switch renders from data already in memory with no second load. Must be
+ * used within a `TransactionsProvider` (mirrors `useAuth`).
+ */
+export function useTransactions(): TransactionsState {
+  const state = useContext(TransactionsContext);
+  if (state === null) {
+    throw new Error('useTransactions must be used within a TransactionsProvider');
+  }
   return state;
 }
 

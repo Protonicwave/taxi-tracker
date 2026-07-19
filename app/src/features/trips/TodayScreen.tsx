@@ -1,22 +1,24 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { addFare, deleteFare, editFare, useTransactions } from '@/data/transactions';
 import { CATEGORY_META } from '@/domain/category';
 import type { FareCategory } from '@/domain/transaction';
 import { AccountMenu } from '@/features/auth/AccountMenu';
 import { accentVar } from '@/lib/accent';
-import { formatGBP } from '@/lib/currency';
-import { formatDayMonth, formatTime, formatWeekday, toISODate } from '@/lib/date';
+import { cn } from '@/lib/cn';
+import { formatDayMonth, formatWeekday, toISODate } from '@/lib/date';
 import { Button } from '@/ui/Button';
 import { Keypad } from '@/ui/Keypad';
 import { Meter } from '@/ui/Meter';
 import { Segmented } from '@/ui/Segmented';
 import { useShowToast } from '@/ui/toast-context';
 import { AmountDisplay } from './AmountDisplay';
+import { AmountRule } from './AmountRule';
 import { applyKey, parseAmount } from './amount';
 import { CATEGORY_OPTIONS } from './categoryOptions';
 import { SyncIndicator } from './SyncIndicator';
 import { selectTodayEntries } from './todaySelection';
 import { TripEditSheet, type FareChanges } from './TripEditSheet';
+import { TripTimeline } from './TripTimeline';
 
 /**
  * The Today tab: the driver's daily logging loop. Reads live from Firestore
@@ -40,7 +42,12 @@ export function TodayScreen() {
   const [category, setCategory] = useState<FareCategory>('standard_fare');
   const [amount, setAmount] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [justAdded, setJustAdded] = useState(false);
+  const successTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const show = useShowToast();
+
+  // Clear the pending success-flash timer if the screen unmounts mid-flash.
+  useEffect(() => () => clearTimeout(successTimer.current), []);
 
   const editingEntry = editingId === null ? null : (entries.find((e) => e.id === editingId) ?? null);
 
@@ -62,6 +69,10 @@ export function TodayScreen() {
     setAmount('');
     persist(addFare({ date: todayISO, amount: value, category }), 'Could not save trip');
     show('Trip added');
+    // Flash the button green with a tick at the point of action, then reset.
+    setJustAdded(true);
+    clearTimeout(successTimer.current);
+    successTimer.current = setTimeout(() => setJustAdded(false), 900);
   };
 
   const saveEdit = (id: string, changes: FareChanges) => {
@@ -93,83 +104,61 @@ export function TodayScreen() {
         </div>
       </header>
 
-      <Meter label="Today's takings" flag="On duty" amount={total} tripCount={tripCount} />
+      <Meter label="Today's takings" amount={total} tripCount={tripCount} />
 
-      <div className="mt-4 mb-1">
+      <section
+        aria-label="Log a fare"
+        className="input-console mt-3.5 rounded-[var(--radius-console)] p-3.5 pb-[15px]"
+      >
         <Segmented
           ariaLabel="Fare category"
           options={CATEGORY_OPTIONS}
           value={category}
           onChange={setCategory}
         />
-      </div>
 
-      <AmountDisplay value={amount} className="mt-3.5 mb-2.5" />
+        <AmountDisplay value={amount} className="mt-4 mb-1" />
+        <AmountRule value={amount} category={category} />
 
-      <Keypad onKey={(key) => setAmount((current) => applyKey(current, key))} />
+        <Keypad
+          onKey={(key) => setAmount((current) => applyKey(current, key))}
+          accent={accentVar(CATEGORY_META[category].accent)}
+        />
 
-      <Button className="mt-[11px]" disabled={!canAdd} onClick={addTrip}>
-        Add trip
-      </Button>
+        <Button
+          className={cn('mt-[11px]', justAdded && 'add-button-ok')}
+          disabled={!canAdd && !justAdded}
+          onClick={addTrip}
+        >
+          {justAdded ? '✓ Added' : 'Add trip'}
+        </Button>
+      </section>
 
-      <section className="mt-5">
-        <h3 className="mb-2 text-[11.5px] font-bold tracking-[0.14em] text-muted uppercase">
-          Today · {tripCount} {tripCount === 1 ? 'entry' : 'entries'}
-        </h3>
+      <section className="mt-[22px]">
+        <div className="mb-3 flex items-baseline justify-between px-1">
+          <h3 className="text-[11.5px] font-extrabold tracking-[0.16em] text-ink-2 uppercase">
+            Today
+          </h3>
+          <span className="text-[11.5px] font-bold text-muted">
+            {tripCount} {tripCount === 1 ? 'entry' : 'entries'}
+          </span>
+        </div>
 
         {status === 'error' ? (
-          <p className="py-[22px] text-center text-[13px] text-ink-2">
+          <p className="py-[26px] text-center text-[13px] text-ink-2">
             Can’t load your trips right now. Check your connection — it will retry automatically.
             {error && import.meta.env.DEV ? (
               <span className="mt-1 block text-[11px] text-muted">{error.message}</span>
             ) : null}
           </p>
         ) : status === 'loading' ? (
-          <p className="py-[22px] text-center text-[13px] text-muted">Loading today’s trips…</p>
+          <p className="py-[26px] text-center text-[13px] text-muted">Loading today’s trips…</p>
         ) : entries.length === 0 ? (
-          <p className="py-[22px] text-center text-[13px] text-muted">
+          <p className="py-[26px] text-center text-[13px] text-muted">
             No trips yet. Tap a number, then Add.
           </p>
         ) : (
-          entries.map((entry) => {
-            const meta = CATEGORY_META[entry.category];
-            return (
-              <div
-                key={entry.id}
-                className="row-enter flex items-center gap-[11px] border-b border-line px-1 py-[11px]"
-              >
-                <button
-                  type="button"
-                  onClick={() => setEditingId(entry.id)}
-                  aria-label={`Edit ${meta.label} of ${formatGBP(entry.amount)}`}
-                  className="flex flex-1 items-center gap-[11px] rounded-lg text-left transition-colors active:bg-panel-2"
-                >
-                  <span
-                    className="h-[9px] w-[9px] shrink-0 rounded-full"
-                    style={{ background: accentVar(meta.accent) }}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    <span className="block text-[14px] font-semibold text-ink">{meta.label}</span>
-                    <span className="mono block text-[11.5px] font-medium text-muted">
-                      {formatTime(entry.createdAt)}
-                    </span>
-                  </span>
-                  <span className="mono ml-auto text-[15px] font-bold text-ink">
-                    {formatGBP(entry.amount)}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => removeTrip(entry.id)}
-                  aria-label={`Delete ${meta.label} of ${formatGBP(entry.amount)}`}
-                  className="rounded-lg px-1.5 py-0.5 text-[19px] leading-none text-muted transition-colors hover:bg-[color-mix(in_srgb,var(--color-red)_10%,transparent)] hover:text-red"
-                >
-                  ✕
-                </button>
-              </div>
-            );
-          })
+          <TripTimeline entries={entries} onEdit={setEditingId} onDelete={removeTrip} />
         )}
       </section>
 

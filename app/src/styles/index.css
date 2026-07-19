@@ -48,11 +48,36 @@
 
   /* Radii */
   --radius-card: 26px;
-  --radius-meter: 22px;
+  --radius-meter: 24px;
+  --radius-console: 22px;
   --radius-seg: 14px;
   --radius-key: 15px;
   --radius-btn: 16px;
   --radius-tile: 16px;
+
+  /*
+   * Elevation — warm-tinted shadows so raised panels read as belonging to the
+   * greige canvas rather than floating on flat white. Three planes: e1 (rows /
+   * cards), e2 (the input console), e3 (deepest lift). Consume them as the
+   * elevation shadow utilities or by name inside component classes.
+   */
+  --shadow-e1: 0 1px 2px rgba(30, 28, 20, 0.04), 0 2px 8px -3px rgba(30, 28, 20, 0.08);
+  --shadow-e2: 0 2px 4px rgba(30, 28, 20, 0.05), 0 12px 26px -12px rgba(30, 28, 20, 0.16);
+  --shadow-e3: 0 26px 60px -24px rgba(30, 28, 20, 0.3), 0 10px 26px -16px rgba(30, 28, 20, 0.2);
+  /* The frosted tab bar's soft upward lift as content scrolls under it. */
+  --shadow-tab-bar: 0 -12px 30px -22px rgba(30, 28, 20, 0.3);
+
+  /*
+   * Motion — one shared ease, one overshoot-and-settle spring, and three
+   * durations, reused across the redesign so timings stay consistent. The
+   * easings are exposed as timing-function utilities; the durations are
+   * consumed by name inside component classes and arbitrary utilities.
+   */
+  --ease-standard: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+  --duration-fast: 120ms;
+  --duration-base: 220ms;
+  --duration-slow: 420ms;
 }
 
 @layer base {
@@ -90,42 +115,141 @@
 }
 
 @layer components {
-  /* ---- meter hero card ---- */
-  .meter-card {
-    background: radial-gradient(120% 120% at 50% 0%, #241c0e, var(--color-meter-bg) 70%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.05),
-      inset 0 0 0 1px var(--color-meter-line);
-  }
-  .meter-card::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: repeating-linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.03) 0 1px,
-      transparent 1px 3px
-    );
-    opacity: 0.4;
-    pointer-events: none;
-  }
-  .meter-digits {
-    color: var(--color-meter-glow);
-    text-shadow: 0 0 18px rgba(255, 196, 46, 0.45);
-    letter-spacing: -0.01em;
+  /* ---- app canvas (depth plane 1) ---- */
+  /* The warm greige wash the whole authed app sits on; every raised panel
+     (console, hero, rows) lifts off it via the elevation tokens above. */
+  .app-canvas {
+    background: radial-gradient(130% 80% at 50% -8%, var(--color-bg-2), var(--color-bg) 62%);
   }
 
-  /* ---- keypad keys ---- */
-  .keypad-key {
+  /* ---- frosted floating tab bar ---- */
+  /* Translucent + blurred so the timeline shows through as it scrolls under. */
+  .tab-bar {
+    background: color-mix(in srgb, var(--color-panel) 66%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(1.7);
+    backdrop-filter: blur(22px) saturate(1.7);
+    border-top: 1px solid color-mix(in srgb, var(--color-panel) 60%, var(--color-line));
+    box-shadow: var(--shadow-tab-bar);
+  }
+  /* Where backdrop blur is unsupported, fall back to a near-solid bar so the
+     tab labels never sit over unblurred, low-contrast content. */
+  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .tab-bar {
+      background: color-mix(in srgb, var(--color-panel) 92%, transparent);
+    }
+  }
+
+  /* ---- meter hero card (light, amber-forward: the warmest surface, not the
+     darkest; strongest lift on screen so it reads as the hero) ---- */
+  .meter-card {
+    background: linear-gradient(165deg, #ffffff 0%, #fffcf4 100%);
+    border: 1px solid color-mix(in srgb, var(--color-amber) 16%, var(--color-line));
+    box-shadow:
+      0 2px 4px rgba(30, 28, 20, 0.05),
+      0 18px 36px -16px rgba(217, 148, 0, 0.22);
+  }
+  /* Warm amber corner glow that slowly breathes and drifts, so the hero reads as
+     live/earning. Both animations sit under the global reduced-motion guard. */
+  .meter-glow {
+    position: absolute;
+    inset: -20%;
+    pointer-events: none;
+    background:
+      radial-gradient(60% 80% at 100% 0%, rgba(255, 192, 42, 0.24), transparent 60%),
+      radial-gradient(52% 62% at 6% 104%, rgba(255, 196, 46, 0.13), transparent 60%);
+    animation:
+      meter-breathe 5s ease-in-out infinite,
+      meter-drift 15s ease-in-out infinite;
+  }
+  @keyframes meter-breathe {
+    0%,
+    100% {
+      opacity: 0.6;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes meter-drift {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(-14px, 8px, 0) scale(1.06);
+    }
+  }
+  .meter-digits {
+    color: var(--color-amber);
+    letter-spacing: -0.015em;
+  }
+  .meter-symbol {
+    color: color-mix(in srgb, var(--color-amber) 58%, var(--color-muted));
+  }
+
+  /* ---- input console (depth plane 2): the trio grouped as one instrument ---- */
+  .input-console {
     background: var(--color-panel);
-    box-shadow: 0 1px 0 var(--color-line);
+    border: 1px solid var(--color-line);
+    box-shadow: var(--shadow-e2);
+  }
+  /* The short underline under the amount; muted and narrow until a real amount is
+     entered, then it widens and takes the selected category's accent (set inline). */
+  .amount-rule {
+    height: 3px;
+    width: 40px;
+    margin: 0 auto 12px;
+    border-radius: 100px;
+    background: var(--color-line);
+    opacity: 0.9;
     transition:
-      transform 0.06s,
-      background 0.15s;
+      background var(--duration-base) var(--ease-standard),
+      width var(--duration-base) var(--ease-standard);
+  }
+
+  /* ---- keypad: circular illuminated keys sunk into a recessed tray ---- */
+  .keypad-tray {
+    background: var(--color-panel-2);
+    box-shadow:
+      inset 0 1px 3px rgba(30, 28, 20, 0.07),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.5);
+  }
+  .keypad-key {
+    background: radial-gradient(125% 125% at 50% 18%, #ffffff, #f5f3ee);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 3px 6px -1px rgba(30, 28, 20, 0.14),
+      0 1px 2px rgba(30, 28, 20, 0.08);
+    transition:
+      transform var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard);
   }
   .keypad-key:active {
-    transform: scale(0.95);
-    background: var(--color-panel-2);
+    transform: scale(0.93);
+    box-shadow: inset 0 2px 6px rgba(30, 28, 20, 0.2);
+  }
+  /* Tap ripple: a dot that scales up from the key centre. Colour is set inline to
+     the active category accent; the animation sits under the reduced-motion guard. */
+  .keypad-ripple {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-amber);
+    opacity: 0.35;
+    transform: scale(0);
+    pointer-events: none;
+  }
+  .keypad-ripple.is-rippling {
+    animation: keypad-ripple var(--duration-base) var(--ease-standard) forwards;
+  }
+  @keyframes keypad-ripple {
+    to {
+      transform: scale(14);
+      opacity: 0;
+    }
   }
 
   /* ---- primary Add button ---- */
@@ -145,6 +269,14 @@
     box-shadow: none;
     cursor: not-allowed;
   }
+  /* Point-of-action success flash: amber turns green with a tick, briefly, after a
+     fare is added — a reward at the button, alongside the toast. Defined after
+     `.add-button` so it wins the background when both classes are present. */
+  .add-button-ok {
+    background: linear-gradient(180deg, #3fbe7c, var(--color-green));
+    color: #ffffff;
+    box-shadow: 0 8px 20px -8px rgba(30, 154, 96, 0.6);
+  }
 
   /* ---- segmented control active pill ---- */
   .seg-active {
@@ -153,19 +285,155 @@
     box-shadow: 0 2px 8px -3px rgba(0, 0, 0, 0.25);
   }
 
-  /* ---- entry row slide-in ---- */
+  /* ---- entry row spring-in ---- */
+  /* One shared entrance: the staggered first-load cascade and a newly added fare
+     both use this. Overshoots and settles via the spring ease. */
   .row-enter {
-    animation: row-slide 0.25s ease;
+    animation: row-in var(--duration-base) var(--ease-spring) both;
   }
-  @keyframes row-slide {
+  @keyframes row-in {
     from {
       opacity: 0;
-      transform: translateY(-6px);
+      transform: translateY(-10px);
     }
     to {
       opacity: 1;
       transform: none;
     }
+  }
+
+  /* ---- today's timeline (depth plane: rows on the canvas, node on the rail) ---- */
+  /* The rail runs down the left; each row is pushed away from the one above it by a
+     margin proportional to the minutes between the two fares (set inline), so quiet
+     spells stretch the rail and bursts cluster tight. */
+  .timeline {
+    position: relative;
+    margin: 0;
+    padding: 0 0 0 26px;
+    list-style: none;
+  }
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 8px;
+    top: 12px;
+    bottom: 12px;
+    width: 2px;
+    background: linear-gradient(
+      color-mix(in srgb, var(--color-amber) 22%, var(--color-line)),
+      var(--color-line) 40%,
+      color-mix(in srgb, var(--color-line) 25%, transparent)
+    );
+  }
+  /* The node lives on the item, outside the swipe track, so it stays anchored on the
+     rail while the row surface slides. Its colour is the category accent (var --node,
+     set inline). */
+  .tl-item {
+    position: relative;
+  }
+  .tl-node {
+    position: absolute;
+    left: -22px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--color-bg);
+    box-shadow: 0 0 0 2px var(--node);
+    display: grid;
+    place-items: center;
+    z-index: 2;
+  }
+  .tl-node::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--node);
+  }
+  /* Swipe track: clips the sliding surface. The delete sits behind the surface and is
+     revealed when the surface slides left; it stays in the DOM (keyboard/SR reachable). */
+  .swipe-track {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-tile);
+  }
+  .swipe-delete {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 76px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: var(--color-red);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .swipe-surface {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    border: 0;
+    background: var(--color-bg);
+    font-family: inherit;
+    cursor: pointer;
+    transition: transform var(--duration-base) var(--ease-standard);
+    will-change: transform;
+    touch-action: pan-y;
+  }
+  .swipe-track.is-open .swipe-surface {
+    transform: translateX(-76px);
+  }
+  /* The row layout inside the surface. */
+  .tl-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 2px;
+    text-align: left;
+  }
+  .tl-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .tl-name {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--color-ink);
+    letter-spacing: -0.005em;
+  }
+  .tl-time {
+    margin-top: 2px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+  .tl-right {
+    margin-left: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .tl-amt {
+    font-size: 16px;
+    font-weight: 750;
+    color: var(--color-ink);
+  }
+  .tl-cum {
+    font-size: 11px;
+    font-weight: 650;
+    color: var(--color-muted);
+    opacity: 0.8;
   }
 
   /* ---- edit sheet (overlay not in the mockup; on-brand additive UI) ---- */

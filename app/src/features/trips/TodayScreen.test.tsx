@@ -83,13 +83,14 @@ describe('TodayScreen', () => {
     const user = userEvent.setup();
     renderScreen();
 
+    // Card-machine entry: digits fill from the right as pennies, so 5 then 0 is £0.50.
     await user.click(screen.getByRole('button', { name: '5' }));
     await user.click(screen.getByRole('button', { name: '0' }));
     await user.click(screen.getByRole('button', { name: 'Add trip' }));
 
     expect(addFareMock).toHaveBeenCalledWith({
       date: TODAY,
-      amount: 50,
+      amount: 0.5,
       category: 'standard_fare',
     });
     expect(screen.getByText('Trip added')).toBeInTheDocument();
