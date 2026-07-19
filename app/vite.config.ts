@@ -35,9 +35,11 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'portrait',
-        // Light, to match the app's first paint and avoid a dark splash flash.
-        background_color: '#FFFFFF',
-        theme_color: '#FFFFFF',
+        // Match the app canvas greige (--color-bg). In a standalone install,
+        // this paints the splash and the overscroll-bounce area, so white here
+        // leaks a white strip when you rubber-band past the bottom.
+        background_color: '#e7e5e0',
+        theme_color: '#e7e5e0',
         categories: ['finance', 'productivity', 'business'],
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
