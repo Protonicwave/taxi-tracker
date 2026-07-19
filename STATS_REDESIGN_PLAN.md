@@ -59,9 +59,10 @@ tokens; never commit secrets; git and the PR happen only in the final phase.
 | 3 | Stacked-bar ledger, legend/totals line, year sparkline | **DONE** |
 | 4 | Period navigation: stepper and calendar picker | **DONE** |
 | 5 | Verify and deploy | **DONE** |
-| 6 | Commit and PR | **→ CURRENT** |
+| 6 | Commit and PR | **DONE** |
 
-**Last updated:** 2026-07-19 — Phase 5 complete (verified + deployed); Phase 6 is `→ CURRENT`.
+**Last updated:** 2026-07-19 — Phase 6 complete. All phases done; the Stats redesign is
+committed and open as PR #4. Project complete.
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the bottom of its phase.
@@ -380,7 +381,36 @@ changed — this was a verify-and-ship phase. The Stats tab is the exact replica
   (`app/.env`, `migration/serviceAccountKey.json`, PNGs, `__pycache__`, `node_modules`, `dist`
   via `git check-ignore`). Use the ready-made PR description in the Phase 6 section verbatim.
 
-**Phase 6 —** _(pending)_
+**Phase 6 — DONE (2026-07-19).** The Stats redesign is committed and open as a pull request
+targeting `main`. This was the only phase to touch git; no code changed.
+
+- **Branch situation resolved before branching.** The Today redesign (PR #3, `feat/today-redesign`)
+  had **merged** into `main` (`origin/main` at `4b6451f`), and its remote branch was deleted.
+  Local `main` was stale (behind 7). The Stats work was sitting uncommitted on the old
+  `feat/today-redesign` branch, whose tip (`8b72197`) was an ancestor of `origin/main` with an
+  **identical tree** (`git diff --stat 8b72197 origin/main` was empty). So the branch was cut from
+  `origin/main` directly — `git checkout -b feat/stats-redesign origin/main` — carrying the
+  uncommitted working tree over cleanly, so the PR diff is only this Stats redesign.
+- **Staged exactly the 11 Stats files**, nothing else: `StatsScreen.tsx`, `statsSelection.ts`,
+  `statsSelection.test.ts`, `PeriodNav.tsx`, `StatsLedger.tsx` (all under `app/src/features/stats/`),
+  `app/src/ui/useCountUp.ts`, `app/src/ui/Meter.tsx`, the deleted `app/src/ui/Ledger.tsx`,
+  `app/src/styles/index.css`, `STATS_REDESIGN_PLAN.md`, and `docs/stats-redesign.html`.
+- **Left the unrelated working-tree noise out** (still uncommitted on disk, as the earlier phases
+  intended): `daily_logs.csv`, `migration/package.json`, `migration/import-new.mjs`,
+  `migration/package-lock.json`, `run.bat`, `run-prod.bat`, and the stray setup PNGs
+  (`circle/error/line/table/timing.PNG`).
+- **No secrets staged — verified.** `git check-ignore` confirmed `app/.env`,
+  `migration/serviceAccountKey.json`, `app/node_modules`, `app/dist` and `migration/__pycache__`
+  are all ignored (both secret files exist on disk but stay untracked). A scan of the staged diff
+  found only textual **references** to `serviceAccountKey.json` inside this plan doc (path mentions
+  in the deploy notes), no key material, `.env` values or API keys.
+- **Commit `e367da5`** on `feat/stats-redesign`: "Redesign the Stats tab", UK English, with the
+  standard `Co-Authored-By` trailer. 11 files changed, +3303 / −446.
+- **PR #4 — https://github.com/Protonicwave/taxi-tracker/pull/4** — base `main`, head
+  `feat/stats-redesign`, using the plan's ready-made description (UK English, plain English, no
+  em-dashes). `gh pr view` confirmed the base, head and the exact 11-file list.
+- **Nothing left to do.** The redesign is deployed (Phase 5) and now on the PR. Merging PR #4 is the
+  user's call; on-device verification of the live app remains the user's step.
 
 ---
 
