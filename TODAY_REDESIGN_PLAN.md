@@ -49,9 +49,10 @@ the final phase.
 | 4 | Input console and circular keypad | **DONE** |
 | 5 | The timeline: proportional list, running totals, swipe to delete | **DONE** |
 | 6 | Verify and deploy | **DONE** |
-| 7 | Commit and PR | **`→ CURRENT`** |
+| 7 | Commit and PR | **DONE** |
 
-**Last updated:** 2026-07-19 (Phase 6 confirmed complete — the user directed the project forward to Phase 7, accepting the on-device pass. Phase 7 in progress: committing the redesign and opening the PR. Branch/PR situation had **moved** since this plan was written — see the Phase 7 hand-off note below.).
+**Last updated:** 2026-07-19 (Phase 7 complete — redesign committed and PR opened at
+https://github.com/Protonicwave/taxi-tracker/pull/3. **All phases done; project complete.**).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the bottom of its phase.)_
@@ -375,6 +376,41 @@ back (offline + sync indicator), and confirm the Stats tab and instant tab switc
 the user confirms this looks and behaves right, mark Phase 6 **DONE** and move `→ CURRENT` to Phase 7
 (commit + PR — the only git phase). Nothing else is outstanding; no code changes are expected from the
 on-device pass unless it surfaces a real problem.
+
+**Phase 7 — Commit and PR (done 2026-07-19):**
+
+_Branch/PR situation had moved since the plan was written._ The plan assumed PR #2
+(`fix/instant-tabs`, "Make tab switching instant") was already merged into `main`. It was
+**not** — PR #2 was still open, and this redesign work was sitting uncommitted on top of the
+`fix/instant-tabs` branch (both touch `AuthedApp.tsx`). So a PR to `main` could not be
+"redesign only" without first merging the instant-tabs work.
+
+_Decision (user's call):_ **one combined PR to `main`** — bundle instant-tabs + redesign
+together and retire PR #2. (The alternatives were a stacked PR targeting `fix/instant-tabs`,
+or merging PR #2 first then branching off `main`.)
+
+_What was done:_
+- Confirmed no secrets staged — `app/.env` and `migration/serviceAccountKey.json` are
+  gitignored (`git check-ignore` prints them); no `.env`/`serviceAccountKey` is tracked; the
+  only tracked PNGs are the legit `app/public/*.png` PWA icons. `error.PNG`/`timing.PNG` are
+  untracked and were left out.
+- Branched `feat/today-redesign` off `fix/instant-tabs` HEAD. Staged **only** the 15 redesign
+  files (the 11 modified app sources, the 2 new components `AmountRule.tsx`/`TripTimeline.tsx`,
+  this plan doc, and `docs/today-redesign.html`). Deliberately left `daily_logs.csv`,
+  `migration/*` (`package.json`, `import-new.mjs`, `package-lock.json`), and `run*.bat` out of
+  the commit, exactly as the instant-tabs phase did.
+- Re-ran all four checks green before committing: `tsc -b` (0), `eslint . --max-warnings 0`
+  (0), `vitest run` (**34/34**), `vite build` (no chunk-size warning).
+- Commit `f24a625` "Redesign the Today tab" (UK English, standard co-author trailer). Pushed
+  and opened **PR #3** → `main`:
+  https://github.com/Protonicwave/taxi-tracker/pull/3. Because the branch also carries the two
+  instant-tabs commits, PR #3's diff is instant-tabs **+** redesign (as chosen). Closed
+  **PR #2** as superseded with a comment pointing to #3.
+- This doc's "record the PR URL" update is a follow-up `docs:` commit on the same branch,
+  mirroring the instant-tabs phase's pattern.
+
+_Nothing outstanding._ All seven phases are done. The redesign is live (deployed in Phase 6)
+and PR #3 is open for review/merge.
 
 ---
 
