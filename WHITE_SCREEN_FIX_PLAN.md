@@ -59,20 +59,68 @@ are new to the project.
 | 1 | Safety net: error boundary + resilient lazy load | **DONE** |
 | 2 | Root cause: service-worker update strategy | **DONE** |
 | 3 | Extensive testing and reproduction | **DONE** |
-| 4 | Deploy and on-device verification | **→ CURRENT** |
-| 5 | Commit and PR | TODO |
+| 4 | Deploy and on-device verification | **DONE** |
+| 5 | Commit and PR | **DONE** |
 
-**Last updated:** 2026-07-19 (Phase 4 in progress: live host confirmed as **Firebase**
-(`https://taxi-tracker-70f05.web.app`, the URL the driver opens), and the fixed build is
-**deployed and live-verified** there — `clientsClaim` = 0 in the live `sw.js`, `skipWaiting`
-only behind the never-posted `SKIP_WAITING` gate, entry + `AuthedApp` chunk both 200. The
-remaining Phase 4 item is the **on-device manual protocol A–F** on the real installed PWA,
-which needs the driver's device; once the user confirms that on-device, Phase 4 → DONE and
-Phase 5 (commit + PR) opens. Working tree still carries the earlier unrelated CSV/migration
-changes, out of scope until the Phase 5 commit.)
+**Last updated:** 2026-07-19 (**ALL PHASES DONE.** The fix is deployed and live on Firebase
+(`https://taxi-tracker-70f05.web.app`), confirmed working on the driver's real device, and
+committed to PR **#6** (`fix/white-screen-on-launch` → `main`) with green CI. The white-screen
+work is complete.)
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+#### Phase 5 — Commit and PR (done 2026-07-19)
+
+**PR: https://github.com/Protonicwave/taxi-tracker/pull/6** — "Stop the app showing a blank
+white screen on open", base `main`, head `fix/white-screen-on-launch`, authored as
+Protonicwave. CI green: `build_and_preview` (Firebase build + preview deploy) and
+`Deploy Preview` both **pass**. No Cloudflare "taxi-site" check exists on this repo — **Firebase
+is the sole host** (deploy is via the `.github/workflows/firebase-hosting-*` Actions added in
+PR #5), so merging this PR auto-redeploys the same fix that was already deployed and verified
+on-device in Phase 4. No post-merge on-device check is required (not Cloudflare-on-push).
+
+**Base decision (as the plan anticipated):** Stats redesign was already merged to `main`
+(PR #4). `origin/main` had since gained only two `.github/workflows/firebase-hosting-*.yml`
+files (PR #5) — the three fix-modified source files (`App.tsx`, `main.tsx`, `vite.config.ts`)
+were **byte-identical** between `feat/stats-redesign` and `origin/main`, so the fix branch was
+cut from **`origin/main`** and the working changes applied with zero conflict. Clean, minimal
+diff.
+
+**Commit `bd30258`** — 12 files, +1331/-14: the 3 modified source files, the 8 new fix/test
+files (`ErrorBoundary.tsx`, `ErrorScreen.tsx`, `chunkReload.ts`, `retryImport.ts` + their
+tests, `deploySwapRecovery.test.tsx`), and this plan doc. **Explicitly excluded** (left in the
+working tree, never staged): `daily_logs.csv`, `daily_log.csv`, `migration/package.json`,
+`migration/import-new.mjs`, `migration/package-lock.json`, `run.bat`, `run-prod.bat`, and the
+four loose PNGs. Verified ignored (`git check-ignore`): `app/.env`,
+`migration/serviceAccountKey.json`, `app/dist`, `app/node_modules` — none staged. No secret or
+unrelated path in the diff.
+
+**Pre-commit checks (from `app/`, on the fix branch):** `tsc -b` clean · `eslint .
+--max-warnings 0` zero warnings · `vitest run` **54 passed** · `vite build` OK (precache 20
+entries, `AuthedApp-BJmAWxPa.js` its own chunk).
+
+**Remaining manual step for the user (optional):** merge PR #6 when ready — that triggers the
+Firebase merge Action and redeploys the fix to production automatically. The fix is already
+live regardless (manually deployed in Phase 4).
+
+#### Phase 4 — Deploy and on-device verification (done 2026-07-19)
+
+**Live host resolved (not assumed):** the user confirmed the driver opens
+**`https://taxi-tracker-70f05.web.app/`** — **Firebase Hosting** is the live target.
+
+**Deployed and live-verified.** Built fresh from `app/` (`npm run build` — clean; precache 20
+entries / 1099.63 KiB, `AuthedApp-BJmAWxPa.js` its own chunk), deployed from repo root:
+`GOOGLE_APPLICATION_CREDENTIALS=<abs path>/migration/serviceAccountKey.json npx firebase-tools
+deploy --only hosting --project taxi-tracker-70f05 --non-interactive` → **release complete**,
+17 files. **Gotcha:** `GOOGLE_APPLICATION_CREDENTIALS` must be an **absolute** path — the
+relative path failed with "Failed to authenticate, have you run firebase login?".
+
+**Live production checks (curl against the live URL) — all pass:** entry `index-BrxxDvcp.js`
+served, `assets/AuthedApp-BJmAWxPa.js` → **200**; **Layer C confirmed live** in `sw.js` —
+`clientsClaim` occurrences **0**, single `skipWaiting` gated behind the never-posted
+`SKIP_WAITING` message. **On-device:** the user confirmed the app **loads and works fine on the
+driver's real device** at the live URL. Phase 4 complete.
 
 #### Phase 4 — Deploy and on-device verification (deploy done 2026-07-19; on-device pending)
 
