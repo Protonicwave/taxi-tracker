@@ -11,10 +11,19 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      // Auto-update in the background: a non-technical single user should never
-      // be asked to confirm an update. The new service worker takes over and
-      // the next launch is on the latest build.
+      // Updates are automatic — a non-technical single user is never asked to
+      // confirm one — but they apply on the NEXT fresh launch, not by taking
+      // over the running session. A newly deployed service worker waits instead
+      // of claiming the open page, so it can never purge the chunks the app is
+      // still using out from under it (that was the blank-white-screen trigger;
+      // see the workbox block below).
       registerType: 'autoUpdate',
+      // Register via an injected <script src="registerSW.js"> (this is what
+      // 'auto' already resolves to here, since we don't import the virtual
+      // register module). Setting it explicitly is load-bearing: with the
+      // default 'auto' + 'autoUpdate', the plugin force-overrides skipWaiting
+      // and clientsClaim back to true, defeating the wait-on-next-launch fix.
+      injectRegister: 'script',
       includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
         id: '/',
@@ -46,8 +55,18 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         // SPA: serve the cached shell for any navigation while offline.
         navigateFallback: 'index.html',
+        // Clean up precaches left by older builds — this runs on activate,
+        // which is now deferred to the next launch, so it never touches the
+        // running session's assets.
         cleanupOutdatedCaches: true,
-        clientsClaim: true,
+        // Do NOT take over an already-open session. skipWaiting: false keeps a
+        // new worker in the waiting state, and clientsClaim: false stops it
+        // claiming open pages, so it activates (and prunes old chunks) only on
+        // the next fresh launch once the old session is gone. This is the root
+        // fix for the blank white screen on update. These flags stick only
+        // because injectRegister above is not 'auto'.
+        skipWaiting: false,
+        clientsClaim: false,
         // Firestore talks to *.googleapis.com over its own channel and keeps its
         // own IndexedDB cache, so we deliberately do not add runtime caching for
         // it here — the SDK owns offline data; the service worker owns the shell.

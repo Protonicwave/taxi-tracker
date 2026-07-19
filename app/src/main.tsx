@@ -1,7 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/app/App';
+import { installChunkLoadRecovery } from '@/lib/chunkReload';
 import '@/styles/index.css';
+
+// Recover from asset-load failures that escape React entirely — a failed entry
+// bundle or module preload that would blank the page before React can mount.
+installChunkLoadRecovery();
 
 const rootElement = document.getElementById('root');
 if (rootElement === null) {
