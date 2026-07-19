@@ -187,6 +187,431 @@
     color: color-mix(in srgb, var(--color-amber) 58%, var(--color-muted));
   }
 
+  /* ---- Stats takings hero: the Today meter's calmer sibling ----
+     Same warm surface as `.meter-card`, but its own class so the reporting
+     hero never inherits the live meter's breathing glow. The glow here is a
+     STATIC warm wash (no animation), keeping the Today meter the only animated
+     hero in the app. The figure counts up on period change (shared useCountUp). */
+  .stats-hero {
+    background: linear-gradient(165deg, #ffffff 0%, #fffcf4 100%);
+    border: 1px solid color-mix(in srgb, var(--color-amber) 16%, var(--color-line));
+    box-shadow:
+      0 2px 4px rgba(30, 28, 20, 0.05),
+      0 18px 36px -16px rgba(217, 148, 0, 0.22);
+  }
+  .stats-hero-glow {
+    position: absolute;
+    inset: -20%;
+    pointer-events: none;
+    background:
+      radial-gradient(60% 80% at 100% 0%, rgba(255, 192, 42, 0.2), transparent 60%),
+      radial-gradient(52% 62% at 6% 104%, rgba(255, 196, 46, 0.1), transparent 60%);
+  }
+  /* The £ symbol on the hero figure: amber, softened toward muted. */
+  .stats-hero-symbol {
+    color: color-mix(in srgb, var(--color-amber) 58%, var(--color-muted));
+  }
+
+  /* ---- Stats comparison chip (beneath the hero figure) ---- */
+  .stats-cmp {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 100px;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .stats-cmp-up {
+    color: var(--color-green);
+    background: color-mix(in srgb, var(--color-green) 13%, transparent);
+  }
+  .stats-cmp-down {
+    color: var(--color-red);
+    background: color-mix(in srgb, var(--color-red) 13%, transparent);
+  }
+  .stats-cmp-flat {
+    color: var(--color-ink-2);
+    background: var(--color-panel-2);
+  }
+
+  /* ---- Stats KPI tiles: lifted onto the canvas (soft e1, hairline border) ---- */
+  .kpi-tile {
+    background: var(--color-panel);
+    border: 1px solid color-mix(in srgb, var(--color-line) 55%, transparent);
+    border-radius: var(--radius-tile);
+    box-shadow: var(--shadow-e1);
+  }
+
+  /* ---- Stats ledger: stacked-bar breakdown ----
+     One chart does two jobs: each bar's LENGTH is the sub-period's takings
+     (relative to the period's peak) and its two-colour SPLIT is where the money
+     came from — Standard (amber) / School run (teal). The £ figure leads each
+     row so every exact number is kept, and a legend+totals line under the header
+     replaces the old separate category card. */
+  .stats-ledger {
+    background: var(--color-panel);
+    border: 1px solid color-mix(in srgb, var(--color-line) 55%, transparent);
+    border-radius: 20px;
+    box-shadow: var(--shadow-e1);
+  }
+
+  /* legend + whole-period split totals, one line (doubles as the colour key) */
+  .stats-catkey {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: 11px 0 2px;
+  }
+  .stats-catkey .kk {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--color-ink-2);
+  }
+  .stats-catkey .kd {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    flex: 0 0 auto;
+  }
+  .stats-catkey .kk b {
+    font-weight: 800;
+    color: var(--color-ink);
+  }
+  .stats-catkey .kp {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--color-muted);
+  }
+
+  /* year-only "shape of the year" trend, above the detail rows */
+  .stats-spark {
+    margin: 14px 0 2px;
+  }
+  .stats-spark svg {
+    display: block;
+    width: 100%;
+    height: 46px;
+    overflow: visible;
+  }
+  .stats-spark .cap {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--color-muted);
+    margin-top: 7px;
+  }
+
+  /* rows */
+  .stats-lrows {
+    margin-top: 16px;
+  }
+  .stats-lrow {
+    padding: 11px 0;
+  }
+  .stats-lrow + .stats-lrow {
+    border-top: 1px solid color-mix(in srgb, var(--color-line) 60%, transparent);
+  }
+  .stats-ltop {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .stats-llabel {
+    font-size: 13.5px;
+    font-weight: 750;
+    color: var(--color-ink);
+    letter-spacing: -0.005em;
+  }
+  .stats-ltrips {
+    font-size: 11px;
+    font-weight: 650;
+    color: var(--color-muted);
+  }
+  .stats-lpk {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-amber);
+    background: var(--color-amber-soft);
+    padding: 2px 6px;
+    border-radius: 100px;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+  .stats-lamt {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--color-ink);
+    letter-spacing: -0.01em;
+  }
+  .stats-lrow.best .stats-lamt {
+    color: var(--color-amber);
+  }
+  /* stacked bar: length = period takings; segments = Standard / School run */
+  .stats-strack {
+    position: relative;
+    height: 11px;
+    border-radius: 100px;
+    background: var(--color-panel-2);
+    overflow: hidden;
+    margin-top: 10px;
+    box-shadow: inset 0 1px 2px rgba(30, 28, 20, 0.05);
+  }
+  .stats-sfill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    border-radius: 100px;
+    overflow: hidden;
+    transition: width var(--duration-slow) var(--ease-standard);
+  }
+  .stats-sfill .seg {
+    height: 100%;
+    flex: 1 1 auto;
+  }
+  /* the smaller (School run) segment keeps a minimum visible width so it never
+     vanishes on a Standard-heavy day */
+  .stats-sfill .seg-sch {
+    flex: 0 0 auto;
+    min-width: 5px;
+    box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.55);
+  }
+  .stats-lrow.off .stats-llabel,
+  .stats-lrow.off .stats-lamt,
+  .stats-lrow.off .stats-ltrips {
+    color: var(--color-muted);
+  }
+
+  /* total — a clean summary line, not a table footer */
+  .stats-btotal {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-top: 17px;
+    padding-top: 14px;
+    border-top: 1.5px solid color-mix(in srgb, var(--color-amber) 32%, var(--color-line));
+  }
+  .stats-btotal .tlabel {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--color-ink);
+  }
+  .stats-btotal .tsub {
+    font-size: 11px;
+    font-weight: 650;
+    color: var(--color-muted);
+    margin-left: 9px;
+  }
+  .stats-btotal .tamt {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--color-amber);
+    letter-spacing: -0.01em;
+  }
+
+  /* ---- Stats period stepper: page to any week / month / year ----
+     A faint soft-panel disc gives the arrows a little weight; the centre label
+     is clean tappable text with a crisp caret that opens the calendar picker. */
+  .stats-stepper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 14px;
+  }
+  .stats-step-arrow {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--color-panel);
+    border: 1px solid color-mix(in srgb, var(--color-line) 55%, transparent);
+    box-shadow: 0 1px 2px rgba(30, 28, 20, 0.05);
+    color: var(--color-ink-2);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    transition:
+      color var(--duration-fast) var(--ease-standard),
+      transform var(--duration-fast) var(--ease-standard);
+  }
+  .stats-step-arrow:active:not(:disabled) {
+    transform: scale(0.9);
+    color: var(--color-ink);
+  }
+  .stats-step-arrow:disabled {
+    opacity: 0.28;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  .stats-steplabel {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-width: 150px;
+    background: transparent;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--color-ink);
+    letter-spacing: -0.01em;
+  }
+  .stats-steplabel .caret {
+    display: inline-flex;
+    align-items: center;
+    color: var(--color-muted);
+  }
+  .stats-steplabel:active {
+    color: var(--color-ink-2);
+  }
+
+  /* ---- Stats period picker: a bottom sheet to jump to any period ----
+     Reuses the edit sheet's overlay feel (dimmed backdrop, slide-up sheet).
+     Month/year grains show a 12-month grid or a year list; the week grain
+     drills month then week. Empty and future cells are disabled, not just
+     greyed; the current selection is amber. */
+  .stats-picker-bg {
+    background: color-mix(in srgb, var(--color-meter-bg) 42%, transparent);
+    animation: stats-pk-fade 0.18s var(--ease-standard);
+  }
+  .stats-picker-sheet {
+    box-shadow: 0 -20px 50px -20px rgba(30, 28, 20, 0.4);
+    animation: stats-pk-up 0.22s var(--ease-standard);
+  }
+  @keyframes stats-pk-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes stats-pk-up {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .stats-pk-back {
+    background: none;
+    color: var(--color-ink-2);
+    font-weight: 700;
+    font-size: 12.5px;
+    padding: 2px 0 10px;
+  }
+  .stats-pk-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .stats-pk-title {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--color-ink);
+  }
+  .stats-pk-nav {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--color-line);
+    background: var(--color-panel);
+    color: var(--color-ink-2);
+    font-size: 17px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    box-shadow: var(--shadow-e1);
+  }
+  .stats-pk-nav:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  .stats-pk-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .stats-pk-cell {
+    border: 1px solid var(--color-line);
+    background: var(--color-panel-2);
+    border-radius: 12px;
+    padding: 13px 6px;
+    font-size: 13px;
+    font-weight: 750;
+    color: var(--color-ink);
+    transition: transform var(--duration-fast) var(--ease-standard);
+  }
+  .stats-pk-cell:active:not(:disabled) {
+    transform: scale(0.93);
+  }
+  .stats-pk-cell.on {
+    background: var(--color-amber);
+    color: #241703;
+    border-color: transparent;
+  }
+  .stats-pk-cell:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    background: transparent;
+    color: var(--color-muted);
+  }
+  .stats-pk-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .stats-pk-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border: 1px solid var(--color-line);
+    background: var(--color-panel-2);
+    border-radius: 12px;
+    padding: 13px 14px;
+    font-size: 14px;
+    font-weight: 750;
+    color: var(--color-ink);
+    text-align: left;
+  }
+  .stats-pk-item .sub {
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--color-muted);
+  }
+  .stats-pk-item.on {
+    background: var(--color-amber);
+    color: #241703;
+    border-color: transparent;
+  }
+  .stats-pk-item.on .sub {
+    color: #5a3d00;
+  }
+  .stats-pk-now {
+    width: 100%;
+    margin-top: 14px;
+    border-radius: 14px;
+    padding: 13px;
+    font-size: 14px;
+    font-weight: 800;
+    background: var(--color-panel-2);
+    color: var(--color-ink);
+  }
+
   /* ---- input console (depth plane 2): the trio grouped as one instrument ---- */
   .input-console {
     background: var(--color-panel);
