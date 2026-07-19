@@ -1,47 +1,51 @@
 import type { KeypadKey } from '@/ui/Keypad';
 
-const MAX_DIGITS = 6;
-const MAX_DECIMALS = 2;
+// The amount is keyed like a card machine: digits fill in from the right as
+// pennies, so the internal representation is a pennies digit string (e.g. "1400"
+// for £14.00). Seven digits caps a fare at £99,999.99, matching the mockup.
+const MAX_PENNY_DIGITS = 7;
 
 /**
- * Apply one keypad press to the in-progress amount string, enforcing the
- * mockup's rules: at most two decimal places, at most six digits, a single
- * decimal point that seeds a leading zero. Pure, so it is unit-tested.
+ * Apply one keypad press to the in-progress pennies string, card-machine style:
+ * a digit (or the `00` key) is appended on the right, leading zeros are stripped,
+ * and the length is capped. There is no decimal key — the last two digits are
+ * always the pennies. Pure, so it stays unit-tested.
  */
 export function applyKey(current: string, key: KeypadKey): string {
   if (key === 'back') {
     return current.slice(0, -1);
   }
 
-  if (key === '.') {
-    if (current.includes('.')) return current;
-    return `${current === '' ? '0' : current}.`;
-  }
-
-  const decimals = current.split('.')[1];
-  if (decimals !== undefined && decimals.length >= MAX_DECIMALS) {
-    return current;
-  }
-  if (current.replace('.', '').length >= MAX_DIGITS) {
-    return current;
-  }
-  return current + key;
+  const next = (current + (key === '00' ? '00' : key)).replace(/^0+/, '');
+  if (next.length > MAX_PENNY_DIGITS) return current;
+  return next;
 }
 
 /**
- * Parse the amount string into a positive GBP value rounded to the penny,
- * or `null` if it is empty or not a usable amount.
+ * Parse the pennies string into a positive GBP **pounds** value for persistence,
+ * or `null` if nothing usable has been entered. This is the single pennies →
+ * pounds conversion at the input boundary; Firestore always stores pounds.
  */
 export function parseAmount(current: string): number | null {
-  const value = Number.parseFloat(current);
-  if (!Number.isFinite(value) || value <= 0) return null;
-  return Math.round(value * 100) / 100;
+  const pennies = Number.parseInt(current || '0', 10);
+  if (!Number.isFinite(pennies) || pennies <= 0) return null;
+  return pennies / 100;
 }
 
 /**
- * Turn a stored amount back into an editable keypad string, so an existing fare
- * can be opened in the editor: whole pounds keep no decimals, otherwise two.
+ * Format the in-progress pennies string for display, always with two decimals
+ * (e.g. "" → "0.00", "5" → "0.05", "1400" → "14.00") so the decimal position is
+ * visible as the driver types.
+ */
+export function formatAmount(current: string): string {
+  const pennies = Number.parseInt(current || '0', 10);
+  return ((Number.isFinite(pennies) ? pennies : 0) / 100).toFixed(2);
+}
+
+/**
+ * Turn a stored **pounds** amount back into an editable pennies string, so an
+ * existing fare can be opened in the editor (e.g. 12.5 → "1250").
  */
 export function amountToInput(amount: number): string {
-  return Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
+  return String(Math.round(amount * 100));
 }

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { CATEGORY_META } from '@/domain/category';
 import type { FareCategory } from '@/domain/transaction';
+import { accentVar } from '@/lib/accent';
 import { Button } from '@/ui/Button';
 import { Keypad } from '@/ui/Keypad';
 import { Segmented } from '@/ui/Segmented';
 import { AmountDisplay } from './AmountDisplay';
+import { AmountRule } from './AmountRule';
 import { amountToInput, applyKey, parseAmount } from './amount';
 import { CATEGORY_OPTIONS } from './categoryOptions';
 import type { TodayEntry } from './types';
@@ -119,20 +122,26 @@ export function TripEditSheet({ entry, onSave, onDelete, onClose }: TripEditShee
           </button>
         </div>
 
-        <Segmented
-          ariaLabel="Fare category"
-          options={CATEGORY_OPTIONS}
-          value={category}
-          onChange={setCategory}
-        />
+        <section className="input-console rounded-[var(--radius-console)] p-3.5 pb-[15px]">
+          <Segmented
+            ariaLabel="Fare category"
+            options={CATEGORY_OPTIONS}
+            value={category}
+            onChange={setCategory}
+          />
 
-        <AmountDisplay value={amount} className="mt-3.5 mb-2.5" />
+          <AmountDisplay value={amount} className="mt-4 mb-1" />
+          <AmountRule value={amount} category={category} />
 
-        <Keypad onKey={(key) => setAmount((current) => applyKey(current, key))} />
+          <Keypad
+            onKey={(key) => setAmount((current) => applyKey(current, key))}
+            accent={accentVar(CATEGORY_META[category].accent)}
+          />
 
-        <Button className="mt-[11px]" disabled={!canSave} onClick={save}>
-          Save changes
-        </Button>
+          <Button className="mt-[11px]" disabled={!canSave} onClick={save}>
+            Save changes
+          </Button>
+        </section>
 
         <button
           type="button"

@@ -43,7 +43,7 @@ export function TabBar({ active, onChange }: TabBarProps) {
   return (
     <nav
       aria-label="Primary"
-      className="flex shrink-0 border-t border-line bg-panel pt-[9px] pb-[22px]"
+      className="tab-bar absolute inset-x-0 bottom-0 z-30 flex pt-[9px] pb-[max(24px,env(safe-area-inset-bottom))]"
     >
       {TABS.map((tab) => {
         const isActive = tab.id === active;
@@ -54,10 +54,16 @@ export function TabBar({ active, onChange }: TabBarProps) {
             aria-current={isActive ? 'page' : undefined}
             onClick={() => onChange(tab.id)}
             className={cn(
-              'flex flex-1 flex-col items-center gap-1 p-0.5 text-[11px] font-[650]',
+              'relative flex flex-1 flex-col items-center gap-1 p-0.5 text-[11px] font-[650]',
               isActive ? 'text-amber' : 'text-muted',
             )}
           >
+            {isActive && (
+              <span
+                aria-hidden="true"
+                className="absolute -top-[9px] h-[3px] w-[26px] rounded-full bg-amber"
+              />
+            )}
             <span className="[&>svg]:h-[23px] [&>svg]:w-[23px]">{tab.icon}</span>
             {tab.label}
           </button>
