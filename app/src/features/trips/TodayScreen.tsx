@@ -18,7 +18,7 @@ import { CATEGORY_OPTIONS } from './categoryOptions';
 import { SyncIndicator } from './SyncIndicator';
 import { selectTodayEntries } from './todaySelection';
 import { TripEditSheet, type FareChanges } from './TripEditSheet';
-import { TripTimeline } from './TripTimeline';
+import { TripList } from './TripList';
 
 /**
  * The Today tab: the driver's daily logging loop. Reads live from Firestore
@@ -158,7 +158,7 @@ export function TodayScreen() {
             No trips yet. Tap a number, then Add.
           </p>
         ) : (
-          <TripTimeline entries={entries} onEdit={setEditingId} onDelete={removeTrip} />
+          <TripList entries={entries} onEdit={setEditingId} onDelete={removeTrip} />
         )}
       </section>
 

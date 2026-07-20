@@ -732,62 +732,29 @@
     }
   }
 
-  /* ---- today's timeline (depth plane: rows on the canvas, node on the rail) ---- */
-  /* The rail runs down the left; each row is pushed away from the one above it by a
-     margin proportional to the minutes between the two fares (set inline), so quiet
-     spells stretch the rail and bursts cluster tight. */
-  .timeline {
-    position: relative;
+  /* ---- today's trips: compact cards ---- */
+  /* Each fare is a filled tile in a single column with one tight, uniform gap;
+     a slim category-accent bar runs down the card's left edge. Swipe a card left
+     to reveal Delete, or tap it to edit. */
+  .trip-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
     margin: 0;
-    padding: 0 0 0 26px;
+    padding: 0;
     list-style: none;
   }
-  .timeline::before {
-    content: '';
-    position: absolute;
-    left: 8px;
-    top: 12px;
-    bottom: 12px;
-    width: 2px;
-    background: linear-gradient(
-      color-mix(in srgb, var(--color-amber) 22%, var(--color-line)),
-      var(--color-line) 40%,
-      color-mix(in srgb, var(--color-line) 25%, transparent)
-    );
-  }
-  /* The node lives on the item, outside the swipe track, so it stays anchored on the
-     rail while the row surface slides. Its colour is the category accent (var --node,
-     set inline). */
-  .tl-item {
-    position: relative;
-  }
-  .tl-node {
-    position: absolute;
-    left: -22px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--color-bg);
-    box-shadow: 0 0 0 2px var(--node);
-    display: grid;
-    place-items: center;
-    z-index: 2;
-  }
-  .tl-node::after {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--node);
-  }
-  /* Swipe track: clips the sliding surface. The delete sits behind the surface and is
-     revealed when the surface slides left; it stays in the DOM (keyboard/SR reachable). */
+  /* Swipe track: clips the sliding surface and carries the card's frame — the
+     border, the soft lift and the tile radius (the box-shadow spills past the
+     clip, so the lift survives `overflow: hidden`). The delete sits behind the
+     surface and is revealed when it slides left; it stays in the DOM
+     (keyboard/SR reachable). */
   .swipe-track {
     position: relative;
     overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
     border-radius: var(--radius-tile);
+    box-shadow: var(--shadow-e1);
   }
   .swipe-delete {
     position: absolute;
@@ -813,7 +780,7 @@
     z-index: 1;
     width: 100%;
     border: 0;
-    background: var(--color-bg);
+    background: var(--color-panel);
     font-family: inherit;
     cursor: pointer;
     transition: transform var(--duration-base) var(--ease-standard);
@@ -823,47 +790,47 @@
   .swipe-track.is-open .swipe-surface {
     transform: translateX(-76px);
   }
-  /* The row layout inside the surface. */
-  .tl-row {
+  /* The card layout inside the surface: category and time on the left, amount
+     flush right, with the accent bar painting the left edge (colour set inline
+     via --accent-bar, so it slides with the card). */
+  .card-row {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 9px 2px;
+    gap: 13px;
+    padding: 11px 14px 11px 15px;
     text-align: left;
   }
-  .tl-body {
+  .card-row::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: var(--accent-bar);
+  }
+  .card-body {
     display: flex;
     flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
-  .tl-name {
-    font-size: 14.5px;
+  .card-name {
+    font-size: 14px;
     font-weight: 700;
     color: var(--color-ink);
     letter-spacing: -0.005em;
   }
-  .tl-time {
-    margin-top: 2px;
+  .card-time {
     font-size: 11.5px;
-    font-weight: 600;
-    color: var(--color-muted);
-  }
-  .tl-right {
-    margin-left: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
-  }
-  .tl-amt {
-    font-size: 16px;
-    font-weight: 750;
-    color: var(--color-ink);
-  }
-  .tl-cum {
-    font-size: 11px;
     font-weight: 650;
     color: var(--color-muted);
-    opacity: 0.8;
+  }
+  .card-amt {
+    margin-left: auto;
+    font-size: 16.5px;
+    font-weight: 750;
+    color: var(--color-ink);
   }
 
   /* ---- edit sheet (overlay not in the mockup; on-brand additive UI) ---- */
