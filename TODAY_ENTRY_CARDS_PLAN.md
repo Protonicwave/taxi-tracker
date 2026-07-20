@@ -55,12 +55,33 @@ new to the project.
 |------:|-------|--------|
 | 1 | Rebuild the entries list as compact cards (Option A) | **DONE** |
 | 2 | Verify and deploy | **DONE** |
-| 3 | Commit and PR | **→ CURRENT** |
+| 3 | Commit and PR | **DONE** |
 
-**Last updated:** 2026-07-20 (Phase 2 complete — verified and live).
+**Last updated:** 2026-07-20 (Phase 3 complete — committed and opened as PR #11). All phases done.
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+**Phase 3 — DONE (2026-07-20). Committed and opened as a pull request.**
+
+- **PR:** https://github.com/Protonicwave/taxi-tracker/pull/11 — "Make the day's trips
+  list tidier and more compact", base `main`, head `feat/today-entry-cards`. PR body is the
+  exact plain-UK-English text from this plan (zero em-dashes).
+- **Base decision:** at plan time all prior PRs merged into `main`, and PR #10
+  (`feat/car-app-icon` → `main`) was already merged, so `origin/main` (fb996a6) held the full
+  shipped app + app-icon work and was content-identical to `feat/car-app-icon` (empty diff).
+  Branched `feat/today-entry-cards` off the working `feat/car-app-icon` HEAD (same content as
+  `origin/main`), so the PR shows a **clean diff of only the entries-cards change**.
+- **Commit:** `2970a31` "feat: show today's trips as compact cards, not a timeline" with the
+  standard `Co-Authored-By: Claude Opus 4.8 (1M context)` trailer. 5 files: `TripTimeline.tsx`
+  → `TripList.tsx` (rename, R062), `TodayScreen.tsx` (M), `index.css` (M),
+  `docs/today-entries-mockup.html` (A), `TODAY_ENTRY_CARDS_PLAN.md` (A).
+- **PR diff verified clean:** exactly those in-scope files, nothing else. **None** of the
+  excluded working-tree files were staged (`daily_logs.csv`, `daily_log.csv`,
+  `migration/package.json`, `migration/import-new.mjs`, `migration/package-lock.json`,
+  `run.bat`, `run-prod.bat`, the loose PNGs). Secrets confirmed still gitignored via
+  `git check-ignore` (`app/.env`, `migration/serviceAccountKey.json`).
+- **CI:** `build_and_preview` triggered on the PR (GitHub Actions).
 
 **Phase 2 — DONE (2026-07-20). Verified and deployed to the live host.**
 
