@@ -191,6 +191,65 @@
   .meter-symbol {
     color: color-mix(in srgb, var(--color-amber) 58%, var(--color-muted));
   }
+  .meter-label {
+    color: var(--color-amber);
+  }
+
+  /* ---- Today reveal: dim load, then a settle + glow bloom ----
+     While the day's figures load, the hero sits softly dimmed — never a hard
+     black £0. This is a static state (no animation), so it holds identically
+     under reduced motion and simply clears the instant data lands. */
+  .meter-card.is-loading .meter-digits {
+    color: color-mix(in srgb, var(--color-amber) 40%, var(--color-muted));
+    opacity: 0.5;
+  }
+  .meter-card.is-loading .meter-label {
+    color: var(--color-muted);
+  }
+  .meter-card.is-loading .meter-strip {
+    opacity: 0.4;
+  }
+  .meter-card.is-loading .meter-glow {
+    opacity: 0.16;
+    animation: none;
+  }
+  /* The moment data lands: the whole card settles once (shared with the Stats
+     hero) while the amber glow blooms and then resumes its breathing. The
+     count-up itself lives in useCountUp; these fire once per open and sit under
+     the global reduced-motion guard, which snaps straight to the settled state. */
+  .meter-card.arrive {
+    animation: hero-arrive 620ms var(--ease-standard) both;
+  }
+  .meter-glow.bloom {
+    animation:
+      glow-bloom 900ms var(--ease-standard) both,
+      meter-breathe 5s ease-in-out 900ms infinite,
+      meter-drift 15s ease-in-out 900ms infinite;
+  }
+  @keyframes hero-arrive {
+    from {
+      transform: scale(0.985);
+      opacity: 0.9;
+    }
+    to {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+  @keyframes glow-bloom {
+    0% {
+      opacity: 0.16;
+      transform: scale(0.9);
+    }
+    55% {
+      opacity: 1.1;
+      transform: scale(1.05);
+    }
+    100% {
+      opacity: 0.6;
+      transform: scale(1);
+    }
+  }
 
   /* ---- Stats takings hero: the Today meter's calmer sibling ----
      Same warm surface as `.meter-card`, but its own class so the reporting
@@ -216,6 +275,13 @@
   .stats-hero-symbol {
     color: color-mix(in srgb, var(--color-amber) 58%, var(--color-muted));
   }
+  /* Stats reveal: the card settles once the first time Stats is opened, reusing
+     the Today meter's `hero-arrive` keyframe. The glow stays the static wash
+     above — no bloom — keeping the Today meter the app's one live hero. Sits
+     under the global reduced-motion guard, which snaps to the settled state. */
+  .stats-hero.arrive {
+    animation: hero-arrive 620ms var(--ease-standard) both;
+  }
 
   /* ---- Stats comparison chip (beneath the hero figure) ---- */
   .stats-cmp {
@@ -238,6 +304,20 @@
   .stats-cmp-flat {
     color: var(--color-ink-2);
     background: var(--color-panel-2);
+  }
+  /* On the first Stats open the chip fades in shortly after the sweep starts.
+     `both` holds it hidden through the delay, then eases it to full opacity;
+     the reduced-motion guard disables the animation so it simply shows. */
+  .stats-cmp-reveal {
+    animation: chip-fade var(--duration-base) var(--ease-standard) 520ms both;
+  }
+  @keyframes chip-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
 
   /* ---- Stats KPI tiles: lifted onto the canvas (soft e1, hairline border) ---- */
