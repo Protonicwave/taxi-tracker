@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { TransactionsProvider } from '@/data/TransactionsProvider';
 import { StatsScreen } from '@/features/stats/StatsScreen';
 import { TodayScreen } from '@/features/trips/TodayScreen';
+import { RevealProvider } from '@/ui/RevealProvider';
 import { ToastProvider } from '@/ui/ToastProvider';
 import { TabBar, type Tab } from './TabBar';
 
@@ -21,10 +22,12 @@ export default function AuthedApp() {
     <main className="app-canvas relative mx-auto flex h-full w-full max-w-[440px] flex-col">
       <ToastProvider>
         <TransactionsProvider>
-          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-[18px] pt-1.5 pb-[96px]">
-            {tab === 'today' ? <TodayScreen /> : <StatsScreen />}
-          </div>
-          <TabBar active={tab} onChange={setTab} />
+          <RevealProvider>
+            <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-[18px] pt-1.5 pb-[96px]">
+              {tab === 'today' ? <TodayScreen /> : <StatsScreen />}
+            </div>
+            <TabBar active={tab} onChange={setTab} />
+          </RevealProvider>
         </TransactionsProvider>
       </ToastProvider>
     </main>

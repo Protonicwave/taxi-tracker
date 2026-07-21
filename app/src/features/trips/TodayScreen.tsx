@@ -104,7 +104,12 @@ export function TodayScreen() {
         </div>
       </header>
 
-      <Meter label="Today's takings" amount={total} tripCount={tripCount} />
+      <Meter
+        label="Today's takings"
+        amount={total}
+        tripCount={tripCount}
+        loading={status !== 'ready'}
+      />
 
       <section
         aria-label="Log a fare"

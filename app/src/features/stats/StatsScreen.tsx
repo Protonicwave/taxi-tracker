@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { useTransactions } from '@/data/transactions';
 import { AccountMenu } from '@/features/auth/AccountMenu';
 import { SyncIndicator } from '@/features/trips/SyncIndicator';
 import { cn } from '@/lib/cn';
 import { formatAmount, formatGBPWhole } from '@/lib/currency';
 import { formatDayShort, parseISODate, toISODate } from '@/lib/date';
+import { RevealContext } from '@/ui/reveal-context';
 import { Segmented } from '@/ui/Segmented';
 import { useCountUp } from '@/ui/useCountUp';
 import { PeriodNav } from './PeriodNav';
@@ -110,13 +111,19 @@ function StatsBody({ stats }: { stats: StatsSummary }) {
       />
 
       <div className="mt-3 grid grid-cols-3 gap-2.5">
-        <Kpi label="Trips" value={stats.trips} format={formatCount} />
-        <Kpi label="Avg / day" value={stats.avgPerDay} format={formatGBPWhole} />
+        <Kpi label="Trips" value={stats.trips} format={formatCount} revealKey="stats-trips" />
+        <Kpi
+          label="Avg / day"
+          value={stats.avgPerDay}
+          format={formatGBPWhole}
+          revealKey="stats-avg"
+        />
         <Kpi
           label="Best day"
           value={stats.bestDay.amount}
           format={formatGBPWhole}
           caption={bestDayLabel}
+          revealKey="stats-best"
         />
       </div>
 
@@ -125,10 +132,15 @@ function StatsBody({ stats }: { stats: StatsSummary }) {
   );
 }
 
+/** The Stats total's reveal key: counts up once the first time Stats is opened. */
+const HERO_REVEAL_KEY = 'stats-total';
+
 /**
  * The calm amber money-hero: a static "Total takings" label, the period total in
- * amber counting up on change, and the comparison chip beneath. A quieter
- * sibling of the live Today Meter — a static glow, no breathing.
+ * amber, and the comparison chip beneath. A quieter sibling of the live Today
+ * Meter — a static glow, no breathing. The first time Stats is opened the figure
+ * counts up from 0, the card settles once (no glow bloom), and the chip fades in;
+ * thereafter it shows the total straight away and only ticks on a period change.
  */
 function TakingsHero({
   total,
@@ -139,10 +151,21 @@ function TakingsHero({
   comparison: number | null;
   comparisonLabel: string;
 }) {
-  const display = formatAmount(useCountUp(total));
+  const revealStore = useContext(RevealContext);
+
+  // Whether THIS mount owes the reveal, captured once before the hook marks the
+  // key. The Stats body only mounts with ready data, so the reveal fires on
+  // first open; a tab switch back remounts with the key already recorded, so the
+  // card simply rests — no settle, no chip fade, no replay.
+  const [owesReveal] = useState(() => revealStore !== null && !revealStore.has(HERO_REVEAL_KEY));
+
+  const display = formatAmount(useCountUp(total, { key: HERO_REVEAL_KEY, enabled: true }));
   return (
     <section
-      className="stats-hero relative mt-3.5 overflow-hidden rounded-[var(--radius-meter)] px-[22px] pt-5 pb-[18px] text-center"
+      className={cn(
+        'stats-hero relative mt-3.5 overflow-hidden rounded-[var(--radius-meter)] px-[22px] pt-5 pb-[18px] text-center',
+        owesReveal && 'arrive',
+      )}
       aria-label="Total takings"
     >
       <div className="stats-hero-glow" aria-hidden="true" />
@@ -153,7 +176,7 @@ function TakingsHero({
         <span className="stats-hero-symbol mr-[3px] text-[26px]">£</span>
         {display}
       </div>
-      <div className="relative mt-3.5 flex justify-center">
+      <div className={cn('relative mt-3.5 flex justify-center', owesReveal && 'stats-cmp-reveal')}>
         <Comparison value={comparison} label={comparisonLabel} />
       </div>
     </section>
@@ -170,13 +193,16 @@ function Kpi({
   value,
   format,
   caption,
+  revealKey,
 }: {
   label: string;
   value: number;
   format: (value: number) => string;
   caption?: string;
+  /** Per-tile reveal key so the tile counts up once, alongside the hero. */
+  revealKey: string;
 }) {
-  const display = format(useCountUp(value));
+  const display = format(useCountUp(value, { key: revealKey, enabled: true }));
   return (
     <div className="kpi-tile px-[11px] pt-3 pb-[13px]">
       <p className="text-[10px] font-extrabold tracking-[0.1em] text-muted uppercase">{label}</p>
