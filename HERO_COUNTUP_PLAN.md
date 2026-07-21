@@ -63,12 +63,40 @@ those for background if you are new to the project.
 | 2 | Today hero reveal (dim load, settle, glow bloom, sweep) | **DONE** |
 | 3 | Stats hero + KPI tiles reveal (settle, static glow) | **DONE** |
 | 4 | Verify both tabs against the mockup | **DONE** |
-| 5 | Commit and PR | **→ CURRENT** |
+| 5 | Commit and PR | **DONE** |
 
-**Last updated:** 2026-07-21 (Phase 4 done; Phase 5 — commit + PR — is next).
+**Last updated:** 2026-07-21 (Phase 5 done; all phases complete — PR #12 opened, CI green).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+**Phase 5 — done (2026-07-21). All phases complete.** The count-up change is
+committed and open as a pull request with CI green.
+
+- **PR:** https://github.com/Protonicwave/taxi-tracker/pull/12 — "Count the
+  takings up when the app opens", base `main`, head `feat/hero-countup`,
+  mergeable. Both CI checks pass (`build_and_preview` 42s, `Deploy Preview` 11s).
+- **Base decision:** the working branch `feat/today-entry-cards` (tip `7f5013e`)
+  was **already merged into `origin/main`** (PR #11, merge `fec3059`), and
+  `git diff origin/main..7f5013e` was empty. So `origin/main` is the correct base
+  containing the shipped app; branched `feat/hero-countup` off `origin/main` and
+  carried the working-tree count-up changes over cleanly (no conflict).
+- **Commit `28f85ac`:** exactly **11 files**, 1603 insertions / 44 deletions —
+  `useCountUp.ts`, `reveal-context.ts`, `RevealProvider.tsx`, `useCountUp.test.tsx`,
+  `AuthedApp.tsx`, `Meter.tsx`, `TodayScreen.tsx`, `StatsScreen.tsx`, `index.css`,
+  `docs/today-countup-mockup.html`, `HERO_COUNTUP_PLAN.md`. UK English message
+  with the standard co-author trailer.
+- **Excluded as required (left in the working tree, not committed):**
+  `daily_logs.csv`, `daily_log.csv`, `migration/package.json`,
+  `migration/import-new.mjs`, `migration/package-lock.json`, `run.bat`,
+  `run-prod.bat`, and the loose PNGs (`circle.PNG`, `error.PNG`, `icon.jpeg`,
+  `table.PNG`, `timing.PNG`). `git diff origin/main...HEAD` confirmed only the 11
+  count-up files are in the PR.
+- **Secrets verified ignored:** `git check-ignore` returned both `app/.env` and
+  `migration/serviceAccountKey.json`.
+- **Local checks before commit (from `app/`):** `tsc -b`, `eslint . --max-warnings 0`,
+  `vitest run` (60 passed, 11 files), `vite build` — all green, zero warnings.
+  `AuthedApp` chunk **104.81 kB** (unchanged from Phases 3/4; no regression).
 
 **Phase 4 — done (2026-07-21).** Both reveals verified and faithful; no
 regression. Confirmed working on the real app by the user after we resolved two
