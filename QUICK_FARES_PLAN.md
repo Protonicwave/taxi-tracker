@@ -92,12 +92,33 @@ feature deliberately reuses). Read those for background if you are new to the pr
 | 2 | Quick-fare chips in the add console | DONE |
 | 3 | The Settings sheet (gear, list view, per-preset editor, sign out) | DONE |
 | 4 | Verify against the mockup | DONE |
-| 5 | Commit and PR | `→ CURRENT` |
+| 5 | Commit and PR | DONE |
 
-**Last updated:** 2026-07-22 (Phase 4 complete: verified against the mockup, rules deployed to prod).
+**All phases complete.** PR: https://github.com/Protonicwave/taxi-tracker/pull/14
+
+**Last updated:** 2026-07-22 (Phase 5 complete: committed and on the PR, CI green).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+**Phase 5 (2026-07-22) — Commit and PR.**
+
+- **PR:** https://github.com/Protonicwave/taxi-tracker/pull/14 — "One-tap buttons for the usual
+  fares", targeting `main`, description exactly as this plan specified. **CI green** (the repo's
+  only workflow: `build_and_preview` + `Deploy Preview` both pass).
+- **Branch situation as found:** PR #13 (`feat/trip-edit-sheet`) had merged; `origin/main` was
+  at `c83ed6b` and the checkout's three-dot diff against it was empty. Branched
+  `feat/quick-fares` off `origin/main`; feature commit `74c9684`.
+- **Staged diff verified clean:** 19 files, exactly the in-scope list (data layer, chips
+  component, settings feature, the two screen headers, deleted `AccountMenu.tsx`, `index.css`,
+  `firestore.rules`, tests, mockup, this plan). None of the excluded working-tree files
+  (`daily_logs.csv`, `daily_log.csv`, `migration/*`, `run*.bat`, loose images) were committed;
+  `app/.env` and `migration/serviceAccountKey.json` confirmed git-ignored via `git check-ignore`.
+  Staged diff grepped for secret-like strings — only this plan's own mentions of the filename.
+- **All checks re-run green from `app/` before committing:** `tsc -b`,
+  `eslint . --max-warnings 0`, `vitest run` (111/111), `vite build` + PWA.
+- This note and the Status update land in a follow-up docs commit on the same branch (the PR
+  URL cannot exist before the PR does), matching the trip-edit-sheet precedent.
 
 **Phase 4 (2026-07-22) — Verify against the mockup.**
 
