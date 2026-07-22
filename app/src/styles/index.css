@@ -18,6 +18,7 @@
   --color-screen: #ffffff;
   --color-panel: #ffffff;
   --color-panel-2: #f4f3f0;
+  --color-panel-3: #efede8;
 
   /* Text hierarchy */
   --color-ink: #1e1b16;
@@ -36,6 +37,14 @@
   --color-green: #1e9a60;
   --color-red: #da5a44;
   --color-teal: #1f9488;
+
+  /* Heat ramp — five ordered steps of the amber hue for the Stats calendar,
+     binned at the driver's own quartiles (see calendarSelection.ts). */
+  --color-heat-1: #faf0d6;
+  --color-heat-2: #f5dea3;
+  --color-heat-3: #edc367;
+  --color-heat-4: #e0a52e;
+  --color-heat-5: #b77c00;
 
   /* Meter card */
   --color-meter-bg: #16130c;
@@ -216,10 +225,10 @@
     opacity: 0.16;
     animation: none;
   }
-  /* The moment data lands: the whole card settles once (shared with the Stats
-     hero) while the amber glow blooms and then resumes its breathing. The
-     count-up itself lives in useCountUp; these fire once per open and sit under
-     the global reduced-motion guard, which snaps straight to the settled state. */
+  /* The moment data lands: the whole card settles once while the amber glow
+     blooms and then resumes its breathing. The count-up itself lives in
+     useCountUp; these fire once per open and sit under the global
+     reduced-motion guard, which snaps straight to the settled state. */
   .meter-card.arrive {
     animation: hero-arrive 620ms var(--ease-standard) both;
   }
@@ -254,363 +263,65 @@
     }
   }
 
-  /* ---- Stats takings hero: the Today meter's calmer sibling ----
-     Same warm surface as `.meter-card`, but its own class so the reporting
-     hero never inherits the live meter's breathing glow. The glow here is a
-     STATIC warm wash (no animation), keeping the Today meter the only animated
-     hero in the app. The figure counts up on period change (shared useCountUp). */
-  .stats-hero {
-    background: linear-gradient(165deg, #ffffff 0%, #fffcf4 100%);
-    border: 1px solid color-mix(in srgb, var(--color-amber) 16%, var(--color-line));
-    box-shadow:
-      0 2px 4px rgba(30, 28, 20, 0.05),
-      0 18px 36px -16px rgba(217, 148, 0, 0.22);
-  }
-  .stats-hero-glow {
-    position: absolute;
-    inset: -20%;
-    pointer-events: none;
-    background:
-      radial-gradient(60% 80% at 100% 0%, rgba(255, 192, 42, 0.2), transparent 60%),
-      radial-gradient(52% 62% at 6% 104%, rgba(255, 196, 46, 0.1), transparent 60%);
-  }
-  /* The £ symbol on the hero figure: amber, softened toward muted. */
-  .stats-hero-symbol {
-    color: color-mix(in srgb, var(--color-amber) 58%, var(--color-muted));
-  }
-  /* Stats reveal: the card settles once the first time Stats is opened, reusing
-     the Today meter's `hero-arrive` keyframe. The glow stays the static wash
-     above — no bloom — keeping the Today meter the app's one live hero. Sits
-     under the global reduced-motion guard, which snaps to the settled state. */
-  .stats-hero.arrive {
-    animation: hero-arrive 620ms var(--ease-standard) both;
-  }
+  /* ---- Stats calendar: one calendar, three zoom levels ----
+     The Stats tab's body. The breadcrumb is the period picker; every level
+     renders inside the fixed-height stage so a tap never grows or shrinks the
+     tab; day cells shade at the driver's own quartile bins via the heat
+     tokens. Values lifted from docs/calendar-stats-mockup.html. */
 
-  /* ---- Stats comparison chip (beneath the hero figure) ---- */
-  .stats-cmp {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    border-radius: 100px;
-    font-size: 12px;
-    font-weight: 800;
-  }
-  .stats-cmp-up {
-    color: var(--color-green);
-    background: color-mix(in srgb, var(--color-green) 13%, transparent);
-  }
-  .stats-cmp-down {
-    color: var(--color-red);
-    background: color-mix(in srgb, var(--color-red) 13%, transparent);
-  }
-  .stats-cmp-flat {
-    color: var(--color-ink-2);
-    background: var(--color-panel-2);
-  }
-  /* On the first Stats open the chip fades in shortly after the sweep starts.
-     `both` holds it hidden through the delay, then eases it to full opacity;
-     the reduced-motion guard disables the animation so it simply shows. */
-  .stats-cmp-reveal {
-    animation: chip-fade var(--duration-base) var(--ease-standard) 520ms both;
-  }
-  @keyframes chip-fade {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-
-  /* ---- Stats KPI tiles: lifted onto the canvas (soft e1, hairline border) ---- */
-  .kpi-tile {
-    background: var(--color-panel);
-    border: 1px solid color-mix(in srgb, var(--color-line) 55%, transparent);
-    border-radius: var(--radius-tile);
-    box-shadow: var(--shadow-e1);
-  }
-
-  /* ---- Stats ledger: stacked-bar breakdown ----
-     One chart does two jobs: each bar's LENGTH is the sub-period's takings
-     (relative to the period's peak) and its two-colour SPLIT is where the money
-     came from — Standard (amber) / School run (teal). The £ figure leads each
-     row so every exact number is kept, and a legend+totals line under the header
-     replaces the old separate category card. */
-  .stats-ledger {
-    background: var(--color-panel);
-    border: 1px solid color-mix(in srgb, var(--color-line) 55%, transparent);
-    border-radius: 20px;
-    box-shadow: var(--shadow-e1);
-  }
-
-  /* legend + whole-period split totals, one line (doubles as the colour key) */
-  .stats-catkey {
+  /* the zoom trail, e.g. `2026 › July › Wed 22` — pill buttons */
+  .cal-crumbs {
     display: flex;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 8px 16px;
-    margin: 11px 0 2px;
-  }
-  .stats-catkey .kk {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--color-ink-2);
-  }
-  .stats-catkey .kd {
-    width: 9px;
-    height: 9px;
-    border-radius: 2px;
-    flex: 0 0 auto;
-  }
-  .stats-catkey .kk b {
-    font-weight: 800;
-    color: var(--color-ink);
-  }
-  .stats-catkey .kp {
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--color-muted);
-  }
-
-  /* year-only "shape of the year" trend, above the detail rows */
-  .stats-spark {
-    margin: 14px 0 2px;
-  }
-  .stats-spark svg {
-    display: block;
-    width: 100%;
-    height: 46px;
-    overflow: visible;
-  }
-  .stats-spark .cap {
-    font-size: 10.5px;
-    font-weight: 700;
-    color: var(--color-muted);
-    margin-top: 7px;
-  }
-
-  /* rows */
-  .stats-lrows {
-    margin-top: 16px;
-  }
-  .stats-lrow {
-    padding: 11px 0;
-  }
-  .stats-lrow + .stats-lrow {
-    border-top: 1px solid color-mix(in srgb, var(--color-line) 60%, transparent);
-  }
-  .stats-ltop {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .stats-llabel {
-    font-size: 13.5px;
-    font-weight: 750;
-    color: var(--color-ink);
-    letter-spacing: -0.005em;
-  }
-  .stats-ltrips {
-    font-size: 11px;
-    font-weight: 650;
-    color: var(--color-muted);
-  }
-  .stats-lpk {
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--color-amber);
-    background: var(--color-amber-soft);
-    padding: 2px 6px;
-    border-radius: 100px;
-    margin-left: 8px;
-    vertical-align: middle;
-  }
-  .stats-lamt {
-    font-size: 15px;
-    font-weight: 800;
-    color: var(--color-ink);
-    letter-spacing: -0.01em;
-  }
-  .stats-lrow.best .stats-lamt {
-    color: var(--color-amber);
-  }
-  /* stacked bar: length = period takings; segments = Standard / School run */
-  .stats-strack {
-    position: relative;
-    height: 11px;
-    border-radius: 100px;
-    background: var(--color-panel-2);
-    overflow: hidden;
-    margin-top: 10px;
-    box-shadow: inset 0 1px 2px rgba(30, 28, 20, 0.05);
-  }
-  .stats-sfill {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    display: flex;
-    border-radius: 100px;
-    overflow: hidden;
-    transition: width var(--duration-slow) var(--ease-standard);
-  }
-  .stats-sfill .seg {
-    height: 100%;
-    flex: 1 1 auto;
-  }
-  /* the smaller (School run) segment keeps a minimum visible width so it never
-     vanishes on a Standard-heavy day */
-  .stats-sfill .seg-sch {
-    flex: 0 0 auto;
-    min-width: 5px;
-    box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.55);
-  }
-  .stats-lrow.off .stats-llabel,
-  .stats-lrow.off .stats-lamt,
-  .stats-lrow.off .stats-ltrips {
-    color: var(--color-muted);
-  }
-
-  /* total — a clean summary line, not a table footer */
-  .stats-btotal {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-top: 17px;
-    padding-top: 14px;
-    border-top: 1.5px solid color-mix(in srgb, var(--color-amber) 32%, var(--color-line));
-  }
-  .stats-btotal .tlabel {
-    font-size: 13px;
-    font-weight: 800;
-    color: var(--color-ink);
-  }
-  .stats-btotal .tsub {
-    font-size: 11px;
-    font-weight: 650;
-    color: var(--color-muted);
-    margin-left: 9px;
-  }
-  .stats-btotal .tamt {
-    font-size: 18px;
-    font-weight: 800;
-    color: var(--color-amber);
-    letter-spacing: -0.01em;
-  }
-
-  /* ---- Stats period stepper: page to any week / month / year ----
-     A faint soft-panel disc gives the arrows a little weight; the centre label
-     is clean tappable text with a crisp caret that opens the calendar picker. */
-  .stats-stepper {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    margin-top: 14px;
-  }
-  .stats-step-arrow {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: var(--color-panel);
-    border: 1px solid color-mix(in srgb, var(--color-line) 55%, transparent);
-    box-shadow: 0 1px 2px rgba(30, 28, 20, 0.05);
-    color: var(--color-ink-2);
-    font-size: 18px;
-    font-weight: 700;
-    line-height: 1;
-    display: grid;
-    place-items: center;
-    transition:
-      color var(--duration-fast) var(--ease-standard),
-      transform var(--duration-fast) var(--ease-standard);
-  }
-  .stats-step-arrow:active:not(:disabled) {
-    transform: scale(0.9);
-    color: var(--color-ink);
-  }
-  .stats-step-arrow:disabled {
-    opacity: 0.28;
-    cursor: not-allowed;
-    box-shadow: none;
-  }
-  .stats-steplabel {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     gap: 7px;
-    min-width: 150px;
-    background: transparent;
-    font-size: 15px;
-    font-weight: 800;
-    color: var(--color-ink);
-    letter-spacing: -0.01em;
+    margin: 12px 0 2px;
+    min-height: 26px;
   }
-  .stats-steplabel .caret {
-    display: inline-flex;
-    align-items: center;
+  .cal-crumb {
+    border: 0;
+    background: var(--color-panel-2);
+    border-radius: 100px;
+    padding: 5px 11px;
+    font-size: 11.5px;
+    font-weight: 750;
+    color: var(--color-ink-2);
+    cursor: pointer;
+    transition:
+      background var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+  /* the crumb for the level being shown: amber, present, not a link anywhere */
+  .cal-crumb.here {
+    background: var(--color-amber-soft);
+    color: var(--color-amber);
+  }
+  .cal-crumb:disabled {
+    cursor: default;
+  }
+  .cal-crumb-sep {
+    font-size: 11px;
+    font-weight: 800;
     color: var(--color-muted);
   }
-  .stats-steplabel:active {
-    color: var(--color-ink-2);
+
+  /* The fixed-height zoom stage: all three levels render inside it, so the
+     card holds one size at every level (mockup's #zoom-body: 460px). */
+  .cal-stage {
+    min-height: 460px;
+    display: flex;
+    flex-direction: column;
   }
 
-  /* ---- Stats period picker: a bottom sheet to jump to any period ----
-     Reuses the edit sheet's overlay feel (dimmed backdrop, slide-up sheet).
-     Month/year grains show a 12-month grid or a year list; the week grain
-     drills month then week. Empty and future cells are disabled, not just
-     greyed; the current selection is amber. */
-  .stats-picker-bg {
-    background: color-mix(in srgb, var(--color-meter-bg) 42%, transparent);
-    animation: stats-pk-fade 0.18s var(--ease-standard);
-  }
-  .stats-picker-sheet {
-    box-shadow: 0 -20px 50px -20px rgba(30, 28, 20, 0.4);
-    animation: stats-pk-up 0.22s var(--ease-standard);
-  }
-  @keyframes stats-pk-fade {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-  @keyframes stats-pk-up {
-    from {
-      opacity: 0;
-      transform: translateY(18px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-  .stats-pk-back {
-    background: none;
-    color: var(--color-ink-2);
-    font-weight: 700;
-    font-size: 12.5px;
-    padding: 2px 0 10px;
-  }
-  .stats-pk-head {
+  /* ‹ › steppers at opposite ends of the row above the grid */
+  .cal-steppers {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 14px;
+    gap: 8px;
+    margin-top: 12px;
   }
-  .stats-pk-title {
-    font-size: 15px;
-    font-weight: 800;
-    color: var(--color-ink);
-  }
-  .stats-pk-nav {
+  .cal-step {
     width: 32px;
     height: 32px;
     border-radius: 50%;
@@ -621,83 +332,296 @@
     font-weight: 700;
     display: grid;
     place-items: center;
+    cursor: pointer;
     box-shadow: var(--shadow-e1);
+    transition: transform var(--duration-fast) var(--ease-standard);
   }
-  .stats-pk-nav:disabled {
-    opacity: 0.3;
+  .cal-step:active:not(:disabled) {
+    transform: scale(0.9);
+  }
+  .cal-step:disabled {
+    opacity: 0.28;
     cursor: not-allowed;
     box-shadow: none;
   }
-  .stats-pk-grid {
+
+  /* The month grid: 7 columns; inside the stage it takes the leftover height
+     and spaces its rows evenly, so the grid breathes to fill the card. */
+  .cal-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+    margin-top: 12px;
+    flex: 1;
+    align-content: space-evenly;
   }
-  .stats-pk-cell {
-    border: 1px solid var(--color-line);
-    background: var(--color-panel-2);
-    border-radius: 12px;
-    padding: 13px 6px;
-    font-size: 13px;
+  .cal-dow {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--color-muted);
+    text-align: center;
+    padding-bottom: 2px;
+  }
+  /* Day cells — exactly four states: worked = heat bin b1–b5, past day off =
+     dashed outline, future = faint outline (disabled); today's amber ring
+     layers on top of whichever state holds. */
+  .cal-cell {
+    aspect-ratio: 1;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    font-family: inherit;
+    font-size: 11px;
     font-weight: 750;
-    color: var(--color-ink);
+    color: var(--color-ink-2);
+    cursor: pointer;
+    transition:
+      transform var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard);
+  }
+  .cal-cell:active:not(:disabled) {
+    transform: scale(0.92);
+  }
+  .cal-cell.off {
+    border: 1px dashed color-mix(in srgb, var(--color-line) 80%, var(--color-muted));
+    color: var(--color-muted);
+    font-weight: 650;
+  }
+  .cal-cell.future {
+    border: 1px solid color-mix(in srgb, var(--color-line) 60%, transparent);
+    color: color-mix(in srgb, var(--color-muted) 55%, transparent);
+    cursor: default;
+  }
+  .cal-cell.b1 {
+    background: var(--color-heat-1);
+  }
+  .cal-cell.b2 {
+    background: var(--color-heat-2);
+  }
+  .cal-cell.b3 {
+    background: var(--color-heat-3);
+  }
+  .cal-cell.b4 {
+    background: var(--color-heat-4);
+    color: #ffffff;
+  }
+  .cal-cell.b5 {
+    background: var(--color-heat-5);
+    color: #ffffff;
+  }
+  .cal-cell.today {
+    box-shadow:
+      0 0 0 2px var(--color-panel),
+      0 0 0 3.5px var(--color-amber);
+  }
+
+  /* The year level: twelve mini heatmap months in a 3×4 grid. Each mini is one
+     button — month name, a tiny 7-column dot grid (decorative; the button
+     itself carries the accessible name) and the month's takings. Future months
+     are faint and not tappable; today's dot wears a thin amber ring. */
+  .cal-year {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px 12px;
+    margin-top: 12px;
+  }
+  .cal-mini {
+    border: 0;
+    background: transparent;
+    padding: 4px 5px 5px;
+    border-radius: 12px;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
     transition: transform var(--duration-fast) var(--ease-standard);
   }
-  .stats-pk-cell:active:not(:disabled) {
-    transform: scale(0.93);
+  .cal-mini:active:not(:disabled) {
+    transform: scale(0.95);
   }
-  .stats-pk-cell.on {
-    background: var(--color-amber);
-    color: #241703;
-    border-color: transparent;
+  .cal-mini:disabled {
+    opacity: 0.55;
+    cursor: default;
   }
-  .stats-pk-cell:disabled {
-    opacity: 0.3;
-    cursor: not-allowed;
-    background: transparent;
+  .cal-mini-name {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-ink-2);
+  }
+  .cal-mini-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2.5px;
+  }
+  /* Mini day dots — the same four states as the month grid's cells, shrunk:
+     worked = heat bin, past off = quiet panel fill, future = fainter still. */
+  .cal-mini-cell {
+    aspect-ratio: 1;
+    border-radius: 3px;
+  }
+  .cal-mini-cell.off {
+    background: var(--color-panel-3);
+  }
+  .cal-mini-cell.future {
+    background: color-mix(in srgb, var(--color-panel-3) 55%, transparent);
+  }
+  .cal-mini-cell.b1 {
+    background: var(--color-heat-1);
+  }
+  .cal-mini-cell.b2 {
+    background: var(--color-heat-2);
+  }
+  .cal-mini-cell.b3 {
+    background: var(--color-heat-3);
+  }
+  .cal-mini-cell.b4 {
+    background: var(--color-heat-4);
+  }
+  .cal-mini-cell.b5 {
+    background: var(--color-heat-5);
+  }
+  .cal-mini-cell.today {
+    box-shadow: 0 0 0 1.5px var(--color-amber);
+  }
+  .cal-mini-total {
+    display: block;
+    margin-top: 4px;
+    font-size: 10px;
+    font-weight: 750;
     color: var(--color-muted);
   }
-  .stats-pk-list {
+
+  /* The day level: the headline hero (amount flanked by the ‹ › day steppers),
+     the category split when both kinds of fare are present, then the day's
+     fares as read-only cards in natural page flow. A day with no fares centres
+     the hero and the day-off note in the stage instead. */
+  .cal-day {
+    flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 8px;
   }
-  .stats-pk-item {
+  .cal-day.centered {
+    justify-content: center;
+    padding-bottom: 26px;
+  }
+  .cal-day-hero {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    border: 1px solid var(--color-line);
-    background: var(--color-panel-2);
-    border-radius: 12px;
-    padding: 13px 14px;
-    font-size: 14px;
-    font-weight: 750;
-    color: var(--color-ink);
-    text-align: left;
+    margin-top: 16px;
   }
-  .stats-pk-item .sub {
-    font-size: 12px;
+  .cal-day-mid {
+    flex: 1;
+    text-align: center;
+  }
+  .cal-day-amt {
+    font-size: 31px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--color-amber);
+  }
+  .cal-day-sub {
+    margin-top: 3px;
+    font-size: 11px;
     font-weight: 650;
     color: var(--color-muted);
   }
-  .stats-pk-item.on {
-    background: var(--color-amber);
-    color: #241703;
-    border-color: transparent;
-  }
-  .stats-pk-item.on .sub {
-    color: #5a3d00;
-  }
-  .stats-pk-now {
-    width: 100%;
+  /* the split bar: segments sized by amount, a 2px panel seam between them */
+  .cal-day-split {
+    display: flex;
+    height: 9px;
     margin-top: 14px;
-    border-radius: 14px;
-    padding: 13px;
-    font-size: 14px;
-    font-weight: 800;
+    border-radius: 100px;
     background: var(--color-panel-2);
+    overflow: hidden;
+    box-shadow: inset 0 1px 2px rgba(30, 28, 20, 0.05);
+  }
+  .cal-day-split-seg {
+    height: 100%;
+  }
+  .cal-day-split-seg + .cal-day-split-seg {
+    box-shadow: inset 2px 0 0 var(--color-panel);
+  }
+  /* the swatched legend line under the split, centred */
+  .cal-catkey {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 16px;
+    margin-top: 10px;
+  }
+  .cal-catkey-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--color-ink-2);
+  }
+  .cal-catkey-key b {
+    font-weight: 800;
     color: var(--color-ink);
+  }
+  .cal-catkey-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    flex: 0 0 auto;
+  }
+  /* The day's fares: the Today card anatomy (`.card-row` and friends) inside a
+     read-only frame — no swipe, no edit, no inner scroll. The frame carries the
+     positioning context for the card's accent edge. */
+  .cal-day-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cal-day-card {
+    position: relative;
+    overflow: hidden;
+    background: var(--color-panel);
+    border: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
+    border-radius: var(--radius-tile);
+    box-shadow: var(--shadow-e1);
+  }
+  /* the centred quiet note for a past day with no fares */
+  .cal-day-note {
+    margin-top: 12px;
+    padding: 11px 12px;
+    background: var(--color-panel-2);
+    border-radius: 12px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    font-weight: 650;
+    color: var(--color-ink-2);
+    text-align: center;
+  }
+  /* the live "Today" tag beside the day heading */
+  .cal-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: 8px;
+    padding: 3px 8px;
+    border-radius: 100px;
+    vertical-align: 2px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--color-amber);
+    background: var(--color-amber-soft);
   }
 
   /* ---- input console (depth plane 2): the trio grouped as one instrument ---- */

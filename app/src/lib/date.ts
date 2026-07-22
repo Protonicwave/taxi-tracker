@@ -8,8 +8,10 @@ const DAY_SHORT = new Intl.DateTimeFormat('en-GB', {
   month: 'short',
 });
 const MONTH_LONG_YEAR = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' });
+const MONTH_LONG = new Intl.DateTimeFormat('en-GB', { month: 'long' });
 const MONTH_SHORT = new Intl.DateTimeFormat('en-GB', { month: 'short' });
 const MONTH_SHORT_YEAR_2 = new Intl.DateTimeFormat('en-GB', { month: 'short', year: '2-digit' });
+const WEEKDAY_SHORT_DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric' });
 
 /** `"Monday"`. */
 export function formatWeekday(date: Date): string {
@@ -31,9 +33,19 @@ export function formatMonthYear(date: Date): string {
   return MONTH_LONG_YEAR.format(date);
 }
 
+/** `"July"` — the calendar's month crumb and cell labels. */
+export function formatMonthLong(date: Date): string {
+  return MONTH_LONG.format(date);
+}
+
 /** `"Jul"`. */
 export function formatMonthShort(date: Date): string {
   return MONTH_SHORT.format(date);
+}
+
+/** `"Wed 22"` — the calendar's day crumb. */
+export function formatWeekdayDay(date: Date): string {
+  return WEEKDAY_SHORT_DAY.format(date);
 }
 
 /** `"Jul 26"`. */
