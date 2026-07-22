@@ -10,6 +10,8 @@ import type { TodayEntry } from './types';
 interface TripListProps {
   /** Today's fares, in the data layer's order (newest first). */
   entries: readonly TodayEntry[];
+  /** The fare whose amount plays the just-saved flash, if any (one-shot). */
+  justSavedId?: string | null;
   /** Open the editor for a fare. */
   onEdit: (id: string) => void;
   /** Delete a fare. */
@@ -40,7 +42,7 @@ interface CardRow {
  * the DOM with their labels so keyboard and screen-reader users can still
  * operate them. Motion degrades under the global reduced-motion guard.
  */
-export function TripList({ entries, onEdit, onDelete }: TripListProps) {
+export function TripList({ entries, justSavedId, onEdit, onDelete }: TripListProps) {
   // Ids we have already shown. `null` until the first commit, so the first paint
   // staggers every card and afterwards only a genuinely new fare springs in.
   const seenIds = useRef<Set<string> | null>(null);
@@ -68,6 +70,7 @@ export function TripList({ entries, onEdit, onDelete }: TripListProps) {
         <SwipeRow
           key={row.entry.id}
           row={row}
+          flash={row.entry.id === justSavedId}
           onEdit={() => onEdit(row.entry.id)}
           onDelete={() => onDelete(row.entry.id)}
         />
@@ -78,11 +81,13 @@ export function TripList({ entries, onEdit, onDelete }: TripListProps) {
 
 interface SwipeRowProps {
   row: CardRow;
+  /** Play the just-saved green flash on this card's amount. */
+  flash: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-function SwipeRow({ row, onEdit, onDelete }: SwipeRowProps) {
+function SwipeRow({ row, flash, onEdit, onDelete }: SwipeRowProps) {
   const { entry, staggerIndex, animate } = row;
   const meta = CATEGORY_META[entry.category];
   const accent = accentVar(meta.accent);
@@ -197,7 +202,7 @@ function SwipeRow({ row, onEdit, onDelete }: SwipeRowProps) {
             <span className="card-name">{meta.label}</span>
             <span className="card-time mono">{formatTime(entry.createdAt)}</span>
           </span>
-          <span className="card-amt mono">{amountLabel}</span>
+          <span className={cn('card-amt mono', flash && 'card-amt-flash')}>{amountLabel}</span>
         </button>
       </div>
     </li>

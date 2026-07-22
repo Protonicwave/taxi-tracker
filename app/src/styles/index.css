@@ -5,8 +5,13 @@
  * (committed light/white theme). Components reference these semantic tokens
  * through Tailwind utilities (bg-panel, text-ink, ...) or the component
  * classes below — never raw hex.
+ *
+ * `static` so every token is emitted even when only referenced at runtime
+ * (accentVar builds `var(--color-teal)` in inline styles, which the compiler
+ * cannot see — without `static` that variable was tree-shaken away and every
+ * School Run accent silently resolved to nothing).
  */
-@theme {
+@theme static {
   /* Surfaces */
   --color-bg: #e7e5e0;
   --color-bg-2: #f3f2ee;
@@ -912,6 +917,22 @@
     font-weight: 750;
     color: var(--color-ink);
   }
+  /* Point-of-action save reward: the edited card's amount runs green -> ink
+     once, landing right as the edit sheet finishes leaving. One-shot —
+     TodayScreen drops the class after the animation so a later save of the
+     same card flashes again. Reduced motion: the global guard disables the
+     animation, so there is simply no flash. */
+  .card-amt-flash {
+    animation: amt-flash 0.7s var(--ease-standard);
+  }
+  @keyframes amt-flash {
+    from {
+      color: var(--color-green);
+    }
+    to {
+      color: var(--color-ink);
+    }
+  }
 
   /* ---- edit sheet (overlay not in the mockup; on-brand additive UI) ---- */
   .sheet-backdrop {
@@ -920,7 +941,17 @@
   }
   .sheet-panel {
     box-shadow: 0 -20px 50px -20px rgba(30, 28, 20, 0.35);
-    animation: sheet-up 0.22s ease;
+    animation: sheet-up var(--duration-base) var(--ease-standard);
+  }
+  /* Closing: the sheet plays this exit (panel down, backdrop fade) and only
+     unmounts once it ends. `forwards` holds the vanished end state over the
+     gap between the animation finishing and the unmount; the reduced-motion
+     path never adds these classes — the sheet simply unmounts at once. */
+  .sheet-backdrop.is-closing {
+    animation: sheet-fade-out 0.18s ease forwards;
+  }
+  .sheet-panel.is-closing {
+    animation: sheet-down 0.18s var(--ease-standard) forwards;
   }
   @keyframes sheet-fade {
     from {
@@ -933,12 +964,96 @@
   @keyframes sheet-up {
     from {
       opacity: 0;
-      transform: translateY(14px);
+      transform: translateY(16px);
     }
     to {
       opacity: 1;
       transform: none;
     }
+  }
+  @keyframes sheet-fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes sheet-down {
+    to {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+
+  /* ---- edit sheet: category chips ---- */
+  /* One flat chip per fare category, each carrying its accent (set inline via
+     --chip-accent) as a small dot; the selected chip tints and outlines in
+     that accent. Only the edit sheet uses these — the add console keeps its
+     segmented control. */
+  .cat-chip {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 10px;
+    border: 1.5px solid var(--color-line);
+    border-radius: 14px;
+    background: var(--color-panel);
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--color-ink-2);
+    transition:
+      border-color var(--duration-fast) var(--ease-standard),
+      background var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+  .cat-chip-dot {
+    flex: 0 0 auto;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--chip-accent);
+  }
+  .cat-chip.is-selected {
+    border-color: color-mix(in srgb, var(--chip-accent) 55%, transparent);
+    background: color-mix(in srgb, var(--chip-accent) 10%, var(--color-panel));
+    color: var(--color-ink);
+  }
+
+  /* ---- edit sheet: the rule under the tappable amount ----
+     Muted and narrow at rest; live (keypad open) it widens and takes the
+     selected category's accent (set inline via --edit-accent), recolouring
+     immediately as the chips flip. */
+  .edit-amt-rule {
+    height: 3px;
+    width: 40px;
+    margin: 10px auto 2px;
+    border-radius: 100px;
+    background: var(--color-line);
+    transition:
+      background var(--duration-base) var(--ease-standard),
+      width var(--duration-base) var(--ease-standard);
+  }
+  .edit-amt-rule.is-live {
+    width: 64px;
+    background: var(--edit-accent, var(--color-amber));
+  }
+
+  /* ---- edit sheet: keypad reveal ----
+     The grid-rows trick: the container's row animates 0fr -> 1fr so the sheet
+     grows smoothly in place as the keypad unfolds. The keypad itself mounts
+     with the reveal, which also keeps it out of the accessibility tree until
+     it exists on screen. */
+  .edit-pad-exp {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--duration-base) var(--ease-standard);
+  }
+  .edit-pad-exp.is-open {
+    grid-template-rows: 1fr;
+  }
+  .edit-pad-exp > .edit-pad-exp-in {
+    min-height: 0;
+    overflow: hidden;
   }
 
   /* ---- splash loading pulse ---- */

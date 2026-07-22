@@ -1,0 +1,550 @@
+<title>Trip Edit — Interaction Options</title>
+<style>
+  /* ============================================================
+     Taxi Tracker — editing a logged fare: interaction options.
+     Three fully-interactive alternatives to the current full-console
+     sheet. Tap cards, flip categories, type on the keypad, save —
+     the hero total updates. Tokens lifted verbatim from
+     app/src/styles/index.css (docs/mockup.html source of truth).
+     ============================================================ */
+  :root{
+    color-scheme: light;
+    --bg:#E7E5E0; --bg-2:#F3F2EE;
+    --panel:#FFFFFF; --panel-2:#F4F3F0; --panel-3:#EFEDE8;
+    --line:#ECEAE4;
+    --ink:#1E1B16; --ink-2:#615D54; --muted:#A8A499;
+    --amber:#D99400; --amber-bright:#FFC02A; --amber-soft:#FBEECB;
+    --teal:#1F9488; --green:#1E9A60; --red:#DA5A44;
+    --meter-bg:#16130C;
+    --frame:#121115;
+    --e1:0 1px 2px rgba(30,28,20,.04), 0 2px 8px -3px rgba(30,28,20,.08);
+    --e2:0 2px 4px rgba(30,28,20,.05), 0 12px 26px -12px rgba(30,28,20,.16);
+    --e3:0 26px 60px -24px rgba(30,28,20,.30), 0 10px 26px -16px rgba(30,28,20,.20);
+    --fast:120ms; --base:220ms; --slow:420ms;
+    --ease:cubic-bezier(.22,.61,.36,1);
+    --spring:cubic-bezier(.34,1.4,.5,1);
+    --radius-tile:16px;
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(130% 80% at 50% -8%, var(--bg-2), var(--bg) 62%);
+    color:var(--ink); min-height:100vh;
+    -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+    padding:34px 16px 72px;
+  }
+  .mono{font-family:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+
+  /* ---------- page intro ---------- */
+  .intro{max-width:480px;margin:0 auto 4px;text-align:center}
+  .badge{display:inline-flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--amber);font-weight:800;background:var(--amber-soft);padding:6px 13px;border-radius:100px}
+  .intro h1{font-size:24px;margin:15px 0 6px;letter-spacing:-.02em;text-wrap:balance;font-weight:750}
+  .intro p{margin:0 auto;max-width:440px;color:var(--ink-2);font-size:13.5px;line-height:1.55}
+
+  .switch{display:inline-flex;gap:5px;margin:20px auto 6px;background:var(--panel);border:1px solid var(--line);
+    padding:5px;border-radius:100px;box-shadow:var(--e1);flex-wrap:wrap;justify-content:center}
+  .switch button{border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:700;color:var(--ink-2);
+    padding:8px 15px;border-radius:100px;cursor:pointer;transition:color var(--fast) var(--ease)}
+  .switch button[aria-pressed="true"]{background:var(--ink);color:#fff}
+  .caption{max-width:400px;margin:2px auto 0;color:var(--ink-2);font-size:12.5px;line-height:1.5;min-height:50px}
+  .caption b{color:var(--ink)}
+  .caption .rec{color:var(--green);font-weight:800}
+
+  /* ---------- phone ---------- */
+  .phone{width:392px;max-width:100%;margin:14px auto 0;background:var(--frame);border-radius:54px;
+    padding:13px;box-shadow:var(--e3);position:relative}
+  .phone::before{content:"";position:absolute;inset:5px;border-radius:50px;border:1px solid rgba(255,255,255,.06);pointer-events:none}
+  .screen{background:var(--bg);border-radius:41px;overflow:hidden;position:relative;height:772px;display:flex;flex-direction:column}
+  .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:126px;height:26px;background:var(--frame);
+    border-radius:0 0 18px 18px;z-index:40}
+  .statusbar{display:flex;justify-content:space-between;align-items:center;padding:13px 28px 2px;font-size:12.5px;font-weight:650;color:var(--ink)}
+  .statusbar .r{display:flex;gap:6px;align-items:center;opacity:.9}
+
+  .app{flex:1;display:flex;flex-direction:column;min-height:0}
+  .view{flex:1;overflow-y:auto;overflow-x:hidden;padding:4px 16px 40px;background:var(--bg)}
+  .view::-webkit-scrollbar{width:0}
+
+  /* ---------- header + condensed hero ---------- */
+  .apphead{display:flex;justify-content:space-between;align-items:center;padding:10px 4px 12px}
+  .apphead .date{font-size:15px;font-weight:750;color:var(--ink);letter-spacing:-.01em}
+  .apphead .date small{display:block;font-size:11px;color:var(--muted);font-weight:650;letter-spacing:.03em;margin-top:1px}
+  .sync{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:750;color:var(--green);
+    background:color-mix(in srgb,var(--green) 12%,transparent);padding:6px 11px;border-radius:100px}
+  .sync .dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+
+  .meter{position:relative;overflow:hidden;border-radius:24px;padding:18px 22px 16px;text-align:center;
+    background:linear-gradient(165deg,#FFFFFF 0%,#FFFCF4 100%);
+    border:1px solid color-mix(in srgb,var(--amber) 16%, var(--line));
+    box-shadow:0 2px 4px rgba(30,28,20,.05), 0 18px 36px -16px rgba(217,148,0,.22)}
+  .meter .lbl{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--amber);font-weight:800;margin:0}
+  .meter .big{font-size:44px;font-weight:700;line-height:1;color:var(--amber);margin-top:8px;letter-spacing:-.015em}
+  .meter .big .p{font-size:23px;color:color-mix(in srgb,var(--amber) 58%,var(--muted));margin-right:3px}
+  .meter .strip{display:flex;justify-content:center;margin-top:11px}
+  .meter .strip .s{display:inline-flex;align-items:baseline;gap:7px}
+  .meter .strip .sv{font-size:15px;font-weight:750;color:var(--ink)}
+  .meter .strip .sk{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:750}
+
+  .entries{margin-top:20px}
+  .ehead{display:flex;align-items:baseline;justify-content:space-between;padding:0 4px;margin-bottom:12px}
+  .ehead h3{font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2);margin:0;font-weight:800}
+  .ehead .count{font-size:11.5px;color:var(--muted);font-weight:700}
+
+  /* ---------- the fare cards (current compact-card look) ---------- */
+  .list{display:flex;flex-direction:column;gap:7px}
+  .tile{position:relative;background:var(--panel);
+    border:1px solid color-mix(in srgb,var(--line) 70%,transparent);
+    border-radius:var(--radius-tile);box-shadow:var(--e1);overflow:hidden;
+    transition:box-shadow var(--base) var(--ease)}
+  .tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--acc);z-index:1;
+    transition:background var(--base) var(--ease)}
+  .tile.is-editing{box-shadow:var(--e2)}
+  .rowbtn{display:flex;align-items:center;gap:13px;width:100%;padding:11px 14px 11px 15px;
+    border:0;background:transparent;font:inherit;text-align:left;cursor:pointer}
+  .rowbtn .body{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .rowbtn .nm{font-size:14px;font-weight:700;color:var(--ink);letter-spacing:-.005em}
+  .rowbtn .tm{font-size:11.5px;color:var(--muted);font-weight:650}
+  .rowbtn .amt{margin-left:auto;font-size:16.5px;font-weight:750;color:var(--ink)}
+
+  /* C: the two tap zones are separate buttons inside the row */
+  .rowC{display:flex;align-items:stretch;width:100%}
+  .zone{border:0;background:transparent;font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center}
+  .zone-cat{flex:1;gap:13px;padding:11px 6px 11px 15px;border-radius:12px}
+  .zone-amt{padding:7px 12px;margin:6px 8px 6px 0;border-radius:12px;background:var(--panel-2);
+    transition:background var(--fast) var(--ease)}
+  .zone-amt .amt{font-size:16.5px;font-weight:750;color:var(--ink)}
+  .zone:active{background:var(--panel-3)}
+
+  /* ---------- expanders (grid-rows trick: 0fr -> 1fr) ---------- */
+  .exp{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--base) var(--ease)}
+  .exp.open{grid-template-rows:1fr}
+  .exp>.exp-in{min-height:0;overflow:hidden}
+
+  /* ---------- category chips ---------- */
+  .chips{display:flex;gap:8px}
+  .chip{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;
+    border:1.5px solid var(--line);background:var(--panel);border-radius:14px;
+    padding:12px 10px;font:inherit;font-size:13.5px;font-weight:700;color:var(--ink-2);cursor:pointer;
+    transition:border-color var(--fast) var(--ease),background var(--fast) var(--ease),color var(--fast) var(--ease)}
+  .chip .cdot{width:9px;height:9px;border-radius:50%;background:var(--cacc);flex:0 0 auto}
+  .chip.sel{border-color:color-mix(in srgb,var(--cacc) 55%,transparent);
+    background:color-mix(in srgb,var(--cacc) 10%,#fff);color:var(--ink)}
+
+  /* ---------- amount readout (tappable) ---------- */
+  .amtBtn{display:block;width:100%;border:0;background:transparent;cursor:pointer;font:inherit;
+    text-align:center;padding:14px 0 0}
+  .amtBtn .val{font-size:38px;font-weight:700;letter-spacing:-.015em;color:var(--ink);line-height:1}
+  .amtBtn .val .p{font-size:20px;color:var(--muted);margin-right:2px}
+  .amtBtn .pencil{font-size:14px;color:var(--muted);margin-left:7px;vertical-align:6px}
+  .amtBtn .rule{display:block;height:3px;width:40px;margin:10px auto 2px;border-radius:100px;background:var(--line);
+    transition:background var(--base) var(--ease),width var(--base) var(--ease)}
+  .amtBtn.live .rule{width:64px;background:var(--acc,var(--amber))}
+  .amtBtn.live .pencil{visibility:hidden}
+
+  /* ---------- compact keypad ---------- */
+  .pad{background:var(--panel-2);border-radius:18px;padding:12px;margin-top:12px;
+    box-shadow:inset 0 1px 3px rgba(30,28,20,.07), inset 0 -1px 0 rgba(255,255,255,.5);
+    display:grid;grid-template-columns:repeat(3,1fr);gap:9px;justify-items:center}
+  .pk{width:58px;height:58px;border-radius:50%;border:0;font:inherit;cursor:pointer;
+    font-size:19px;font-weight:700;color:var(--ink);
+    font-family:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+    background:radial-gradient(125% 125% at 50% 18%, #ffffff, #f5f3ee);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.95), 0 3px 6px -1px rgba(30,28,20,.14), 0 1px 2px rgba(30,28,20,.08);
+    transition:transform var(--fast) var(--ease),box-shadow var(--fast) var(--ease)}
+  .pk:active{transform:scale(.93);box-shadow:inset 0 2px 6px rgba(30,28,20,.2)}
+
+  /* ---------- save / delete ---------- */
+  .saveBtn{display:block;width:100%;margin-top:13px;border:0;border-radius:14px;padding:13px;
+    font:inherit;font-size:14px;font-weight:800;cursor:pointer;color:#241703;
+    background:linear-gradient(180deg,var(--amber-bright),var(--amber));
+    box-shadow:0 8px 20px -8px rgba(227,154,0,.7);
+    transition:transform .07s,filter .15s}
+  .saveBtn:active{transform:translateY(1px) scale(.995)}
+  .delLink{display:block;width:100%;margin-top:4px;border:0;background:transparent;font:inherit;
+    font-size:13px;font-weight:700;color:var(--red);padding:10px;cursor:pointer;border-radius:12px}
+  .delLink:active{background:color-mix(in srgb,var(--red) 10%,transparent)}
+
+  /* ---------- bottom sheet (A, and C's amount editor) ---------- */
+  .overlay{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:flex-end}
+  .overlay[hidden]{display:none}
+  .backdrop{position:absolute;inset:0;border:0;padding:0;cursor:default;
+    background:color-mix(in srgb,var(--meter-bg) 45%,transparent);animation:fadein .2s ease}
+  .esheet{position:relative;background:var(--bg);border-radius:24px 24px 41px 41px;
+    padding:16px 18px 24px;box-shadow:0 -20px 50px -20px rgba(30,28,20,.35);
+    animation:sheetup .22s var(--ease)}
+  .esheet .grab{width:36px;height:4px;border-radius:100px;background:var(--line);margin:0 auto 10px}
+  .eshead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .eshead h2{font-size:15px;font-weight:750;margin:0}
+  .eshead .x{border:0;background:transparent;font-size:18px;line-height:1;color:var(--muted);
+    padding:5px 8px;border-radius:10px;cursor:pointer}
+  .eshead .x:active{background:var(--panel-3)}
+  @keyframes fadein{from{opacity:0}to{opacity:1}}
+  @keyframes sheetup{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  .esheet.closing{animation:sheetdown .18s var(--ease) forwards}
+  .backdrop.closing{animation:fadeout .18s ease forwards}
+  @keyframes sheetdown{to{opacity:0;transform:translateY(16px)}}
+  @keyframes fadeout{to{opacity:0}}
+
+  /* ---------- B: in-card editor ---------- */
+  .ed{padding:4px 14px 14px 15px}
+  .ed .chips{margin-top:2px}
+
+  /* ---------- C: inline chip popover ---------- */
+  .edC{padding:2px 14px 12px 15px}
+
+  .row-enter{animation:rowin var(--base) var(--spring) both}
+  @keyframes rowin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+
+  /* saved flash on a row's amount */
+  .flash{animation:flash .7s var(--ease)}
+  @keyframes flash{0%{color:var(--green)}100%{color:var(--ink)}}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important}
+  }
+</style>
+
+<div class="intro">
+  <span class="badge">● Today tab · editing a fare</span>
+  <h1>Three ways to edit a logged fare</h1>
+  <p>All three are <b>live</b> — tap a fare, flip its type, tap the amount and type on the keypad, save. The hero total updates. The current app reuses the full add-console in a sheet; each option here is deliberately lighter.</p>
+  <div class="switch" role="group" aria-label="Edit interaction">
+    <button data-mode="A" aria-pressed="true">A · Compact sheet</button>
+    <button data-mode="B" aria-pressed="false">B · Edit in place</button>
+    <button data-mode="C" aria-pressed="false">C · Tap zones</button>
+  </div>
+  <p class="caption" id="caption"></p>
+</div>
+
+<div class="phone">
+  <div class="notch"></div>
+  <div class="screen" id="screen">
+    <div class="statusbar">
+      <span class="mono">9:41</span>
+      <span class="r"><span>5G</span><span>􀛨</span><span class="mono">84%</span></span>
+    </div>
+
+    <div class="app">
+      <div class="view">
+        <header class="apphead">
+          <div class="date">Saturday
+            <small>19 July</small>
+          </div>
+          <span class="sync"><span class="dot"></span> Synced</span>
+        </header>
+
+        <section class="meter" aria-label="Today's takings">
+          <p class="lbl">Today's takings</p>
+          <div class="big mono"><span class="p">£</span><span id="heroVal">0.00</span></div>
+          <div class="strip"><div class="s"><span class="sv mono" id="heroTrips">0</span><span class="sk">Trips</span></div></div>
+        </section>
+
+        <section class="entries">
+          <div class="ehead">
+            <h3>Today</h3>
+            <span class="count" id="countLbl"></span>
+          </div>
+          <div class="list" id="list"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- bottom sheet, used by A (full) and C (amount only) -->
+    <div class="overlay" id="overlay" hidden>
+      <button class="backdrop" id="backdrop" aria-label="Close editor"></button>
+      <div class="esheet" id="esheet" role="dialog" aria-modal="true" aria-label="Edit trip"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var CAT = {
+    standard_fare: { label:"Standard Fare", acc:"var(--amber)" },
+    school_run:    { label:"School Run",    acc:"var(--teal)" }
+  };
+
+  // Amounts in pennies (keypad appends digits, cash-register style).
+  var entries = [
+    { id:"e5", cat:"standard_fare", p:2400, t:"09:52" },
+    { id:"e4", cat:"school_run",    p:1100, t:"08:26" },
+    { id:"e3", cat:"standard_fare", p:1800, t:"07:58" },
+    { id:"e2", cat:"school_run",    p: 950, t:"07:22" },
+    { id:"e1", cat:"standard_fare", p:1200, t:"07:05" }
+  ];
+
+  var mode = "A";
+  // Pending edit state (shared by all three modes).
+  var pending = null;   // { id, cat, p }
+  var openId = null;    // which card's inline editor is open (B / C chips)
+
+  var CAPTIONS = {
+    A: '<span class="rec">Recommended.</span> Tap a fare → a short sheet: <b>type chips + the amount</b>. The keypad only appears when you tap the amount, so a category fix is two taps and the sheet stays small on every screen.',
+    B: 'The card <b>becomes</b> the editor — it expands in place, nothing covers the screen. Maximum continuity, but the priciest to build, and the keypad still has to unfold inside the list.',
+    C: 'Tap the part you want to fix: the <b>name side</b> pops type chips under the card; the <b>amount pill</b> opens a keypad-only sheet. Least chrome — but nothing tells you the zones exist, and delete has nowhere to live but swipe.'
+  };
+
+  var listEl = document.getElementById("list");
+  var overlay = document.getElementById("overlay");
+  var backdrop = document.getElementById("backdrop");
+  var esheet = document.getElementById("esheet");
+  var caption = document.getElementById("caption");
+
+  function fmt(p){ return (p/100).toFixed(2); }
+  function findEntry(id){ return entries.filter(function(e){ return e.id===id; })[0]; }
+
+  /* ---------- hero ---------- */
+  function renderHero(){
+    var total = entries.reduce(function(s,e){ return s+e.p; }, 0);
+    document.getElementById("heroVal").textContent = fmt(total);
+    document.getElementById("heroTrips").textContent = entries.length;
+    document.getElementById("countLbl").textContent = entries.length + " entries";
+  }
+
+  /* ---------- shared fragments ---------- */
+  function chipsHTML(sel){
+    return '<div class="chips">' + Object.keys(CAT).map(function(k){
+      return '<button type="button" class="chip'+(k===sel?" sel":"")+'" data-cat="'+k+'" style="--cacc:'+CAT[k].acc+'">'+
+        '<span class="cdot"></span>'+CAT[k].label+'</button>';
+    }).join("") + '</div>';
+  }
+  function amountHTML(p){
+    return '<button type="button" class="amtBtn" data-role="amt">'+
+      '<span class="val mono"><span class="p">£</span><span data-role="amtval">'+fmt(p)+'</span></span>'+
+      '<span class="pencil">✎</span><span class="rule"></span></button>';
+  }
+  function padHTML(){
+    var keys=["1","2","3","4","5","6","7","8","9","00","0","⌫"];
+    return '<div class="exp" data-role="padexp"><div class="exp-in"><div class="pad">'+
+      keys.map(function(k){ return '<button type="button" class="pk" data-key="'+k+'">'+k+'</button>'; }).join("")+
+      '</div></div></div>';
+  }
+
+  /* Wire chips + amount + keypad inside `root` against `pending`. */
+  function wireEditor(root, opts){
+    var amtBtn = root.querySelector('[data-role="amt"]');
+    var amtVal = root.querySelector('[data-role="amtval"]');
+    var padExp = root.querySelector('[data-role="padexp"]');
+
+    root.querySelectorAll(".chip").forEach(function(chip){
+      chip.addEventListener("click", function(){
+        pending.cat = chip.dataset.cat;
+        root.querySelectorAll(".chip").forEach(function(c){ c.classList.toggle("sel", c===chip); });
+        if(opts && opts.onCategory) opts.onCategory();
+      });
+    });
+
+    if(amtBtn){
+      amtBtn.addEventListener("click", function(){
+        padExp.classList.add("open");
+        amtBtn.classList.add("live");
+      });
+    }
+    root.querySelectorAll(".pk").forEach(function(key){
+      key.addEventListener("click", function(){
+        var k = key.dataset.key;
+        if(k==="⌫") pending.p = Math.floor(pending.p/10);
+        else if(k==="00"){ if(pending.p*100 < 100000) pending.p = pending.p*100; }
+        else { var next = pending.p*10 + (+k); if(next < 100000) pending.p = next; }
+        amtVal.textContent = fmt(pending.p);
+      });
+    });
+  }
+
+  /* ---------- bottom sheet ---------- */
+  function openSheet(html, wire){
+    esheet.innerHTML = '<div class="grab"></div>' + html;
+    overlay.hidden = false;
+    esheet.classList.remove("closing"); backdrop.classList.remove("closing");
+    var x = esheet.querySelector(".x");
+    if(x) x.addEventListener("click", closeSheet);
+    wire(esheet);
+  }
+  function closeSheet(){
+    if(overlay.hidden) return;
+    pending = null;
+    if(reduce){ overlay.hidden = true; return; }
+    esheet.classList.add("closing"); backdrop.classList.add("closing");
+    setTimeout(function(){ overlay.hidden = true; }, 180);
+  }
+  backdrop.addEventListener("click", closeSheet);
+
+  /* ---------- commit helpers ---------- */
+  function commit(){
+    if(!pending) return; // e.g. two queued chip-commits in C
+    var e = findEntry(pending.id);
+    e.cat = pending.cat;
+    e.p = pending.p;
+    var id = pending.id;
+    pending = null; openId = null;
+    renderHero(); renderList();
+    // flash the saved row's amount green
+    var row = listEl.querySelector('[data-id="'+id+'"] .amt');
+    if(row && !reduce) row.classList.add("flash");
+  }
+  function removeEntry(id){
+    entries = entries.filter(function(e){ return e.id!==id; });
+    pending = null; openId = null;
+    renderHero(); renderList();
+  }
+
+  /* =====================================================
+     A — compact sheet with progressive disclosure
+     ===================================================== */
+  function openSheetA(entry){
+    pending = { id:entry.id, cat:entry.cat, p:entry.p };
+    openSheet(
+      '<div class="eshead"><h2>Edit trip</h2><button type="button" class="x" aria-label="Close">✕</button></div>'+
+      chipsHTML(entry.cat) +
+      amountHTML(entry.p) +
+      padHTML() +
+      '<button type="button" class="saveBtn">Save changes</button>'+
+      '<button type="button" class="delLink">Delete trip</button>',
+      function(root){
+        root.style.setProperty("--acc", CAT[pending.cat].acc);
+        wireEditor(root, { onCategory:function(){ root.style.setProperty("--acc", CAT[pending.cat].acc); } });
+        root.querySelector(".saveBtn").addEventListener("click", function(){ commit(); closeSheetAfterCommit(); });
+        root.querySelector(".delLink").addEventListener("click", function(){ removeEntry(entry.id); closeSheetAfterCommit(); });
+      }
+    );
+  }
+  function closeSheetAfterCommit(){
+    if(reduce){ overlay.hidden = true; return; }
+    esheet.classList.add("closing"); backdrop.classList.add("closing");
+    setTimeout(function(){ overlay.hidden = true; }, 180);
+  }
+
+  /* =====================================================
+     C — keypad-only sheet for the amount zone
+     ===================================================== */
+  function openSheetC(entry){
+    pending = { id:entry.id, cat:entry.cat, p:entry.p };
+    openSheet(
+      '<div class="eshead"><h2>'+CAT[entry.cat].label+' · '+entry.t+'</h2><button type="button" class="x" aria-label="Close">✕</button></div>'+
+      amountHTML(entry.p) +
+      padHTML() +
+      '<button type="button" class="saveBtn">Save changes</button>',
+      function(root){
+        root.style.setProperty("--acc", CAT[entry.cat].acc);
+        wireEditor(root);
+        // amount editing is the whole point here: open the pad immediately
+        root.querySelector('[data-role="padexp"]').classList.add("open");
+        root.querySelector('[data-role="amt"]').classList.add("live");
+        root.querySelector(".saveBtn").addEventListener("click", function(){ commit(); closeSheetAfterCommit(); });
+      }
+    );
+  }
+
+  /* =====================================================
+     the list (per-mode row markup + handlers)
+     ===================================================== */
+  function rowHeaderHTML(e){
+    return '<span class="body"><span class="nm">'+CAT[e.cat].label+'</span>'+
+      '<span class="tm mono">'+e.t+'</span></span>'+
+      '<span class="amt mono">£'+fmt(e.p)+'</span>';
+  }
+
+  function renderList(animate){
+    listEl.innerHTML = "";
+    entries.forEach(function(e, i){
+      var tile = document.createElement("div");
+      tile.className = "tile";
+      tile.dataset.id = e.id;
+      tile.style.setProperty("--acc", CAT[e.cat].acc);
+
+      if(mode==="A"){
+        tile.innerHTML = '<button type="button" class="rowbtn">'+rowHeaderHTML(e)+'</button>';
+        tile.querySelector(".rowbtn").addEventListener("click", function(){ openSheetA(e); });
+      }
+
+      if(mode==="B"){
+        tile.innerHTML =
+          '<button type="button" class="rowbtn">'+rowHeaderHTML(e)+'</button>'+
+          '<div class="exp" data-role="rowexp"><div class="exp-in"><div class="ed">'+
+            chipsHTML(e.cat) + amountHTML(e.p) + padHTML() +
+            '<button type="button" class="saveBtn">Save changes</button>'+
+            '<button type="button" class="delLink">Delete trip</button>'+
+          '</div></div></div>';
+
+        var exp = tile.querySelector('[data-role="rowexp"]');
+        tile.querySelector(".rowbtn").addEventListener("click", function(){
+          if(openId === e.id){ // tap again = cancel
+            openId = null; pending = null;
+            exp.classList.remove("open"); tile.classList.remove("is-editing");
+            tile.style.setProperty("--acc", CAT[e.cat].acc);
+            return;
+          }
+          closeInlineEditors();
+          openId = e.id;
+          pending = { id:e.id, cat:e.cat, p:e.p };
+          exp.classList.add("open"); tile.classList.add("is-editing");
+        });
+        wireEditor(exp, { onCategory:function(){ tile.style.setProperty("--acc", CAT[pending.cat].acc); } });
+        exp.querySelector(".saveBtn").addEventListener("click", commit);
+        exp.querySelector(".delLink").addEventListener("click", function(){ removeEntry(e.id); });
+      }
+
+      if(mode==="C"){
+        tile.innerHTML =
+          '<div class="rowC">'+
+            '<button type="button" class="zone zone-cat"><span class="body">'+
+              '<span class="nm">'+CAT[e.cat].label+'</span><span class="tm mono">'+e.t+'</span></span></button>'+
+            '<button type="button" class="zone zone-amt"><span class="amt mono">£'+fmt(e.p)+'</span></button>'+
+          '</div>'+
+          '<div class="exp" data-role="rowexp"><div class="exp-in"><div class="edC">'+chipsHTML(e.cat)+'</div></div></div>';
+
+        var expC = tile.querySelector('[data-role="rowexp"]');
+        tile.querySelector(".zone-cat").addEventListener("click", function(){
+          if(openId === e.id){ openId=null; pending=null; expC.classList.remove("open"); return; }
+          closeInlineEditors();
+          openId = e.id;
+          pending = { id:e.id, cat:e.cat, p:e.p };
+          expC.classList.add("open");
+        });
+        // selecting a chip commits immediately and folds the popover away
+        wireEditor(expC, { onCategory:function(){
+          tile.style.setProperty("--acc", CAT[pending.cat].acc);
+          setTimeout(commit, reduce ? 0 : 240);
+        }});
+        tile.querySelector(".zone-amt").addEventListener("click", function(){ openSheetC(e); });
+      }
+
+      if(animate && !reduce){
+        tile.classList.add("row-enter");
+        tile.style.animationDelay = (i*24)+"ms";
+      }
+      listEl.appendChild(tile);
+    });
+  }
+
+  function closeInlineEditors(){
+    openId = null; pending = null;
+    listEl.querySelectorAll('[data-role="rowexp"]').forEach(function(x){ x.classList.remove("open"); });
+    listEl.querySelectorAll(".tile").forEach(function(t){
+      t.classList.remove("is-editing");
+      var e = findEntry(t.dataset.id);
+      if(e) t.style.setProperty("--acc", CAT[e.cat].acc);
+    });
+  }
+
+  /* ---------- mode switch ---------- */
+  document.querySelectorAll(".switch button").forEach(function(b){
+    b.addEventListener("click", function(){
+      document.querySelectorAll(".switch button").forEach(function(x){ x.setAttribute("aria-pressed", x===b); });
+      mode = b.dataset.mode;
+      caption.innerHTML = CAPTIONS[mode];
+      closeSheet();
+      closeInlineEditors();
+      renderList(true);
+    });
+  });
+
+  caption.innerHTML = CAPTIONS.A;
+  renderHero();
+  renderList(true);
+})();
+</script>
