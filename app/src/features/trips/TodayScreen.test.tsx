@@ -6,11 +6,12 @@ import type { Transaction } from '@/domain/transaction';
 import { toISODate } from '@/lib/date';
 import { ToastProvider } from '@/ui/ToastProvider';
 
-const { addFareMock, editFareMock, deleteFareMock, stateRef } = vi.hoisted(() => ({
+const { addFareMock, editFareMock, deleteFareMock, stateRef, quickFaresRef } = vi.hoisted(() => ({
   addFareMock: vi.fn(() => Promise.resolve()),
   editFareMock: vi.fn(() => Promise.resolve()),
   deleteFareMock: vi.fn(() => Promise.resolve()),
   stateRef: { current: undefined as unknown as TransactionsState },
+  quickFaresRef: { current: [5, 10, 15] as readonly number[] },
 }));
 
 vi.mock('@/data/transactions', () => ({
@@ -20,8 +21,13 @@ vi.mock('@/data/transactions', () => ({
   deleteFare: deleteFareMock,
 }));
 
-// The account menu needs the auth context, which is irrelevant to this screen.
-vi.mock('@/features/auth/AccountMenu', () => ({ AccountMenu: () => null }));
+// The screen only reads the preset amounts; the provider needs Firestore.
+vi.mock('@/data/quick-fares', () => ({
+  useQuickFares: () => ({ amounts: quickFaresRef.current, status: 'ready', error: null }),
+}));
+
+// The settings gear needs the auth context, which is irrelevant to this screen.
+vi.mock('@/features/settings/SettingsGear', () => ({ SettingsGear: () => null }));
 
 // Imported after the mocks are registered so the component picks them up.
 const { TodayScreen } = await import('./TodayScreen');
@@ -62,6 +68,7 @@ function renderScreen() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  quickFaresRef.current = [5, 10, 15];
   setState({
     transactions: [
       tx({ id: 'b', amount: 12.5 }),
@@ -75,7 +82,9 @@ describe('TodayScreen', () => {
     renderScreen();
     expect(screen.getByText('20.50')).toBeInTheDocument(); // meter total
     expect(screen.getByText('2 trips')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit School Run of £8.00' })).toBeInTheDocument();
   });
 
@@ -94,6 +103,60 @@ describe('TodayScreen', () => {
       category: 'standard_fare',
     });
     expect(screen.getByText('Trip added')).toBeInTheDocument();
+  });
+
+  it('renders the quick-fare chips from the subscribed presets', () => {
+    quickFaresRef.current = [4, 7.5, 20];
+    renderScreen();
+
+    const row = screen.getByRole('group', { name: 'Quick fares' });
+    const chips = within(row).getAllByRole('button');
+    expect(chips.map((chip) => chip.textContent)).toEqual(['£4', '£7.50', '£20']);
+  });
+
+  it('fills the amount from a chip and Add commits the preset value', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    const chip = screen.getByRole('button', { name: 'Set amount to £5.00' });
+    await user.click(chip);
+    expect(chip).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+    expect(addFareMock).toHaveBeenCalledWith({
+      date: TODAY,
+      amount: 5,
+      category: 'standard_fare',
+    });
+  });
+
+  it('keeps card-machine typing after a chip and unlights it on divergence', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    const chip = screen.getByRole('button', { name: 'Set amount to £5.00' });
+    await user.click(chip);
+    // "500" + 0 → "5000": the amount diverges and the chip lets go.
+    await user.click(screen.getByRole('button', { name: '0' }));
+    expect(chip).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+    expect(addFareMock).toHaveBeenCalledWith({
+      date: TODAY,
+      amount: 50,
+      category: 'standard_fare',
+    });
+  });
+
+  it('re-tints the chips with the active category accent', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    const row = screen.getByRole('group', { name: 'Quick fares' });
+    expect(row.style.getPropertyValue('--qf-accent')).toBe('var(--color-amber)');
+
+    await user.click(screen.getByRole('button', { name: 'School Run' }));
+    expect(row.style.getPropertyValue('--qf-accent')).toBe('var(--color-teal)');
   });
 
   it('deletes a fare through deleteFare', async () => {

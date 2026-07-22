@@ -32,6 +32,25 @@ service cloud.firestore {
       allow delete: if isAllowedUser();
     }
 
+    // The shared quick-fare presets document must be exactly a list of one to
+    // four amounts. Rules cannot practically type-check every element of a
+    // variable-length list, so element validity (positive numbers) is
+    // enforced by the app's data layer.
+    function isValidQuickFares() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['amounts'])
+          && data.amounts is list
+          && data.amounts.size() >= 1
+          && data.amounts.size() <= 4;
+    }
+
+    // One shared settings document for the whole allowlist (the same sharing
+    // model as `transactions`). Never deleted, only replaced.
+    match /settings/quickFares {
+      allow read: if isAllowedUser();
+      allow create, update: if isAllowedUser() && isValidQuickFares();
+    }
+
     // Everything else denied by default.
     match /{document=**} {
       allow read, write: if false;

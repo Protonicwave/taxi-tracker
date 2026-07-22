@@ -1,0 +1,246 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '@/ui/ToastProvider';
+
+const { addMock, updateMock, removeMock, signOutMock, amountsRef } = vi.hoisted(() => ({
+  addMock: vi.fn(() => Promise.resolve()),
+  updateMock: vi.fn(() => Promise.resolve()),
+  removeMock: vi.fn(() => Promise.resolve()),
+  signOutMock: vi.fn(() => Promise.resolve()),
+  amountsRef: { current: [5, 10, 15] as readonly number[] },
+}));
+
+// The sheet reads the shared amounts and calls the mutations; the real
+// module opens a Firestore stream, so both sides are mocked here.
+vi.mock('@/data/quick-fares', () => ({
+  useQuickFares: () => ({ amounts: amountsRef.current, status: 'ready', error: null }),
+  addQuickFare: addMock,
+  updateQuickFare: updateMock,
+  removeQuickFare: removeMock,
+  MIN_QUICK_FARES: 1,
+  MAX_QUICK_FARES: 4,
+}));
+
+vi.mock('@/features/auth/useAuth', () => ({
+  useAuth: () => ({ user: { email: 'driver@example.com' }, signOut: signOutMock }),
+}));
+
+// Imported after the mocks are registered so the components pick them up.
+const { SettingsGear } = await import('./SettingsGear');
+
+function renderGear() {
+  return render(
+    <ToastProvider>
+      <SettingsGear />
+    </ToastProvider>,
+  );
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+async function openSheet(user: User): Promise<HTMLElement> {
+  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  return screen.getByRole('dialog', { name: 'Settings' });
+}
+
+/** Closing plays a short exit animation, so the sheet leaves asynchronously. */
+function sheetGone() {
+  return waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).not.toBeInTheDocument(),
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  amountsRef.current = [5, 10, 15];
+});
+
+describe('SettingsGear', () => {
+  it('opens the Settings sheet listing the presets, the add pill and the account', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    const pills = within(dialog).getByRole('group', { name: 'Quick fare presets' });
+    expect(
+      within(pills)
+        .getAllByRole('button')
+        .map((pill) => pill.textContent),
+    ).toEqual(['£5.00', '£10.00', '£15.00', '+']);
+    expect(within(dialog).getByText('driver@example.com')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  });
+
+  it('hides the add pill at the cap of four presets', async () => {
+    const user = userEvent.setup();
+    amountsRef.current = [5, 10, 15, 20];
+    renderGear();
+
+    const dialog = await openSheet(user);
+    expect(
+      within(dialog).queryByRole('button', { name: 'Add a quick fare' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('edits a preset like editing a fare: keypad on demand, Save commits it', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Edit the £10.00 quick fare' }));
+
+    // The editor opens on the prefilled amount with the keypad still folded.
+    expect(within(dialog).getByText('Edit quick fare')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('group', { name: 'Amount keypad' })).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Amount £10.00 — change amount' }));
+    expect(within(dialog).getByRole('group', { name: 'Amount keypad' })).toBeInTheDocument();
+
+    // Card-machine entry appends to the prefilled pennies: "1000" + 0 → £100.00.
+    await user.click(within(dialog).getByRole('button', { name: '0' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    expect(updateMock).toHaveBeenCalledWith([5, 10, 15], 1, 100);
+    // Save returns to the list view.
+    expect(within(dialog).getByRole('group', { name: 'Quick fare presets' })).toBeInTheDocument();
+  });
+
+  it('adds a new preset with the keypad already unfolded', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Add a quick fare' }));
+
+    expect(within(dialog).getByText('New quick fare')).toBeInTheDocument();
+    expect(within(dialog).getByRole('group', { name: 'Amount keypad' })).toBeInTheDocument();
+    // Nothing typed yet, so Save is disabled and Remove is absent for a new one.
+    expect(within(dialog).getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    expect(
+      within(dialog).queryByRole('button', { name: 'Remove quick fare' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: '7' }));
+    await user.click(within(dialog).getByRole('button', { name: '5' }));
+    await user.click(within(dialog).getByRole('button', { name: '0' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    expect(addMock).toHaveBeenCalledWith([5, 10, 15], 7.5);
+    expect(within(dialog).getByRole('group', { name: 'Quick fare presets' })).toBeInTheDocument();
+  });
+
+  it('disables Save while the amount is deleted to nothing', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Edit the £5.00 quick fare' }));
+    await user.click(within(dialog).getByRole('button', { name: /change amount/ }));
+
+    const backspace = within(dialog).getByRole('button', { name: 'Delete last digit' });
+    await user.click(backspace);
+    await user.click(backspace);
+    await user.click(backspace);
+    expect(within(dialog).getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  });
+
+  it('removes the edited preset', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Edit the £5.00 quick fare' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Remove quick fare' }));
+
+    expect(removeMock).toHaveBeenCalledWith([5, 10, 15], 0);
+    expect(within(dialog).getByRole('group', { name: 'Quick fare presets' })).toBeInTheDocument();
+  });
+
+  it('hides Remove for the last remaining preset', async () => {
+    const user = userEvent.setup();
+    amountsRef.current = [5];
+    renderGear();
+
+    const dialog = await openSheet(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Edit the £5.00 quick fare' }));
+    expect(
+      within(dialog).queryByRole('button', { name: 'Remove quick fare' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('cancels the editor back to the list keeping the old value', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Edit the £5.00 quick fare' }));
+    await user.click(within(dialog).getByRole('button', { name: /change amount/ }));
+    await user.click(within(dialog).getByRole('button', { name: '0' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(within(dialog).getByRole('group', { name: 'Quick fare presets' })).toBeInTheDocument();
+    expect(updateMock).not.toHaveBeenCalled();
+    expect(addMock).not.toHaveBeenCalled();
+  });
+
+  it('backs out one view at a time on Escape', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Edit the £5.00 quick fare' }));
+
+    // Escape in the editor returns to the list, keeping the sheet open.
+    await user.keyboard('{Escape}');
+    expect(within(dialog).getByRole('group', { name: 'Quick fare presets' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
+
+    // Escape in the list closes the sheet.
+    await user.keyboard('{Escape}');
+    await sheetGone();
+  });
+
+  it('closes from the list ✕ and from the backdrop', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Close settings' }));
+    await sheetGone();
+
+    // The backdrop is the close control that sits outside the dialog itself.
+    const reopened = await openSheet(user);
+    const backdrop = screen
+      .getAllByRole('button', { name: 'Close settings' })
+      .find((button) => !reopened.contains(button));
+    if (backdrop === undefined) throw new Error('backdrop close control not found');
+    await user.click(backdrop);
+    await sheetGone();
+  });
+
+  it('signs out from the Account section', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Sign out' }));
+    expect(signOutMock).toHaveBeenCalled();
+  });
+
+  it('surfaces a toast when a preset write is rejected', async () => {
+    const user = userEvent.setup();
+    // The DEV path logs the failure; keep the test output quiet.
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // Reject lazily so the promise exists only once `persist` is attached to it.
+    updateMock.mockImplementationOnce(() => Promise.reject(new Error('rules denied')));
+    renderGear();
+
+    const dialog = await openSheet(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Edit the £5.00 quick fare' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByText('Could not save quick fare')).toBeInTheDocument();
+    errorSpy.mockRestore();
+  });
+});

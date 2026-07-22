@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuickFares } from '@/data/quick-fares';
 import { addFare, deleteFare, editFare, useTransactions } from '@/data/transactions';
 import { CATEGORY_META } from '@/domain/category';
 import type { FareCategory } from '@/domain/transaction';
-import { AccountMenu } from '@/features/auth/AccountMenu';
+import { SettingsGear } from '@/features/settings/SettingsGear';
 import { accentVar } from '@/lib/accent';
 import { cn } from '@/lib/cn';
 import { formatDayMonth, formatWeekday, toISODate } from '@/lib/date';
@@ -13,8 +14,9 @@ import { Segmented } from '@/ui/Segmented';
 import { useShowToast } from '@/ui/toast-context';
 import { AmountDisplay } from './AmountDisplay';
 import { AmountRule } from './AmountRule';
-import { applyKey, parseAmount } from './amount';
+import { amountToInput, applyKey, parseAmount } from './amount';
 import { CATEGORY_OPTIONS } from './categoryOptions';
+import { QuickFares } from './QuickFares';
 import { SyncIndicator } from './SyncIndicator';
 import { selectTodayEntries } from './todaySelection';
 import { TripEditSheet, type FareChanges } from './TripEditSheet';
@@ -31,6 +33,9 @@ import { TripList } from './TripList';
  */
 export function TodayScreen() {
   const { transactions, status, fromCache, pendingWrites, error } = useTransactions();
+  // Defaults arrive immediately while the shared doc loads, so the chips
+  // render at once with no layout shift when the stored presets land.
+  const { amounts: quickFares } = useQuickFares();
 
   const now = useMemo(() => new Date(), []);
   const todayISO = useMemo(() => toISODate(now), [now]);
@@ -58,7 +63,8 @@ export function TodayScreen() {
     [],
   );
 
-  const editingEntry = editingId === null ? null : (entries.find((e) => e.id === editingId) ?? null);
+  const editingEntry =
+    editingId === null ? null : (entries.find((e) => e.id === editingId) ?? null);
 
   /**
    * Fire a mutation and forget it: the subscription reflects the change at once,
@@ -102,6 +108,7 @@ export function TodayScreen() {
   };
 
   const canAdd = parseAmount(amount) !== null;
+  const accent = accentVar(CATEGORY_META[category].accent);
 
   return (
     <>
@@ -114,7 +121,7 @@ export function TodayScreen() {
         </div>
         <div className="flex items-center gap-1.5">
           <SyncIndicator status={status} fromCache={fromCache} pendingWrites={pendingWrites} />
-          <AccountMenu />
+          <SettingsGear />
         </div>
       </header>
 
@@ -139,10 +146,14 @@ export function TodayScreen() {
         <AmountDisplay value={amount} className="mt-4 mb-1" />
         <AmountRule value={amount} category={category} />
 
-        <Keypad
-          onKey={(key) => setAmount((current) => applyKey(current, key))}
-          accent={accentVar(CATEGORY_META[category].accent)}
+        <QuickFares
+          amounts={quickFares}
+          value={amount}
+          accent={accent}
+          onPick={(preset) => setAmount(amountToInput(preset))}
         />
+
+        <Keypad onKey={(key) => setAmount((current) => applyKey(current, key))} accent={accent} />
 
         <Button
           className={cn('mt-[11px]', justAdded && 'add-button-ok')}

@@ -1,6 +1,6 @@
 import { useContext, useMemo, useState } from 'react';
 import { useTransactions } from '@/data/transactions';
-import { AccountMenu } from '@/features/auth/AccountMenu';
+import { SettingsGear } from '@/features/settings/SettingsGear';
 import { SyncIndicator } from '@/features/trips/SyncIndicator';
 import { cn } from '@/lib/cn';
 import { formatAmount, formatGBPWhole } from '@/lib/currency';
@@ -17,8 +17,8 @@ import { computeBounds, computeStats, type StatsPeriod, type StatsSummary } from
  * The Stats tab: weekly, monthly and yearly takings as an amber money-hero, stat
  * tiles and a stacked-bar ledger split by fare type, with a comparison against
  * the previous period. Reads live from Firestore and runs all maths as pure,
- * memoised functions over fare income only. Sign-out lives in this header's
- * account menu, mirroring Today.
+ * memoised functions over fare income only. Settings (and sign out) live
+ * behind this header's gear, mirroring Today.
  */
 export function StatsScreen({ initialPeriod = 'week' }: { initialPeriod?: StatsPeriod } = {}) {
   const { transactions, status, fromCache, pendingWrites, error } = useTransactions();
@@ -56,7 +56,7 @@ export function StatsScreen({ initialPeriod = 'week' }: { initialPeriod?: StatsP
         </div>
         <div className="flex items-center gap-1.5">
           <SyncIndicator status={status} fromCache={fromCache} pendingWrites={pendingWrites} />
-          <AccountMenu />
+          <SettingsGear />
         </div>
       </header>
 
@@ -98,9 +98,7 @@ export function StatsScreen({ initialPeriod = 'week' }: { initialPeriod?: StatsP
 }
 
 function StatsBody({ stats }: { stats: StatsSummary }) {
-  const bestDayLabel = stats.bestDay.date
-    ? formatDayShort(parseISODate(stats.bestDay.date))
-    : '—';
+  const bestDayLabel = stats.bestDay.date ? formatDayShort(parseISODate(stats.bestDay.date)) : '—';
 
   return (
     <>
@@ -209,7 +207,9 @@ function Kpi({
       <p className="mono mt-[5px] text-[19px] font-extrabold tracking-[-0.02em] text-ink">
         {display}
       </p>
-      {caption ? <p className="mt-[3px] text-[10.5px] font-semibold text-muted">{caption}</p> : null}
+      {caption ? (
+        <p className="mt-[3px] text-[10.5px] font-semibold text-muted">{caption}</p>
+      ) : null}
     </div>
   );
 }
