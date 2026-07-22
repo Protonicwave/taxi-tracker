@@ -43,11 +43,20 @@ export function TodayScreen() {
   const [amount, setAmount] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState(false);
+  // The card whose amount is playing the just-saved flash, cleared one-shot.
+  const [justSavedId, setJustSavedId] = useState<string | null>(null);
   const successTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const show = useShowToast();
 
-  // Clear the pending success-flash timer if the screen unmounts mid-flash.
-  useEffect(() => () => clearTimeout(successTimer.current), []);
+  // Clear the pending flash timers if the screen unmounts mid-flash.
+  useEffect(
+    () => () => {
+      clearTimeout(successTimer.current);
+      clearTimeout(flashTimer.current);
+    },
+    [],
+  );
 
   const editingEntry = editingId === null ? null : (entries.find((e) => e.id === editingId) ?? null);
 
@@ -79,6 +88,11 @@ export function TodayScreen() {
     setEditingId(null);
     persist(editFare(id, changes), 'Could not save changes');
     show('Trip updated');
+    // Flash the saved card's amount green at the point of action, then drop
+    // the class so a later save of the same card can flash again.
+    setJustSavedId(id);
+    clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setJustSavedId(null), 700);
   };
 
   const removeTrip = (id: string) => {
@@ -163,7 +177,12 @@ export function TodayScreen() {
             No trips yet. Tap a number, then Add.
           </p>
         ) : (
-          <TripList entries={entries} onEdit={setEditingId} onDelete={removeTrip} />
+          <TripList
+            entries={entries}
+            justSavedId={justSavedId}
+            onEdit={setEditingId}
+            onDelete={removeTrip}
+          />
         )}
       </section>
 

@@ -46,14 +46,17 @@ interface KeypadProps {
   onKey: (key: KeypadKey) => void;
   /** CSS colour for the tap ripple, e.g. the active category accent. */
   accent?: string;
+  /** Compact presentation for the edit sheet: fixed 58px keys on a tighter tray. */
+  compact?: boolean;
 }
 
 /**
  * A 3x4 numeric keypad: circular illuminated keys on a recessed tray, with a tap
  * ripple in the active category's accent and a light haptic. Presentational — the
- * parent owns the amount and its rules.
+ * parent owns the amount and its rules. The add console uses the full-size keys;
+ * `compact` scales the same keys down for the trip edit sheet.
  */
-export function Keypad({ onKey, accent }: KeypadProps) {
+export function Keypad({ onKey, accent, compact = false }: KeypadProps) {
   // The last-pressed key plus a nonce; the nonce changes the ripple span's key so
   // it remounts and the animation replays even on repeat presses of the same key.
   const [ripple, setRipple] = useState<{ key: KeypadKey; nonce: number } | null>(null);
@@ -67,7 +70,16 @@ export function Keypad({ onKey, accent }: KeypadProps) {
   };
 
   return (
-    <div role="group" aria-label="Amount keypad" className="keypad-tray grid grid-cols-3 gap-3 rounded-[var(--radius-card)] p-3.5">
+    <div
+      role="group"
+      aria-label="Amount keypad"
+      className={cn(
+        'keypad-tray grid grid-cols-3',
+        compact
+          ? 'justify-items-center gap-[9px] rounded-[18px] p-3'
+          : 'gap-3 rounded-[var(--radius-card)] p-3.5',
+      )}
+    >
       {KEYS.map((def) => {
         const isRippling = ripple?.key === def.key;
         return (
@@ -77,8 +89,16 @@ export function Keypad({ onKey, accent }: KeypadProps) {
             aria-label={def.ariaLabel}
             onClick={() => press(def.key)}
             className={cn(
-              'keypad-key mono relative grid aspect-square place-items-center overflow-hidden rounded-full font-semibold',
-              def.isBack ? 'text-[22px] text-ink-2' : 'text-[24px] text-ink',
+              'keypad-key mono relative grid place-items-center overflow-hidden rounded-full font-semibold',
+              compact ? 'h-[58px] w-[58px]' : 'aspect-square',
+              def.isBack ? 'text-ink-2' : 'text-ink',
+              compact
+                ? def.isBack
+                  ? 'text-[18px]'
+                  : 'text-[19px]'
+                : def.isBack
+                  ? 'text-[22px]'
+                  : 'text-[24px]',
             )}
           >
             <span

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TransactionsState } from '@/data/transactions';
@@ -112,8 +112,131 @@ describe('TodayScreen', () => {
     const dialog = screen.getByRole('dialog', { name: 'Edit trip' });
     expect(dialog).toBeInTheDocument();
 
+    // The sheet plays its exit animation before committing, so await the save.
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(editFareMock).toHaveBeenCalledWith('b', { amount: 12.5, category: 'standard_fare' });
+    await waitFor(() =>
+      expect(editFareMock).toHaveBeenCalledWith('b', { amount: 12.5, category: 'standard_fare' }),
+    );
+  });
+
+  it('keeps the sheet keypad hidden until the amount is tapped', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    await user.click(screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit trip' });
+    expect(within(dialog).queryByRole('group', { name: 'Amount keypad' })).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: /change amount/ }));
+    expect(within(dialog).getByRole('group', { name: 'Amount keypad' })).toBeInTheDocument();
+  });
+
+  it('saves a category change made through the chips', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    await user.click(screen.getByRole('button', { name: 'Edit School Run of £8.00' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit trip' });
+    const chip = within(dialog).getByRole('button', { name: 'Standard Fare' });
+    expect(chip).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(chip);
+    expect(chip).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(editFareMock).toHaveBeenCalledWith('a', { amount: 8, category: 'standard_fare' }),
+    );
+  });
+
+  it('saves an amount retyped on the revealed keypad', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    await user.click(screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit trip' });
+    await user.click(within(dialog).getByRole('button', { name: 'Amount £12.50 — change amount' }));
+
+    // Card-machine entry appends to the prefilled pennies: "1250" + 0 → £125.00.
+    await user.click(within(dialog).getByRole('button', { name: '0' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(editFareMock).toHaveBeenCalledWith('b', { amount: 125, category: 'standard_fare' }),
+    );
+  });
+
+  it('disables Save while the amount is deleted to nothing', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    await user.click(screen.getByRole('button', { name: 'Edit School Run of £8.00' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit trip' });
+    await user.click(within(dialog).getByRole('button', { name: /change amount/ }));
+
+    const backspace = within(dialog).getByRole('button', { name: 'Delete last digit' });
+    await user.click(backspace);
+    await user.click(backspace);
+    await user.click(backspace);
+    expect(within(dialog).getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  });
+
+  it('cancels without saving via the close button, Escape and the backdrop', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+    const openSheet = () =>
+      user.click(screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }));
+    // Closing plays a short exit animation, so the sheet leaves asynchronously.
+    const sheetGone = () =>
+      waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Edit trip' })).not.toBeInTheDocument(),
+      );
+
+    await openSheet();
+    const dialog = screen.getByRole('dialog', { name: 'Edit trip' });
+    await user.click(within(dialog).getByRole('button', { name: 'Close editor' }));
+    await sheetGone();
+
+    await openSheet();
+    await user.keyboard('{Escape}');
+    await sheetGone();
+
+    await openSheet();
+    // The backdrop is the close control that sits outside the dialog itself.
+    const reopened = screen.getByRole('dialog', { name: 'Edit trip' });
+    const backdrop = screen
+      .getAllByRole('button', { name: 'Close editor' })
+      .find((button) => !reopened.contains(button));
+    if (backdrop === undefined) throw new Error('backdrop close control not found');
+    await user.click(backdrop);
+    await sheetGone();
+
+    expect(editFareMock).not.toHaveBeenCalled();
+  });
+
+  it('deletes a fare from the sheet', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    await user.click(screen.getByRole('button', { name: 'Edit School Run of £8.00' }));
+    await user.click(screen.getByRole('button', { name: 'Delete trip' }));
+    await waitFor(() => expect(deleteFareMock).toHaveBeenCalledWith('a'));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Edit trip' })).not.toBeInTheDocument(),
+    );
+  });
+
+  it('flashes only the saved card’s amount after the sheet closes', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    await user.click(screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(editFareMock).toHaveBeenCalled());
+
+    const saved = screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' });
+    expect(within(saved).getByText('£12.50')).toHaveClass('card-amt-flash');
+    const other = screen.getByRole('button', { name: 'Edit School Run of £8.00' });
+    expect(within(other).getByText('£8.00')).not.toHaveClass('card-amt-flash');
   });
 
   it('shows loading and error states', () => {
