@@ -114,12 +114,27 @@ rounds of refinement with the user. Read those for background if you are new to 
 | 3 | The year level (12 mini months) | `DONE` |
 | 4 | The day level (headline + fare cards) | `DONE` |
 | 5 | Verify against the mockup | `DONE` |
-| 6 | Commit and PR | `→ CURRENT` |
+| 6 | Commit and PR | `DONE` |
 
-**Last updated:** 2026-07-22 (Phase 5 complete; Phase 6 — commit and PR — next).
+**Last updated:** 2026-07-22 (all phases complete — PR #15 open:
+https://github.com/Protonicwave/taxi-tracker/pull/15).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+**Phase 6 (2026-07-22).** Committed and on the PR: **https://github.com/Protonicwave/taxi-tracker/pull/15**
+(CI green — `build_and_preview` and the deploy preview both pass). PR #14 had merged into
+`main` earlier the same day and `feat/quick-fares` had nothing ahead of `origin/main`, so the
+new branch `feat/calendar-stats` was cut from `origin/main` and the diff is only this change:
+the stats feature files (new `StatsCalendar.tsx`, `calendarSelection.ts` + both test files,
+rebuilt `StatsScreen.tsx`, the five retired files deleted), `lib/date.ts`, `index.css`, both
+mockups and this plan. `daily_logs.csv` / `daily_log.csv`, everything under `migration/`, the
+`run*.bat` scripts and the loose screenshots were left out of the commit;
+`migration/serviceAccountKey.json` and `app/.env` confirmed ignored via `git check-ignore`.
+All checks re-run green from `app/` just before committing (139 tests / 16 files). The PR
+description is the plan's text verbatim. Outstanding, deferred to the user: the on-device
+offline pass from Phase 5, and the 2026-03-15 legacy +£130/−£130 Firestore pair (data
+clean-up, user's call).
 
 **Phase 5 (2026-07-22).** Verified complete and faithful. All automated checks green from
 `app/` (`tsc -b`, eslint zero warnings, 139 tests / 16 files, `vite build` + PWA precache).
