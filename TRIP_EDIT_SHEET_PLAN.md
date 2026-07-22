@@ -78,12 +78,31 @@ those for background if you are new to the project.
 | 1 | The compact sheet (structure: chips, tappable amount, hidden keypad) | DONE |
 | 2 | Motion & polish (unfold, live accent, close animation, saved flash) | DONE |
 | 3 | Verify against the mockup | DONE |
-| 4 | Commit and PR | **→ CURRENT** |
+| 4 | Commit and PR | DONE |
 
-**Last updated:** 2026-07-22 (Phase 3 complete).
+**All phases complete.** PR: https://github.com/Protonicwave/taxi-tracker/pull/13
+
+**Last updated:** 2026-07-22 (Phase 4 complete — plan finished).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+**Phase 4 (2026-07-22):**
+
+- **PR:** https://github.com/Protonicwave/taxi-tracker/pull/13 — "A smaller, calmer editor for
+  fixing a trip", targeting `main`, description as specified in this plan. Both CI checks
+  (`build_and_preview`, `Deploy Preview`) green.
+- **Base:** PR #12 (hero count-up) had merged, and `feat/hero-countup`'s three-dot diff against
+  `origin/main` was empty, so `feat/trip-edit-sheet` was branched off `origin/main` (821ae80)
+  with the working tree carried over. Commit `f23f6d3`.
+- **Staged diff is exactly the nine intended files** (sheet, chips, Keypad, TripList,
+  TodayScreen + tests, index.css, mockup, this plan) — verified again via the PR's file list.
+  The CSVs, migration files, bat files and loose images stayed out; `app/.env` and
+  `migration/serviceAccountKey.json` confirmed ignored via `git check-ignore`.
+- **All checks re-run green from `app/` immediately before the commit** (tsc -b, eslint 0
+  warnings, vitest 67/67, vite build).
+- The pre-existing 1px swipe-delete sliver noted in Phase 3 remains a possible follow-up after
+  a device check; it is not in this PR.
 
 **Phase 3 (2026-07-22):**
 
