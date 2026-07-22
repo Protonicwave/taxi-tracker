@@ -1,0 +1,366 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TransactionsState } from '@/data/transactions';
+import type { Transaction } from '@/domain/transaction';
+import { formatDayShort, formatMonthYear, parseISODate } from '@/lib/date';
+import { StatsCalendar } from './StatsCalendar';
+
+const { stateRef } = vi.hoisted(() => ({
+  stateRef: { current: undefined as unknown as TransactionsState },
+}));
+
+vi.mock('@/data/transactions', () => ({
+  useTransactions: () => stateRef.current,
+}));
+
+// The settings gear needs the auth context, which is irrelevant to this screen.
+vi.mock('@/features/settings/SettingsGear', () => ({ SettingsGear: () => null }));
+
+// Imported after the mocks are registered so the component picks them up.
+const { StatsScreen } = await import('./StatsScreen');
+
+/** A fixed "today" so the calendar under test never depends on the wall clock. */
+const TODAY = '2026-07-22';
+
+function fare(
+  id: string,
+  date: string,
+  amount: number,
+  overrides: Partial<Transaction> = {},
+): Transaction {
+  return {
+    id,
+    date,
+    amount,
+    type: 'income',
+    category: 'standard_fare',
+    createdAt: new Date(`${date}T09:00:00`),
+    note: '',
+    ...overrides,
+  };
+}
+
+/**
+ * Worked days whose sorted daily totals [10, 20, 30, 50, 80, 100] put the
+ * nearest-rank quartiles at 20 / 30 / 80 / 100, so July 6–10 land in bins
+ * 1–4 exactly. One December 2025 fare stretches the stepper range across a
+ * year boundary; the zero-amount legacy row and the fuel expense must both
+ * read as days off. Today's £50 splits £30 standard + £20 school run, so the
+ * day level has a both-category day; the school run sits first in the array
+ * but last by createdAt, so the day view must sort it after the standard.
+ */
+const FIXTURE: readonly Transaction[] = [
+  fare('dec', '2025-12-05', 80),
+  fare('a', '2026-07-06', 10),
+  fare('b', '2026-07-07', 20),
+  fare('c', '2026-07-08', 30),
+  fare('d', '2026-07-10', 100),
+  fare('sch', TODAY, 20, {
+    category: 'school_run',
+    createdAt: new Date(`${TODAY}T15:00:00`),
+  }),
+  fare('e', TODAY, 30),
+  fare('zero', '2026-07-05', 0),
+  fare('fuel', '2026-07-04', 60, { type: 'expense', category: 'fuel' }),
+];
+
+function renderCalendar() {
+  return render(<StatsCalendar transactions={FIXTURE} today={TODAY} />);
+}
+
+describe('StatsCalendar — month level', () => {
+  it('lands on the current month with its totals line and breadcrumb', () => {
+    renderCalendar();
+
+    expect(screen.getByRole('heading', { name: 'July 2026' })).toBeInTheDocument();
+    expect(screen.getByText(/days worked/)).toHaveTextContent(
+      '£210.00 · 5 days worked · £42 a day',
+    );
+
+    const nav = screen.getByRole('navigation', { name: 'Calendar zoom' });
+    // The year crumb zooms up; the current level's crumb is not a link anywhere.
+    expect(within(nav).getByRole('button', { name: '2026' })).toBeEnabled();
+    expect(within(nav).getByRole('button', { name: 'July' })).toBeDisabled();
+  });
+
+  it('shades worked cells at the personal bins and keeps the four cell states', () => {
+    renderCalendar();
+
+    expect(screen.getByRole('button', { name: 'Open 6 July' })).toHaveClass('b1');
+    expect(screen.getByRole('button', { name: 'Open 7 July' })).toHaveClass('b2');
+    expect(screen.getByRole('button', { name: 'Open 8 July' })).toHaveClass('b3');
+    expect(screen.getByRole('button', { name: 'Open 10 July' })).toHaveClass('b4');
+
+    // The legacy zero-amount marker and the fuel expense never shade a cell.
+    const legacyOff = screen.getByRole('button', { name: 'Open 5 July' });
+    expect(legacyOff).toHaveClass('off');
+    expect(legacyOff).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Open 4 July' })).toHaveClass('off');
+
+    const future = screen.getByRole('button', { name: 'Open 30 July' });
+    expect(future).toHaveClass('future');
+    expect(future).toBeDisabled();
+
+    // Today's ring layers on top of its worked shade.
+    expect(screen.getByRole('button', { name: 'Open 22 July' })).toHaveClass('today', 'b3');
+  });
+
+  it('steps across the year boundary and clamps at the data edges', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    // Nothing later than the current month.
+    expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled();
+
+    for (let step = 0; step < 7; step += 1) {
+      await user.click(screen.getByRole('button', { name: 'Previous month' }));
+    }
+    expect(screen.getByRole('heading', { name: 'December 2025' })).toBeInTheDocument();
+
+    // Nothing earlier than the first fare's month; forward works again.
+    expect(screen.getByRole('button', { name: 'Previous month' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Next month' }));
+    expect(screen.getByRole('heading', { name: 'January 2026' })).toBeInTheDocument();
+  });
+
+  it('opens a day headline on tap and the month crumb zooms back up', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    await user.click(screen.getByRole('button', { name: 'Open 10 July' }));
+    expect(
+      screen.getByRole('heading', { name: formatDayShort(parseISODate('2026-07-10')) }),
+    ).toBeInTheDocument();
+    // £100.00 appears twice: the headline and the day's one fare card.
+    expect(screen.getAllByText('£100.00')).toHaveLength(2);
+    expect(screen.getByText('1 trip')).toBeInTheDocument();
+
+    const nav = screen.getByRole('navigation', { name: 'Calendar zoom' });
+    await user.click(within(nav).getByRole('button', { name: 'July' }));
+    expect(screen.getByRole('heading', { name: 'July 2026' })).toBeInTheDocument();
+  });
+
+  it('shows the day-off note for a past day without fares', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    await user.click(screen.getByRole('button', { name: 'Open 5 July' }));
+    expect(screen.getByText('Day off — no fares')).toBeInTheDocument();
+  });
+});
+
+describe('StatsCalendar — year level', () => {
+  it('opens from the year crumb with the year totals and twelve minis', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    await user.click(screen.getByRole('button', { name: '2026' }));
+    expect(screen.getByRole('heading', { name: '2026' })).toBeInTheDocument();
+    // Only 2026 fares count here — the December 2025 day stays in its own year.
+    expect(screen.getByText(/days worked/)).toHaveTextContent(
+      '£210.00 · 5 days worked · £42 a day',
+    );
+
+    const minis = screen.getAllByRole('button', { name: /^Open \w+ 2026$/ });
+    expect(minis).toHaveLength(12);
+    expect(minis[0]).toHaveAccessibleName('Open January 2026');
+    expect(screen.getByRole('button', { name: 'Open July 2026' })).toBeEnabled();
+  });
+
+  it('keeps the four cell states in the minis and fades future months', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+    await user.click(screen.getByRole('button', { name: '2026' }));
+
+    const july = screen.getByRole('button', { name: 'Open July 2026' });
+    // 6 July sits in bin 1; the legacy zero row leaves 5 July a plain off dot;
+    // today wears the ring; 23–31 July read as future.
+    expect(july.querySelector('.cal-mini-cell.b1')).not.toBeNull();
+    expect(july.querySelector('.cal-mini-cell.today')).not.toBeNull();
+    expect(july.querySelectorAll('.cal-mini-cell.future')).toHaveLength(9);
+    expect(july).toHaveTextContent('£210');
+
+    // A month after today is faint, untappable and shows no takings.
+    const august = screen.getByRole('button', { name: 'Open August 2026' });
+    expect(august).toBeDisabled();
+    expect(august).toHaveClass('future');
+    expect(august).toHaveTextContent('—');
+  });
+
+  it('zooms into a month from a mini and steps between years with clamps', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+    await user.click(screen.getByRole('button', { name: '2026' }));
+
+    await user.click(screen.getByRole('button', { name: 'Open May 2026' }));
+    expect(screen.getByRole('heading', { name: 'May 2026' })).toBeInTheDocument();
+
+    // Back up to the year, then sideways to 2025, clamped at both data edges.
+    await user.click(screen.getByRole('button', { name: '2026' }));
+    expect(screen.getByRole('button', { name: 'Next year' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Previous year' }));
+    expect(screen.getByRole('heading', { name: '2025' })).toBeInTheDocument();
+    expect(screen.getByText(/day worked/)).toHaveTextContent(
+      '£80.00 · 1 day worked · £80 a day',
+    );
+    expect(screen.getByRole('button', { name: 'Previous year' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next year' })).toBeEnabled();
+  });
+
+  it('zooms from a day straight up to its year', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    await user.click(screen.getByRole('button', { name: 'Open 10 July' }));
+    const nav = screen.getByRole('navigation', { name: 'Calendar zoom' });
+    await user.click(within(nav).getByRole('button', { name: '2026' }));
+    expect(screen.getByRole('heading', { name: '2026' })).toBeInTheDocument();
+  });
+});
+
+describe('StatsCalendar — day level', () => {
+  it('shows the headline, the split bar and the fare cards on a both-category day', async () => {
+    const user = userEvent.setup();
+    const { container } = renderCalendar();
+
+    await user.click(screen.getByRole('button', { name: 'Open 22 July' }));
+
+    // The current day's heading wears the live Today tag.
+    const heading = screen.getByRole('heading', { name: /Today/ });
+    expect(heading).toHaveTextContent(formatDayShort(parseISODate(TODAY)));
+    expect(screen.getByText('£50.00')).toBeInTheDocument();
+    expect(screen.getByText('2 trips')).toBeInTheDocument();
+
+    // Both categories are present, so the split bar and its legend render.
+    const split = container.querySelector('.cal-day-split');
+    expect(split).not.toBeNull();
+    expect(split?.children).toHaveLength(2);
+    const legend = container.querySelector('.cal-catkey');
+    expect(legend).toHaveTextContent('Standard Fare £30.00');
+    expect(legend).toHaveTextContent('School Run £20.00');
+
+    // The fares as read-only cards, oldest first despite the fixture's order.
+    const cards = screen.getAllByRole('listitem');
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toHaveTextContent('Standard Fare');
+    expect(cards[0]).toHaveTextContent('09:00');
+    expect(cards[0]).toHaveTextContent('£30.00');
+    expect(cards[1]).toHaveTextContent('School Run');
+    expect(cards[1]).toHaveTextContent('15:00');
+    expect(cards[1]).toHaveTextContent('£20.00');
+    expect(screen.queryByRole('button', { name: /Edit/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull();
+  });
+
+  it('hides the split bar and legend on an all-standard day', async () => {
+    const user = userEvent.setup();
+    const { container } = renderCalendar();
+
+    await user.click(screen.getByRole('button', { name: 'Open 10 July' }));
+    expect(container.querySelector('.cal-day-split')).toBeNull();
+    expect(container.querySelector('.cal-catkey')).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    // A past day is not today, so no Today tag.
+    expect(screen.queryByRole('heading', { name: /Today/ })).toBeNull();
+  });
+
+  it('steps between days across a month boundary', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    await user.click(screen.getByRole('button', { name: 'Open 1 July' }));
+    await user.click(screen.getByRole('button', { name: 'Previous day' }));
+
+    // 30 June — and the breadcrumb's month follows the day sideways.
+    expect(
+      screen.getByRole('heading', { name: formatDayShort(parseISODate('2026-06-30')) }),
+    ).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Calendar zoom' });
+    expect(within(nav).getByRole('button', { name: 'June' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    expect(
+      screen.getByRole('heading', { name: formatDayShort(parseISODate('2026-07-01')) }),
+    ).toBeInTheDocument();
+  });
+
+  it('clamps the day steppers at the first fare and at today', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    await user.click(screen.getByRole('button', { name: 'Open 22 July' }));
+    expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Previous day' })).toBeEnabled();
+
+    // Walk back to the earliest data month and open the first fare's day.
+    const nav = screen.getByRole('navigation', { name: 'Calendar zoom' });
+    await user.click(within(nav).getByRole('button', { name: 'July' }));
+    for (let step = 0; step < 7; step += 1) {
+      await user.click(screen.getByRole('button', { name: 'Previous month' }));
+    }
+    await user.click(screen.getByRole('button', { name: 'Open 5 December' }));
+    expect(screen.getByRole('button', { name: 'Previous day' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next day' })).toBeEnabled();
+  });
+
+  it('keeps the hero on a day off, with the centred note instead of cards', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    await user.click(screen.getByRole('button', { name: 'Open 5 July' }));
+    expect(screen.getByText('£0.00')).toBeInTheDocument();
+    expect(screen.getByText('no fares')).toBeInTheDocument();
+    expect(screen.getByText('Day off — no fares')).toBeInTheDocument();
+    expect(screen.queryByRole('listitem')).toBeNull();
+
+    // A past day off still steps to its neighbours.
+    expect(screen.getByRole('button', { name: 'Previous day' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Next day' })).toBeEnabled();
+  });
+});
+
+function setState(partial: Partial<TransactionsState>): void {
+  stateRef.current = {
+    transactions: [],
+    status: 'ready',
+    fromCache: false,
+    pendingWrites: false,
+    droppedCount: 0,
+    error: null,
+    ...partial,
+  };
+}
+
+beforeEach(() => {
+  setState({ transactions: [...FIXTURE] });
+});
+
+describe('StatsScreen', () => {
+  it('renders the header and the calendar, with the old chrome gone', () => {
+    render(<StatsScreen />);
+
+    expect(screen.getByText('Statistics')).toBeInTheDocument();
+    // The calendar lands on the real current month.
+    expect(
+      screen.getByRole('heading', { name: formatMonthYear(new Date()) }),
+    ).toBeInTheDocument();
+
+    // The retired period control, hero, KPI tiles and ledger no longer render.
+    expect(screen.queryByLabelText('Stats period')).toBeNull();
+    expect(screen.queryByText('Total takings')).toBeNull();
+    expect(screen.queryByText('Best day')).toBeNull();
+  });
+
+  it('keeps the loading state', () => {
+    setState({ status: 'loading' });
+    render(<StatsScreen />);
+    expect(screen.getByText('Working out your figures…')).toBeInTheDocument();
+  });
+
+  it('keeps the error state', () => {
+    setState({ status: 'error', error: new Error('boom') });
+    render(<StatsScreen />);
+    expect(screen.getByText(/Can’t load your figures right now/)).toBeInTheDocument();
+  });
+});
