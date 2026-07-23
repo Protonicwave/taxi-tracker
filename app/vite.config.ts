@@ -35,11 +35,13 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'portrait',
-        // Match the app canvas greige (--color-bg). In a standalone install,
-        // this paints the splash and the overscroll-bounce area, so white here
-        // leaks a white strip when you rubber-band past the bottom.
-        background_color: '#e7e5e0',
-        theme_color: '#e7e5e0',
+        // Match the dark canvas (--color-bg in dark). In a standalone install,
+        // this paints the splash and the overscroll-bounce area, which the OS
+        // draws before any code runs — the driver runs the app dark at night,
+        // so the static manifest colours side with dark (user's Phase 4 call;
+        // iOS caches the manifest, so a reinstall is needed to see it change).
+        background_color: '#0e0b07',
+        theme_color: '#0e0b07',
         categories: ['finance', 'productivity', 'business'],
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
