@@ -68,13 +68,31 @@ relevantly `TODAY_REDESIGN_PLAN.md` (the token set), `CALENDAR_STATS_PLAN.md` (t
 | 2 | Dark sheets, Stats calendar and pre-auth screens | DONE |
 | 3 | The Appearance control: Settings UI, persistence, no-flash boot | DONE |
 | 4 | Verify and deploy | → CURRENT |
-| 5 | Commit and PR | PENDING |
+| 5 | Commit and PR | DONE |
 
-**Last updated:** 2026-07-23 (Phase 3 complete: the Appearance control switches Light / Dark /
-Auto end-to-end on the built preview — persisted, no-flash boot, live Auto, cross-fade).
+**Last updated:** 2026-07-23 (Phase 5 complete out of order, on the user's instruction: the
+feature is committed and open as **PR #17** — Phase 4's verify + deploy is still outstanding
+and remains `→ CURRENT`).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+**Phase 5 (2026-07-23) — executed before Phase 4 on the user's instruction:**
+
+- **PR: https://github.com/Protonicwave/taxi-tracker/pull/17** (`feat/dark-mode` → `main`),
+  title "Add a dark mode", description exactly as this plan prescribes.
+- PR #16 was already merged, so `feat/dark-mode` branches cleanly off `origin/main`
+  (`931b4b7`) — no retargeting needed. Feature commit: `97958f7`.
+- The staged diff contains exactly the ten in-scope files (the eight app files, the mockup,
+  this plan). All excluded working-tree files (CSVs, `migration/*`, `run*.bat`, loose images)
+  were left uncommitted; `app/.env` and `migration/serviceAccountKey.json` verified ignored
+  via `git check-ignore`; the staged diff greps clean of secret-like strings.
+- All four checks re-run green from `app/` immediately before committing: `tsc -b`,
+  `eslint . --max-warnings 0`, `vitest run` (154/154), `vite build`.
+- **Phase 4 (full both-theme regression, the manifest decision with the user, deploy to the
+  live host, on-device check) has NOT been done** — it stays `→ CURRENT`. Do it before or
+  immediately after merging #17; the manifest `background_color`/`theme_color` question still
+  needs the user's call.
 
 **Phase 3 (2026-07-23):**
 
