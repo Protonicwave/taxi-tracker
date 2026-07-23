@@ -20,19 +20,20 @@ function chipLabel(input: string): string {
 }
 
 /**
- * One-tap quick fares: a row of preset pill "keys" between the amount rule and
- * the keypad, on the same raised finish as the keypad keys. Tapping a chip only
- * fills the amount — the Add button stays the single confirm — and the chip
- * lights in the active category's accent (via `--qf-accent`) while the amount
- * equals its preset, letting go the moment keypad input diverges the value.
- * Presentational — the parent owns the amount and the presets.
+ * One-tap quick fares: a column of flat amber preset pills beside the digit
+ * grid on the console's shared card-machine tray, behind a hairline — visibly
+ * not digit keys. Tapping a chip only fills the amount — the Add button stays
+ * the single confirm — and the chip fills solid in the active category's
+ * accent (via `--qf-accent`) while the amount equals its preset, letting go
+ * the moment keypad input diverges the value. Presentational — the parent
+ * owns the amount and the presets.
  */
 export function QuickFares({ amounts, value, accent, onPick }: QuickFaresProps) {
   return (
     <div
       role="group"
       aria-label="Quick fares"
-      className="qf-row"
+      className="qf-col"
       style={{ '--qf-accent': accent } as CSSProperties}
     >
       {amounts.map((amount, index) => {
@@ -48,7 +49,7 @@ export function QuickFares({ amounts, value, accent, onPick }: QuickFaresProps) 
             aria-label={`Set amount to £${formatAmount(input)}`}
             aria-pressed={lit}
             onClick={() => onPick(amount)}
-            className={cn('keypad-key qf-chip mono', lit && 'is-on')}
+            className={cn('qf-chip mono', lit && 'is-on')}
           >
             <span className="qf-pound" aria-hidden="true">
               £

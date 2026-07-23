@@ -40,7 +40,7 @@ export function Segmented<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              'flex-1 rounded-[10px] px-2 py-[11px] text-[13.5px] font-[650] transition-all',
+              'flex-1 rounded-[10px] px-2 py-2 text-[13.5px] font-[650] transition-all',
               active ? 'seg-active' : 'text-ink-2',
             )}
           >

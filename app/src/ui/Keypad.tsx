@@ -51,10 +51,12 @@ interface KeypadProps {
 }
 
 /**
- * A 3x4 numeric keypad: circular illuminated keys on a recessed tray, with a tap
- * ripple in the active category's accent and a light haptic. Presentational — the
- * parent owns the amount and its rules. The add console uses the full-size keys;
- * `compact` scales the same keys down for the trip edit sheet.
+ * A 3x4 numeric keypad: circular illuminated keys with a tap ripple in the
+ * active category's accent and a light haptic. Presentational — the parent owns
+ * the amount and its rules. Full size renders the bare digit grid for the add
+ * console's shared card-machine tray (the recessed finish comes from the
+ * parent), with keys that flex to the available height; `compact` keeps its own
+ * recessed tray with fixed 58px keys for the edit sheets.
  */
 export function Keypad({ onKey, accent, compact = false }: KeypadProps) {
   // The last-pressed key plus a nonce; the nonce changes the ripple span's key so
@@ -74,10 +76,10 @@ export function Keypad({ onKey, accent, compact = false }: KeypadProps) {
       role="group"
       aria-label="Amount keypad"
       className={cn(
-        'keypad-tray grid grid-cols-3',
+        'grid grid-cols-3',
         compact
-          ? 'justify-items-center gap-[9px] rounded-[18px] p-3'
-          : 'gap-3 rounded-[var(--radius-card)] p-3.5',
+          ? 'keypad-tray justify-items-center gap-[9px] rounded-[18px] p-3'
+          : 'min-h-0 flex-1 grid-rows-4 gap-[9px]',
       )}
     >
       {KEYS.map((def) => {
@@ -90,15 +92,15 @@ export function Keypad({ onKey, accent, compact = false }: KeypadProps) {
             onClick={() => press(def.key)}
             className={cn(
               'keypad-key mono relative grid place-items-center overflow-hidden rounded-full font-semibold',
-              compact ? 'h-[58px] w-[58px]' : 'aspect-square',
+              compact ? 'h-[58px] w-[58px]' : 'min-h-0',
               def.isBack ? 'text-ink-2' : 'text-ink',
               compact
                 ? def.isBack
                   ? 'text-[18px]'
                   : 'text-[19px]'
                 : def.isBack
-                  ? 'text-[22px]'
-                  : 'text-[24px]',
+                  ? 'text-[20px]'
+                  : 'text-[22px]',
             )}
           >
             <span
