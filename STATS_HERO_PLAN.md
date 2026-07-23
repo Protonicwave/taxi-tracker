@@ -77,12 +77,29 @@ new.
 | 2 | The year level, and day-level continuity | DONE |
 | 3 | One screen: the Stats frame | DONE |
 | 4 | Verify and deploy | DONE |
-| 5 | Commit and PR | `→ CURRENT` |
+| 5 | Commit and PR | DONE |
 
-**Last updated:** 2026-07-23 (Phase 4 complete — verified both themes and deployed live).
+**Last updated:** 2026-07-23 (Phase 5 complete — committed and on PR #18; all phases done).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+**Phase 5 (2026-07-23):**
+
+- **PR:** https://github.com/Protonicwave/taxi-tracker/pull/18 — title and description as
+  written in this plan, targeting `main`. CI green (`build_and_preview` and `Deploy Preview`
+  both pass).
+- **Base:** PR #17 (`feat/dark-mode`) was already **merged** at commit time, so
+  `feat/stats-hero` was branched straight off the fetched `origin/main` (which includes #17)
+  — clean diff, no retarget needed.
+- **Commit `f098f57`:** exactly seven files — the five in-scope app files (`AuthedApp.tsx`,
+  `StatsCalendar.tsx`, `StatsScreen.tsx`, `StatsScreen.test.tsx`, `index.css`),
+  `docs/month-hero-mockup.html` and this plan. All excluded working-tree files (CSVs,
+  migration scripts, bat files, loose images) left unstaged; `app/.env` and
+  `migration/serviceAccountKey.json` confirmed ignored via `git check-ignore`. This status
+  update was committed as a follow-up docs commit on the same branch.
+- **Outstanding for the user:** merge PR #18, and the on-device pass on the driver's phone
+  at https://taxi-tracker-70f05.web.app (already deployed in Phase 4).
 
 **Phase 4 (2026-07-23):**
 
