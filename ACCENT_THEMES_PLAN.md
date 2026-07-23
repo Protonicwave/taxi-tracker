@@ -75,15 +75,32 @@ those for background if you are new.
 | 3 | Custom: the OKLCH formula block + engine (hue storage, boot, live vars) | DONE |
 | 4 | The Colour control: Settings UI, swatches, hue slider, persistence, tests | DONE |
 | 5 | Verify and deploy | DONE |
-| 6 | Commit and PR | → CURRENT |
+| 6 | Commit and PR | DONE |
 
-**Last updated:** 2026-07-23 (Phase 5 complete: full regression amber + ocean × both themes
-(33+33+33+34), 50/50 all-preset sweep, 19/19 accent battery, defaults 0-pixel identical to
-the pre-feature baseline on 14 surfaces, deployed live — the site serves the verified
-bundle. Outstanding for the user: the on-device pass on the driver's phone).
+**Last updated:** 2026-07-23 (Phase 6 complete: committed on `feat/accent-themes` off the
+freshly merged `main` (#17 and #18 both merged), PR #19 open —
+https://github.com/Protonicwave/taxi-tracker/pull/19. **All phases done.** Outstanding for
+the user: merge #19 + the on-device pass on the driver's phone).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+**Phase 6 (2026-07-23):**
+
+- **PR #19:** https://github.com/Protonicwave/taxi-tracker/pull/19 — "Add a choice of
+  accent colours", targeting `main`, description verbatim from this plan.
+- Both blocking PRs (#17 dark mode, #18 stats hero) were already **merged**, so
+  `feat/accent-themes` branches directly off the fetched `origin/main` (`7f12f68`) — the
+  prior working branch `feat/stats-hero` was fully contained in it, so the uncommitted
+  working tree was the exact feature delta. Clean diff: only the 8 in-scope files
+  (`app/index.html`, `SettingsSheet.tsx`, `SettingsGear.test.tsx`, `theme.ts`,
+  `theme.test.ts`, `index.css`, `docs/accent-themes-mockup.html`, this plan).
+- Secrets verified ignored (`git check-ignore` on `app/.env` and
+  `migration/serviceAccountKey.json`); the staged diff grepped clean of secret markers.
+  The unrelated working-tree files (CSVs, `migration/` scripts, `run*.bat`, loose
+  PNGs/JPEG) were left untouched and uncommitted.
+- Feature commit `64c9e17`, then this docs commit recording the PR (matching the repo's
+  two-commit phase pattern). CI state checked after push.
 
 **Phase 5 (2026-07-23):**
 
