@@ -67,6 +67,9 @@ beforeEach(() => {
   vi.resetModules();
   stubLocalStorage();
   root().removeAttribute('data-theme');
+  root().removeAttribute('data-accent');
+  root().style.removeProperty('--hue');
+  root().style.removeProperty('--yb');
   root().classList.remove('theme-fade');
   // The document ships a light theme-color meta, as index.html does.
   document.querySelector('meta[name="theme-color"]')?.remove();
@@ -207,5 +210,242 @@ describe('setThemePreference', () => {
     expect(root().classList.contains('theme-fade')).toBe(false);
     expect(root()).not.toHaveAttribute('data-theme');
     expect(window.localStorage.getItem('taxi:theme')).toBe('auto');
+  });
+});
+
+describe('accent resolution and boot', () => {
+  it('defaults to amber (no attribute, no vars) with nothing stored', async () => {
+    stubMatchMedia();
+    const theme = await loadTheme();
+    theme.initTheme();
+    expect(root()).not.toHaveAttribute('data-accent');
+    expect(root().style.getPropertyValue('--hue')).toBe('');
+    expect(root().style.getPropertyValue('--yb')).toBe('');
+  });
+
+  it('applies a stored preset at boot', async () => {
+    window.localStorage.setItem('taxi:accent', 'ocean');
+    stubMatchMedia();
+    const theme = await loadTheme();
+    theme.initTheme();
+    expect(root()).toHaveAttribute('data-accent', 'ocean');
+    // Presets carry no inline vars — those are Custom's alone.
+    expect(root().style.getPropertyValue('--hue')).toBe('');
+  });
+
+  it('never stamps data-accent="amber" — amber is the absence', async () => {
+    window.localStorage.setItem('taxi:accent', 'amber');
+    stubMatchMedia();
+    const theme = await loadTheme();
+    theme.initTheme();
+    expect(root()).not.toHaveAttribute('data-accent');
+  });
+
+  it('treats an unrecognised stored accent as amber', async () => {
+    window.localStorage.setItem('taxi:accent', 'chartreuse');
+    stubMatchMedia();
+    const theme = await loadTheme();
+    theme.initTheme();
+    expect(root()).not.toHaveAttribute('data-accent');
+  });
+
+  it('applies stored custom with its hue and boost at boot', async () => {
+    window.localStorage.setItem('taxi:accent', 'custom');
+    window.localStorage.setItem('taxi:hue', '40');
+    stubMatchMedia();
+    const theme = await loadTheme();
+    theme.initTheme();
+    expect(root()).toHaveAttribute('data-accent', 'custom');
+    expect(root().style.getPropertyValue('--hue')).toBe('40');
+    // 45° from the 85° peak: exp(-1) = 0.368.
+    expect(root().style.getPropertyValue('--yb')).toBe('0.368');
+  });
+
+  it('falls back to the default hue on garbage or out-of-range values', async () => {
+    stubMatchMedia();
+    for (const bad of ['not-a-number', '400', '-20', '']) {
+      vi.resetModules();
+      window.localStorage.setItem('taxi:accent', 'custom');
+      window.localStorage.setItem('taxi:hue', bad);
+      const theme = await loadTheme();
+      theme.initTheme();
+      expect(root().style.getPropertyValue('--hue'), `hue ${JSON.stringify(bad)}`).toBe('250');
+    }
+  });
+
+  it('composes with the dark theme: both attributes together', async () => {
+    window.localStorage.setItem('taxi:theme', 'dark');
+    window.localStorage.setItem('taxi:accent', 'violet');
+    stubMatchMedia();
+    const theme = await loadTheme();
+    theme.initTheme();
+    expect(root()).toHaveAttribute('data-theme', 'dark');
+    expect(root()).toHaveAttribute('data-accent', 'violet');
+  });
+
+  it('keeps the accent through theme switches and live OS flips', async () => {
+    window.localStorage.setItem('taxi:theme', 'auto');
+    window.localStorage.setItem('taxi:accent', 'rose');
+    const media = stubMatchMedia({ dark: false });
+    const theme = await loadTheme();
+    theme.initTheme();
+
+    media.flipScheme(true);
+    expect(root()).toHaveAttribute('data-theme', 'dark');
+    expect(root()).toHaveAttribute('data-accent', 'rose');
+
+    theme.setThemePreference('light');
+    expect(root()).not.toHaveAttribute('data-theme');
+    expect(root()).toHaveAttribute('data-accent', 'rose');
+  });
+});
+
+describe('setAccentPreference', () => {
+  it('applies at once and persists across a fresh boot', async () => {
+    stubMatchMedia();
+    const theme = await loadTheme();
+    theme.initTheme();
+
+    theme.setAccentPreference('graphite');
+    expect(root()).toHaveAttribute('data-accent', 'graphite');
+    expect(window.localStorage.getItem('taxi:accent')).toBe('graphite');
+
+    // A whole new session (fresh module, same device) boots straight to it.
+    vi.resetModules();
+    root().removeAttribute('data-accent');
+    const rebooted = await loadTheme();
+    rebooted.initTheme();
+    expect(root()).toHaveAttribute('data-accent', 'graphite');
+  });
+
+  it('returning to amber removes the attribute', async () => {
+    window.localStorage.setItem('taxi:accent', 'ocean');
+    stubMatchMedia();
+    const theme = await loadTheme();
+    theme.initTheme();
+
+    theme.setAccentPreference('amber');
+    expect(root()).not.toHaveAttribute('data-accent');
+    expect(window.localStorage.getItem('taxi:accent')).toBe('amber');
+  });
+
+  it('cross-fades a discrete switch, dropping the class after the fade', async () => {
+    vi.useFakeTimers();
+    stubMatchMedia();
+    const theme = await loadTheme();
+    theme.initTheme();
+
+    theme.setAccentPreference('ocean');
+    expect(root().classList.contains('theme-fade')).toBe(true);
+
+    vi.advanceTimersByTime(450);
+    expect(root().classList.contains('theme-fade')).toBe(false);
+    expect(root()).toHaveAttribute('data-accent', 'ocean');
+  });
+
+  it('never adds the fade class under reduced motion', async () => {
+    vi.useFakeTimers();
+    stubMatchMedia({ reduce: true });
+    const theme = await loadTheme();
+    theme.initTheme();
+
+    theme.setAccentPreference('ocean');
+    expect(root().classList.contains('theme-fade')).toBe(false);
+    expect(root()).toHaveAttribute('data-accent', 'ocean');
+  });
+
+  it('engages custom with the remembered hue', async () => {
+    window.localStorage.setItem('taxi:hue', '175');
+    stubMatchMedia();
+    const theme = await loadTheme();
+    theme.initTheme();
+
+    theme.setAccentPreference('custom');
+    expect(root()).toHaveAttribute('data-accent', 'custom');
+    expect(root().style.getPropertyValue('--hue')).toBe('175');
+  });
+});
+
+describe('custom hue: preview and commit', () => {
+  it('previews live — vars stamped, no fade, nothing persisted', async () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem('taxi:accent', 'custom');
+    stubMatchMedia();
+    const theme = await loadTheme();
+    theme.initTheme();
+
+    theme.previewCustomHue(300);
+    expect(root().style.getPropertyValue('--hue')).toBe('300');
+    expect(root().classList.contains('theme-fade')).toBe(false);
+    expect(window.localStorage.getItem('taxi:hue')).toBeNull();
+  });
+
+  it('commits the previewed hue on settle', async () => {
+    window.localStorage.setItem('taxi:accent', 'custom');
+    stubMatchMedia();
+    const theme = await loadTheme();
+    theme.initTheme();
+
+    theme.previewCustomHue(300);
+    theme.commitCustomHue();
+    expect(window.localStorage.getItem('taxi:hue')).toBe('300');
+  });
+
+  it('remembers the hue when switching away from custom and back', async () => {
+    window.localStorage.setItem('taxi:accent', 'custom');
+    stubMatchMedia();
+    const theme = await loadTheme();
+    theme.initTheme();
+
+    theme.previewCustomHue(310);
+    theme.commitCustomHue();
+    theme.setAccentPreference('ocean');
+    expect(root().style.getPropertyValue('--hue')).toBe('');
+
+    theme.setAccentPreference('custom');
+    expect(root().style.getPropertyValue('--hue')).toBe('310');
+
+    // And across a full restart.
+    vi.resetModules();
+    root().removeAttribute('data-accent');
+    root().style.removeProperty('--hue');
+    const rebooted = await loadTheme();
+    rebooted.initTheme();
+    expect(root().style.getPropertyValue('--hue')).toBe('310');
+  });
+
+  it('clamps a stray hue into 0–360', async () => {
+    window.localStorage.setItem('taxi:accent', 'custom');
+    stubMatchMedia();
+    const theme = await loadTheme();
+    theme.initTheme();
+
+    theme.previewCustomHue(450);
+    expect(root().style.getPropertyValue('--hue')).toBe('360');
+    theme.previewCustomHue(-10);
+    expect(root().style.getPropertyValue('--hue')).toBe('0');
+  });
+
+  it('computes the yellow boost as a circular bump around 85°', async () => {
+    const theme = await loadTheme();
+    // At the peak, full boost; 45° away, exp(-1); the far side of the wheel
+    // measures the short way round (355° is 90° from 85°, not 270°).
+    expect(theme.yellowBoost(85)).toBe(1);
+    expect(theme.yellowBoost(40)).toBeCloseTo(Math.exp(-1), 6);
+    expect(theme.yellowBoost(130)).toBeCloseTo(Math.exp(-1), 6);
+    expect(theme.yellowBoost(355)).toBeCloseTo(Math.exp(-4), 6);
+    expect(theme.yellowBoost(250)).toBeLessThan(0.001);
+  });
+
+  it('stamps the boost alongside the hue', async () => {
+    window.localStorage.setItem('taxi:accent', 'custom');
+    stubMatchMedia();
+    const theme = await loadTheme();
+    theme.initTheme();
+
+    theme.previewCustomHue(85);
+    expect(root().style.getPropertyValue('--yb')).toBe('1.000');
+    theme.previewCustomHue(355);
+    expect(root().style.getPropertyValue('--yb')).toBe('0.018');
   });
 });
