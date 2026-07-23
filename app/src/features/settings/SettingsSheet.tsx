@@ -10,7 +10,13 @@ import {
 import { useAuth } from '@/features/auth/useAuth';
 import { amountToInput, applyKey, formatAmount, parseAmount } from '@/features/trips/amount';
 import { cn } from '@/lib/cn';
-import { type ThemePreference, useThemePreference } from '@/lib/theme';
+import {
+  type AccentPreference,
+  type ThemePreference,
+  useAccentPreference,
+  useCustomHue,
+  useThemePreference,
+} from '@/lib/theme';
 import { Keypad } from '@/ui/Keypad';
 import { useShowToast } from '@/ui/toast-context';
 
@@ -23,6 +29,44 @@ const THEME_OPTIONS: readonly { value: ThemePreference; icon: string; label: str
   { value: 'dark', icon: '☾', label: 'Dark' },
   { value: 'auto', icon: '◐', label: 'Auto' },
 ];
+
+/** The Colour swatches, in the mockup's order. Each disc paints itself via CSS. */
+const ACCENT_OPTIONS: readonly { value: AccentPreference; label: string }[] = [
+  { value: 'amber', label: 'Amber' },
+  { value: 'ocean', label: 'Ocean' },
+  { value: 'violet', label: 'Violet' },
+  { value: 'rose', label: 'Rose' },
+  { value: 'graphite', label: 'Graphite' },
+  { value: 'custom', label: 'Custom' },
+];
+
+/**
+ * The Custom wheel unrolled into named bands — the approved mockup's table,
+ * verbatim: a hue below a band's upper bound (in OKLCH hue degrees) reads as
+ * that band's name, and the wheel wraps back to Pink at the top.
+ */
+const HUE_NAMES: readonly (readonly [number, string])[] = [
+  [15, 'Pink'],
+  [45, 'Red'],
+  [70, 'Orange'],
+  [105, 'Gold'],
+  [135, 'Lime'],
+  [165, 'Green'],
+  [200, 'Teal'],
+  [245, 'Sky blue'],
+  [275, 'Blue'],
+  [315, 'Violet'],
+  [345, 'Magenta'],
+  [360, 'Pink'],
+];
+
+/** The live readout beside "Your colour" — the band the hue sits in. */
+function hueName(hue: number): string {
+  for (const [below, name] of HUE_NAMES) {
+    if (hue < below) return name;
+  }
+  return 'Pink';
+}
 
 /** True when the user has asked the OS to reduce motion. Guarded for SSR/jsdom. */
 function prefersReducedMotion(): boolean {
@@ -60,6 +104,8 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
   const { user, signOut } = useAuth();
   const show = useShowToast();
   const [themePreference, setThemePreference] = useThemePreference();
+  const [accent, setAccent] = useAccentPreference();
+  const [hue, previewHue, commitHue] = useCustomHue();
 
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [amount, setAmount] = useState('');
@@ -251,6 +297,53 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
                   {label}
                 </button>
               ))}
+            </div>
+
+            <p className="mx-0.5 mt-3.5 mb-2 text-[11px] font-extrabold tracking-[0.16em] text-ink-2 uppercase">
+              Colour
+            </p>
+            <div role="group" aria-label="Colour" className="sw-row">
+              {ACCENT_OPTIONS.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={accent === value}
+                  onClick={() => setAccent(value)}
+                  className="sw-opt"
+                >
+                  <span aria-hidden="true" className={`sw-disc sw-${value}`} />
+                  {label}
+                </button>
+              ))}
+            </div>
+            {/* The hue panel exists only while Custom is active; the grid-rows
+                reveal plays as it mounts, exactly like the editor's keypad. */}
+            <div className={cn('hue-exp', accent === 'custom' && 'is-open')}>
+              <div className="hue-exp-in">
+                {accent === 'custom' && (
+                  <div className="hue-box">
+                    <div className="hue-lbl">
+                      <span>Your colour</span>
+                      <b>{hueName(hue)}</b>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={359}
+                      step={1}
+                      value={hue}
+                      aria-label="Custom accent hue"
+                      className="hue-slider"
+                      // Dragging (or arrowing) re-tints live with no fade;
+                      // the choice persists once the interaction settles.
+                      onChange={(event) => previewHue(Number(event.target.value))}
+                      onPointerUp={commitHue}
+                      onKeyUp={commitHue}
+                      onBlur={commitHue}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
             <p className="mx-0.5 mt-3.5 mb-1 text-[11px] font-extrabold tracking-[0.16em] text-ink-2 uppercase">

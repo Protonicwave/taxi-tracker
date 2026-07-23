@@ -122,6 +122,12 @@
   /* The Add button's green "Added" flash: top gradient stop and its ink. */
   --color-add-ok-a: #3fbe7c;
   --color-add-ok-ink: #ffffff;
+  /* The Add button's resting ink and amber drop shadow — the exact literals
+     it always painted (both themes), lifted to tokens so an accent block can
+     re-tint them. The accent blocks below override with the mockup's
+     derivations; with no accent stamped these values never move. */
+  --color-add-ink: #241703;
+  --shadow-add: 0 8px 20px -8px rgba(227, 154, 0, 0.7);
 
   /*
    * Motion — one shared ease, one overshoot-and-settle spring, and three
@@ -213,6 +219,200 @@
   --shadow-split: inset 0 1px 2px rgba(0, 0, 0, 0.4);
   --color-add-ok-a: #35c97f;
   --color-add-ok-ink: #0e2417;
+}
+
+/*
+ * Accent presets — the approved docs/accent-themes-mockup.html, exactly. An
+ * accent is a family, not a colour: accent, bright, soft wash, the five
+ * heat-ramp steps, the heat ink, the two glows and the re-lit hero/Add
+ * surfaces, hand-tuned per theme so every ramp keeps amber's lightness
+ * ladder (quartile bins stay ordered, inks stay legible). Engages only when
+ * the theme engine stamps `data-accent` on <html> beside `data-theme`; with
+ * no attribute the amber families above are untouched — Taxi Amber is the
+ * absence of the attribute, exactly as light is the absence of data-theme.
+ * Meaning never re-colours: surfaces, ink, lines, elevation, red, green,
+ * School Run's teal and the meter/toast palette are identical in every
+ * accent. Unlayered like the dark block so they beat the emitted theme
+ * defaults; the [data-accent][data-theme='dark'] pairs beat both the light
+ * accent blocks and the dark base on attribute count.
+ */
+
+/* Shared derivations for ANY stamped accent (the engine never stamps amber —
+   the base literals above are the amber truth). The hero re-lights off the
+   accent so a cool preset doesn't sit on a warm card, and the Add button's
+   ink and drop follow the mockup's recipes. These read the accent family at
+   use-time, so the one pair serves every preset in both themes. */
+:root[data-accent] {
+  --color-hero-b: color-mix(in srgb, var(--color-amber-soft) 26%, #ffffff);
+  --shadow-hero:
+    0 2px 4px rgba(30, 28, 20, 0.05),
+    0 18px 36px -16px color-mix(in srgb, var(--color-amber) 26%, transparent);
+  --color-add-ink: color-mix(in srgb, var(--color-amber) 26%, #14100a);
+  --shadow-add: 0 8px 20px -8px color-mix(in srgb, var(--color-amber) 65%, transparent);
+}
+:root[data-accent][data-theme='dark'] {
+  --color-hero-a: color-mix(in srgb, var(--color-amber) 14%, #17130c);
+  --color-hero-b: color-mix(in srgb, var(--color-amber) 6%, #131009);
+  --shadow-hero:
+    0 2px 4px rgba(0, 0, 0, 0.4),
+    0 18px 44px -16px color-mix(in srgb, var(--color-amber) 24%, transparent);
+}
+
+/* Ocean — cool, steady, easy on the eyes */
+:root[data-accent='ocean'] {
+  --color-amber: #1878c8;
+  --color-amber-bright: #4aa3ee;
+  --color-amber-soft: #dcebfa;
+  --color-heat-1: #e5f0fa;
+  --color-heat-2: #c2ddf5;
+  --color-heat-3: #8fc0ea;
+  --color-heat-4: #4292d8;
+  --color-heat-5: #145e9e;
+  --color-heat-ink: #ffffff;
+  --color-glow-1: rgba(74, 163, 238, 0.22);
+  --color-glow-2: rgba(74, 163, 238, 0.12);
+}
+:root[data-accent='ocean'][data-theme='dark'] {
+  --color-amber: #4fa8f5;
+  --color-amber-bright: #82c4ff;
+  --color-amber-soft: #0e2536;
+  --color-heat-1: #101e2b;
+  --color-heat-2: #143650;
+  --color-heat-3: #175a86;
+  --color-heat-4: #2383c4;
+  --color-heat-5: #5eb2f7;
+  --color-heat-ink: #081824;
+  --color-glow-1: rgba(79, 168, 245, 0.28);
+  --color-glow-2: rgba(130, 196, 255, 0.13);
+}
+
+/* Violet — rich, plummy, a bit of luxury */
+:root[data-accent='violet'] {
+  --color-amber: #7a4bd6;
+  --color-amber-bright: #9e77ec;
+  --color-amber-soft: #ece4fb;
+  --color-heat-1: #f0ebfa;
+  --color-heat-2: #dccef6;
+  --color-heat-3: #bfa2ec;
+  --color-heat-4: #9a6bde;
+  --color-heat-5: #6f3ab2;
+  --color-heat-ink: #ffffff;
+  --color-glow-1: rgba(158, 119, 236, 0.22);
+  --color-glow-2: rgba(158, 119, 236, 0.12);
+}
+:root[data-accent='violet'][data-theme='dark'] {
+  --color-amber: #a683f7;
+  --color-amber-bright: #c3a9ff;
+  --color-amber-soft: #251538;
+  --color-heat-1: #1b1229;
+  --color-heat-2: #2f1f4c;
+  --color-heat-3: #482f78;
+  --color-heat-4: #6b48b4;
+  --color-heat-5: #a17df2;
+  --color-heat-ink: #140c22;
+  --color-glow-1: rgba(166, 131, 247, 0.28);
+  --color-glow-2: rgba(195, 169, 255, 0.13);
+}
+
+/* Rose — warm like amber, but pink instead of gold */
+:root[data-accent='rose'] {
+  --color-amber: #d23369;
+  --color-amber-bright: #f0669a;
+  --color-amber-soft: #fbdfe9;
+  --color-heat-1: #fae9ef;
+  --color-heat-2: #f6c8d8;
+  --color-heat-3: #ec93b4;
+  --color-heat-4: #db5586;
+  --color-heat-5: #a61a4e;
+  --color-heat-ink: #ffffff;
+  --color-glow-1: rgba(240, 102, 154, 0.2);
+  --color-glow-2: rgba(240, 102, 154, 0.11);
+}
+:root[data-accent='rose'][data-theme='dark'] {
+  --color-amber: #f76898;
+  --color-amber-bright: #ff9dbe;
+  --color-amber-soft: #33101c;
+  --color-heat-1: #29111a;
+  --color-heat-2: #4c1a2e;
+  --color-heat-3: #7c264b;
+  --color-heat-4: #bb3a6f;
+  --color-heat-5: #f45e93;
+  --color-heat-ink: #200a12;
+  --color-glow-1: rgba(247, 104, 152, 0.26);
+  --color-glow-2: rgba(255, 157, 190, 0.12);
+}
+
+/* Graphite — near-neutral steel, for someone who finds colour loud */
+:root[data-accent='graphite'] {
+  --color-amber: #48657f;
+  --color-amber-bright: #7b94ab;
+  --color-amber-soft: #e4eaef;
+  --color-heat-1: #edf0f3;
+  --color-heat-2: #d7dee5;
+  --color-heat-3: #b6c2ce;
+  --color-heat-4: #8aa0b4;
+  --color-heat-5: #51677d;
+  --color-heat-ink: #ffffff;
+  --color-glow-1: rgba(123, 148, 171, 0.2);
+  --color-glow-2: rgba(123, 148, 171, 0.1);
+}
+:root[data-accent='graphite'][data-theme='dark'] {
+  --color-amber: #9db4ca;
+  --color-amber-bright: #c0d2e2;
+  --color-amber-soft: #1c2530;
+  --color-heat-1: #151a20;
+  --color-heat-2: #242e38;
+  --color-heat-3: #3a4a5a;
+  --color-heat-4: #5f7a93;
+  --color-heat-5: #9fb9d0;
+  --color-heat-ink: #0d1319;
+  --color-glow-1: rgba(157, 180, 202, 0.22);
+  --color-glow-2: rgba(192, 210, 226, 0.1);
+}
+
+/*
+ * Custom — his own colour. Not a free colour picker: the hue slider is the
+ * only input. Every token is an OKLCH formula (the mockup's, verbatim)
+ * locking the presets' lightness/chroma ladder and leaving just the hue
+ * free, so no position on the wheel can produce an illegible ramp or wrong
+ * ink. The theme engine (lib/theme.ts) sets two inline variables on <html>:
+ * --hue (0–360, the wheel position) and --yb (0–1, the "yellow boost" — a
+ * smooth bump around hue 85°, exp(-(d/45)²) on circular hue distance,
+ * lifting the whole ladder toward amber's, since yellow must stay light to
+ * stay yellow; darker = brown). The defaults below only cover a stamped
+ * attribute with no engine vars. Out-of-gamut chroma at extreme hues is
+ * gamut-mapped by the browser (chroma clips; lightness and hue hold). On an
+ * engine without oklch() support none of this parses and the amber base
+ * tokens show through — the correct failure. The shared [data-accent] pair
+ * above already re-lights the hero and Add button off these tokens.
+ */
+:root[data-accent='custom'] {
+  --hue: 250;
+  --yb: 0;
+  --color-amber: oklch(calc(0.57 + 0.15 * var(--yb)) 0.15 var(--hue));
+  --color-amber-bright: oklch(calc(0.7 + 0.14 * var(--yb)) 0.16 var(--hue));
+  --color-amber-soft: oklch(0.94 calc(0.03 + 0.018 * var(--yb)) var(--hue));
+  --color-heat-1: oklch(0.955 calc(0.022 + 0.014 * var(--yb)) var(--hue));
+  --color-heat-2: oklch(0.9 calc(0.052 + 0.028 * var(--yb)) var(--hue));
+  --color-heat-3: oklch(calc(0.8 + 0.036 * var(--yb)) calc(0.09 + 0.03 * var(--yb)) var(--hue));
+  --color-heat-4: oklch(calc(0.64 + 0.12 * var(--yb)) calc(0.13 + 0.015 * var(--yb)) var(--hue));
+  --color-heat-5: oklch(calc(0.47 + 0.16 * var(--yb)) 0.125 var(--hue));
+  --color-heat-ink: #ffffff;
+  --color-glow-1: oklch(calc(0.7 + 0.14 * var(--yb)) 0.16 var(--hue) / 0.22);
+  --color-glow-2: oklch(calc(0.7 + 0.14 * var(--yb)) 0.16 var(--hue) / 0.12);
+}
+:root[data-accent='custom'][data-theme='dark'] {
+  --color-amber: oklch(calc(0.72 + 0.09 * var(--yb)) 0.15 var(--hue));
+  --color-amber-bright: oklch(calc(0.8 + 0.07 * var(--yb)) 0.14 var(--hue));
+  --color-amber-soft: oklch(0.27 calc(0.035 + 0.01 * var(--yb)) var(--hue));
+  --color-heat-1: oklch(0.25 0.028 var(--hue));
+  --color-heat-2: oklch(0.34 calc(0.05 + 0.012 * var(--yb)) var(--hue));
+  --color-heat-3: oklch(0.47 calc(0.08 + 0.015 * var(--yb)) var(--hue));
+  --color-heat-4: oklch(calc(0.6 + 0.04 * var(--yb)) calc(0.115 + 0.015 * var(--yb)) var(--hue));
+  --color-heat-5: oklch(calc(0.73 + 0.07 * var(--yb)) 0.15 var(--hue));
+  --color-heat-ink: oklch(0.17 0.03 var(--hue));
+  --color-glow-1: oklch(calc(0.72 + 0.09 * var(--yb)) 0.15 var(--hue) / 0.28);
+  --color-glow-2: oklch(calc(0.8 + 0.07 * var(--yb)) 0.14 var(--hue) / 0.13);
 }
 
 /*
@@ -712,11 +912,13 @@
   /* Dark only: the two hottest month cells genuinely glow — his best days
      shine out of the near-black. Minis are excluded (too small; the glow
      would smear into a blur). */
+  /* Derived from heat-5 (dark's #f5ae17 at 50%/60% — the exact rgba values
+     these always used), so every accent's best days glow in its own colour. */
   :root[data-theme='dark'] .cal-cell.b4 {
-    box-shadow: 0 0 10px -4px rgba(245, 174, 23, 0.5);
+    box-shadow: 0 0 10px -4px color-mix(in srgb, var(--color-heat-5) 50%, transparent);
   }
   :root[data-theme='dark'] .cal-cell.b5 {
-    box-shadow: 0 0 14px -3px rgba(245, 174, 23, 0.6);
+    box-shadow: 0 0 14px -3px color-mix(in srgb, var(--color-heat-5) 60%, transparent);
   }
   .cal-cell.today {
     box-shadow:
@@ -1105,6 +1307,209 @@
     box-shadow: var(--shadow-e1);
   }
 
+  /* ---- settings sheet: the Colour swatch row ----
+     Six discs on the recessed track, per the approved accent mockup. Each
+     disc paints its OWN preset for the current theme (identity colours, not
+     the live tokens, so the row always shows the full menu rather than six
+     copies of the choice); the active one wears the calendar's "today" ring
+     drawn in the CURRENT accent. The sixth disc is the whole wheel until
+     Custom engages, when it shows the chosen colour instead. */
+  .sw-row {
+    display: flex;
+    gap: 6px;
+    justify-content: space-around;
+    background: var(--color-panel-2);
+    border-radius: 16px;
+    padding: 10px 8px 9px;
+  }
+  .sw-opt {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    padding: 2px 0 3px;
+    font-size: 10px;
+    font-weight: 750;
+    color: var(--color-muted);
+    cursor: pointer;
+    transition: color var(--duration-base) var(--ease-standard);
+  }
+  .sw-opt[aria-pressed='true'] {
+    color: var(--color-amber);
+  }
+  .sw-disc {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: linear-gradient(180deg, var(--sw-b), var(--sw-a));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      0 2px 6px -2px rgba(0, 0, 0, 0.35);
+    transition:
+      box-shadow var(--duration-base) var(--ease-standard),
+      transform var(--duration-fast) var(--ease-standard);
+  }
+  .sw-opt:active .sw-disc {
+    transform: scale(0.9);
+  }
+  .sw-opt[aria-pressed='true'] .sw-disc {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      0 0 0 2px var(--color-panel-2),
+      0 0 0 3.5px var(--color-amber);
+  }
+  .sw-amber {
+    --sw-a: #d99400;
+    --sw-b: #ffc02a;
+  }
+  .sw-ocean {
+    --sw-a: #1878c8;
+    --sw-b: #4aa3ee;
+  }
+  .sw-violet {
+    --sw-a: #7a4bd6;
+    --sw-b: #9e77ec;
+  }
+  .sw-rose {
+    --sw-a: #d23369;
+    --sw-b: #f0669a;
+  }
+  .sw-graphite {
+    --sw-a: #48657f;
+    --sw-b: #7b94ab;
+  }
+  :root[data-theme='dark'] .sw-amber {
+    --sw-a: #ffae1f;
+    --sw-b: #ffcb52;
+  }
+  :root[data-theme='dark'] .sw-ocean {
+    --sw-a: #4fa8f5;
+    --sw-b: #82c4ff;
+  }
+  :root[data-theme='dark'] .sw-violet {
+    --sw-a: #a683f7;
+    --sw-b: #c3a9ff;
+  }
+  :root[data-theme='dark'] .sw-rose {
+    --sw-a: #f76898;
+    --sw-b: #ff9dbe;
+  }
+  :root[data-theme='dark'] .sw-graphite {
+    --sw-a: #9db4ca;
+    --sw-b: #c0d2e2;
+  }
+  /* The wheel disc: the srgb conic first as a fallback for engines without
+     oklch interpolation, then the mockup's true OKLCH wheel. */
+  .sw-disc.sw-custom {
+    background: conic-gradient(
+      #f55c5c,
+      #e0a52e,
+      #7ab648,
+      #3bc7b7,
+      #4fa8f5,
+      #a683f7,
+      #f06595,
+      #f55c5c
+    );
+    background: conic-gradient(in oklch longer hue, oklch(0.68 0.15 20), oklch(0.68 0.15 380));
+  }
+  .sw-opt[aria-pressed='true'] .sw-disc.sw-custom {
+    background: linear-gradient(180deg, var(--color-amber-bright), var(--color-amber));
+  }
+
+  /* ---- settings sheet: the Custom hue panel ----
+     Unfolds beneath the swatch row only while Custom is active, with the
+     keypad's grid-rows trick. Hue is the only input: the track is the wheel
+     unrolled, the thumb the chosen accent. No outline suppression — the
+     base layer's :focus-visible ring applies as everywhere else. */
+  .hue-exp {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--duration-base) var(--ease-standard);
+  }
+  .hue-exp.is-open {
+    grid-template-rows: 1fr;
+  }
+  .hue-exp > .hue-exp-in {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .hue-box {
+    margin-top: 8px;
+    background: var(--color-panel-2);
+    border-radius: 16px;
+    padding: 13px 14px 12px;
+  }
+  .hue-lbl {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 0 2px 9px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .hue-lbl b {
+    font-size: 11px;
+    letter-spacing: 0;
+    color: var(--color-amber);
+  }
+  .hue-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 14px;
+    margin: 0;
+    border-radius: 100px;
+    background: linear-gradient(
+      to right,
+      #f55c5c,
+      #e0a52e,
+      #7ab648,
+      #3bc7b7,
+      #4fa8f5,
+      #a683f7,
+      #f06595,
+      #f55c5c
+    );
+    background: linear-gradient(
+      to right in oklch longer hue,
+      oklch(0.68 0.15 20),
+      oklch(0.68 0.15 380)
+    );
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+    cursor: pointer;
+  }
+  .hue-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--color-amber);
+    border: 3.5px solid var(--color-panel);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--color-line) 70%, transparent),
+      0 3px 8px -2px rgba(0, 0, 0, 0.4);
+  }
+  .hue-slider::-moz-range-thumb {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--color-amber);
+    border: 3.5px solid var(--color-panel);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--color-line) 70%, transparent),
+      0 3px 8px -2px rgba(0, 0, 0, 0.4);
+  }
+
   /* ---- settings sheet: preset pills + the dashed add pill ----
      The list view's editable quick fares — outlined pills echoing the console
      chips, plus a dashed "+" that appends one (hidden at the cap of four). */
@@ -1145,8 +1550,8 @@
   /* ---- primary Add button ---- */
   .add-button {
     background: linear-gradient(180deg, var(--color-amber-bright), var(--color-amber));
-    color: #241703;
-    box-shadow: 0 8px 20px -8px rgba(227, 154, 0, 0.7);
+    color: var(--color-add-ink);
+    box-shadow: var(--shadow-add);
     transition:
       transform 0.07s,
       filter 0.15s;

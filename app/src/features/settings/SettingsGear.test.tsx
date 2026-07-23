@@ -1,18 +1,37 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/ui/ToastProvider';
 
-const { addMock, updateMock, removeMock, signOutMock, amountsRef, setThemeMock, themeRef } =
-  vi.hoisted(() => ({
-    addMock: vi.fn(() => Promise.resolve()),
-    updateMock: vi.fn(() => Promise.resolve()),
-    removeMock: vi.fn(() => Promise.resolve()),
-    signOutMock: vi.fn(() => Promise.resolve()),
-    amountsRef: { current: [5, 10, 15] as readonly number[] },
-    setThemeMock: vi.fn(),
-    themeRef: { current: 'light' as 'light' | 'dark' | 'auto' },
-  }));
+const {
+  addMock,
+  updateMock,
+  removeMock,
+  signOutMock,
+  amountsRef,
+  setThemeMock,
+  themeRef,
+  setAccentMock,
+  accentRef,
+  previewHueMock,
+  commitHueMock,
+  hueRef,
+} = vi.hoisted(() => ({
+  addMock: vi.fn(() => Promise.resolve()),
+  updateMock: vi.fn(() => Promise.resolve()),
+  removeMock: vi.fn(() => Promise.resolve()),
+  signOutMock: vi.fn(() => Promise.resolve()),
+  amountsRef: { current: [5, 10, 15] as readonly number[] },
+  setThemeMock: vi.fn(),
+  themeRef: { current: 'light' as 'light' | 'dark' | 'auto' },
+  setAccentMock: vi.fn(),
+  accentRef: {
+    current: 'amber' as 'amber' | 'ocean' | 'violet' | 'rose' | 'graphite' | 'custom',
+  },
+  previewHueMock: vi.fn(),
+  commitHueMock: vi.fn(),
+  hueRef: { current: 250 },
+}));
 
 // The sheet reads the shared amounts and calls the mutations; the real
 // module opens a Firestore stream, so both sides are mocked here.
@@ -30,9 +49,11 @@ vi.mock('@/features/auth/useAuth', () => ({
 }));
 
 // The theme engine owns document-level state and localStorage (covered by its
-// own tests); the sheet only reads the preference and calls the setter.
+// own tests); the sheet only reads the preferences and calls the setters.
 vi.mock('@/lib/theme', () => ({
   useThemePreference: () => [themeRef.current, setThemeMock] as const,
+  useAccentPreference: () => [accentRef.current, setAccentMock] as const,
+  useCustomHue: () => [hueRef.current, previewHueMock, commitHueMock] as const,
 }));
 
 // Imported after the mocks are registered so the components pick them up.
@@ -64,6 +85,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   amountsRef.current = [5, 10, 15];
   themeRef.current = 'light';
+  accentRef.current = 'amber';
+  hueRef.current = 250;
 });
 
 describe('SettingsGear', () => {
@@ -114,6 +137,101 @@ describe('SettingsGear', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Auto' }));
     expect(setThemeMock).toHaveBeenCalledWith('auto');
+  });
+
+  it('shows the Colour row between Appearance and Quick fares with the stored accent active', async () => {
+    const user = userEvent.setup();
+    accentRef.current = 'rose';
+    renderGear();
+
+    const dialog = await openSheet(user);
+    const colour = within(dialog).getByRole('group', { name: 'Colour' });
+    const swatches = within(colour).getAllByRole('button');
+    expect(swatches.map((swatch) => swatch.textContent)).toEqual([
+      'Amber',
+      'Ocean',
+      'Violet',
+      'Rose',
+      'Graphite',
+      'Custom',
+    ]);
+    expect(swatches.map((swatch) => swatch.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'false',
+      'false',
+      'true',
+      'false',
+      'false',
+    ]);
+
+    // Colour sits below Appearance and above Quick fares, matching the mockup.
+    const appearance = within(dialog).getByRole('group', { name: 'Appearance' });
+    const presets = within(dialog).getByRole('group', { name: 'Quick fare presets' });
+    expect(
+      appearance.compareDocumentPosition(colour) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      colour.compareDocumentPosition(presets) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('switches the accent on tap', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Ocean' }));
+    expect(setAccentMock).toHaveBeenCalledWith('ocean');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Custom' }));
+    expect(setAccentMock).toHaveBeenCalledWith('custom');
+  });
+
+  it('keeps the hue panel folded unless Custom is active', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    expect(
+      within(dialog).queryByRole('slider', { name: 'Custom accent hue' }),
+    ).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('Your colour')).not.toBeInTheDocument();
+  });
+
+  it('unfolds the hue panel while Custom is active, naming the stored hue', async () => {
+    const user = userEvent.setup();
+    accentRef.current = 'custom';
+    hueRef.current = 85;
+    renderGear();
+
+    const dialog = await openSheet(user);
+    const slider = within(dialog).getByRole('slider', { name: 'Custom accent hue' });
+    expect((slider as HTMLInputElement).value).toBe('85');
+    expect(within(dialog).getByText('Your colour')).toBeInTheDocument();
+    // 85° sits in the mockup's Gold band — the readout names the band.
+    expect(within(dialog).getByText('Gold')).toBeInTheDocument();
+  });
+
+  it('previews the hue live while dragging and commits when the drag settles', async () => {
+    const user = userEvent.setup();
+    accentRef.current = 'custom';
+    renderGear();
+
+    const dialog = await openSheet(user);
+    const slider = within(dialog).getByRole('slider', { name: 'Custom accent hue' });
+
+    // Each drag frame previews live — the engine's no-fade, no-persist path.
+    fireEvent.change(slider, { target: { value: '310' } });
+    expect(previewHueMock).toHaveBeenCalledWith(310);
+    expect(commitHueMock).not.toHaveBeenCalled();
+
+    // Releasing the pointer settles the drag and persists the hue.
+    fireEvent.pointerUp(slider);
+    expect(commitHueMock).toHaveBeenCalledTimes(1);
+
+    // Keyboard: arrow keys re-tint live too, and the key release persists.
+    fireEvent.keyUp(slider, { key: 'ArrowRight' });
+    expect(commitHueMock).toHaveBeenCalledTimes(2);
   });
 
   it('hides the add pill at the cap of four presets', async () => {

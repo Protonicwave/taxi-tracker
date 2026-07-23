@@ -1,0 +1,816 @@
+<title>Accent Themes — Mockup</title>
+<style>
+  /* ============================================================
+     Taxi Tracker — ACCENT THEMES (Settings → Colour).
+     Two live phones: Today (Settings sheet open, carrying the new
+     "Colour" swatch row under Appearance) and Stats (the heat
+     calendar — the acid test for any accent). Tap a swatch and
+     BOTH phones melt into that accent, exactly as the app would;
+     the Appearance segment still flips light/dark, so every
+     accent × theme combination can be eyeballed.
+
+     The rule: an accent is not one colour but a FAMILY of twelve
+     tokens — accent, bright, soft, the five heat-ramp steps, the
+     heat ink, and the two glows. Each preset below is hand-tuned
+     per theme so the ramp keeps the amber ramp's exact lightness
+     ladder (quartile bins stay ordered and legible) and heat-ink
+     keeps contrast on the two hottest bins.
+
+     FIXED in every preset: surfaces, ink, lines, shadows, the
+     semantic green (success) and red (delete), and School Run's
+     teal — meaning never re-colours.
+
+     Base tokens lifted verbatim from app/src/styles/index.css.
+     ============================================================ */
+
+  /* ---------- page chrome (always dark; sets the mood) ---------- */
+  :root{ color-scheme: dark; }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(120% 70% at 50% -10%, #1B1712, #0B0906 60%);
+    color:#F4EFE3; min-height:100vh;
+    -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+    padding:34px 16px 72px;
+  }
+  .mono{font-family:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+
+  .intro{max-width:540px;margin:0 auto 8px;text-align:center}
+  .badge{display:inline-flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+    color:#FFAE1F;font-weight:800;background:#33270D;padding:6px 13px;border-radius:100px}
+  .intro h1{font-size:24px;margin:15px 0 6px;letter-spacing:-.02em;text-wrap:balance;font-weight:750}
+  .intro p{margin:0 auto;max-width:490px;color:#BFB5A2;font-size:13.5px;line-height:1.55}
+  .intro p b{color:#F4EFE3}
+
+  .row-of-phones{display:flex;flex-wrap:wrap;gap:34px;justify-content:center;align-items:flex-start;max-width:1100px;margin:26px auto 0}
+  .phonecol{width:392px;max-width:100%}
+  .caption{margin:14px 6px 0;font-size:12px;line-height:1.6;color:#BFB5A2;text-align:center}
+  .caption b{color:#F4EFE3}
+
+  /* ============================================================
+     THEME TOKENS — everything inside a .phone reads only these.
+     The base blocks carry the default TAXI AMBER accent family;
+     the [data-accent] blocks after them override ONLY that family.
+     ============================================================ */
+  .phone[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#0E0B07; --bg-2:#1A1610;
+    --panel:#1F1B14; --panel-2:#16120B; --panel-3:#2A2519;
+    --line:#332C20;
+    --ink:#F4EFE3; --ink-2:#BFB5A2; --muted:#7E7563;
+    --teal:#3BC7B7; --green:#3ED98A; --red:#FF7E66;
+    --e1:0 1px 2px rgba(0,0,0,.35), 0 2px 8px -3px rgba(0,0,0,.5);
+    --e2:0 2px 4px rgba(0,0,0,.4), 0 12px 26px -12px rgba(0,0,0,.65);
+    --e3:0 26px 60px -24px rgba(0,0,0,.75), 0 10px 26px -16px rgba(0,0,0,.55);
+    --hero-a:#2B220F; --hero-b:#1C170C;
+    /* derived from the accent slot, so every preset re-lights it for free */
+    --hero-shadow:0 2px 4px rgba(0,0,0,.4), 0 18px 44px -16px color-mix(in srgb, var(--amber) 24%, transparent);
+    --key-a:#302A20; --key-b:#221D15;
+    --key-top:rgba(255,255,255,.08);
+    --key-shadow:0 3px 6px -1px rgba(0,0,0,.5), 0 1px 2px rgba(0,0,0,.35);
+    --key-press:inset 0 2px 6px rgba(0,0,0,.65);
+    --tray-shadow:inset 0 2px 5px rgba(0,0,0,.5), inset 0 -1px 0 rgba(255,255,255,.04);
+    --veil:rgba(0,0,0,.55);
+    --seg-on:#332D21;
+    --tabbar-bg:rgba(30,26,19,.68);
+    --statusink:#F4EFE3;
+    /* accent family — TAXI AMBER dark */
+    --amber:#FFAE1F; --amber-bright:#FFCB52; --amber-soft:#33270D;
+    --heat-1:#2B2211; --heat-2:#4A3910; --heat-3:#7A5910; --heat-4:#B5820D; --heat-5:#F5AE17;
+    --heat-ink:#1A1409;
+    --glow-1:rgba(255,174,31,.30); --glow-2:rgba(255,203,82,.14);
+    /* dark keeps the dark hero surfaces but tints them off the accent so a
+       cool preset doesn't sit on a warm brown card */
+    --hero-a:color-mix(in srgb, var(--amber) 14%, #17130C);
+    --hero-b:color-mix(in srgb, var(--amber) 6%, #131009);
+  }
+  .phone[data-theme="light"]{
+    color-scheme:light;
+    --bg:#E7E5E0; --bg-2:#F3F2EE;
+    --panel:#FFFFFF; --panel-2:#F4F3F0; --panel-3:#EFEDE8;
+    --line:#ECEAE4;
+    --ink:#1E1B16; --ink-2:#615D54; --muted:#A8A499;
+    --teal:#1F9488; --green:#1E9A60; --red:#DA5A44;
+    --e1:0 1px 2px rgba(30,28,20,.04), 0 2px 8px -3px rgba(30,28,20,.08);
+    --e2:0 2px 4px rgba(30,28,20,.05), 0 12px 26px -12px rgba(30,28,20,.16);
+    --e3:0 26px 60px -24px rgba(30,28,20,.30), 0 10px 26px -16px rgba(30,28,20,.20);
+    --hero-a:#FFFFFF;
+    --hero-b:color-mix(in srgb, var(--amber-soft) 26%, #FFFFFF);
+    --hero-shadow:0 2px 4px rgba(30,28,20,.05), 0 18px 36px -16px color-mix(in srgb, var(--amber) 26%, transparent);
+    --key-a:#FFFFFF; --key-b:#F5F3EE;
+    --key-top:rgba(255,255,255,.95);
+    --key-shadow:0 3px 6px -1px rgba(30,28,20,.14), 0 1px 2px rgba(30,28,20,.08);
+    --key-press:inset 0 2px 6px rgba(30,28,20,.2);
+    --tray-shadow:inset 0 1px 3px rgba(30,28,20,.07), inset 0 -1px 0 rgba(255,255,255,.5);
+    --veil:rgba(30,27,22,.30);
+    --seg-on:#FFFFFF;
+    --tabbar-bg:rgba(255,255,255,.66);
+    --statusink:#1E1B16;
+    /* accent family — TAXI AMBER light */
+    --amber:#D99400; --amber-bright:#FFC02A; --amber-soft:#FBEECB;
+    --heat-1:#FAF0D6; --heat-2:#F5DEA3; --heat-3:#EDC367; --heat-4:#E0A52E; --heat-5:#B77C00;
+    --heat-ink:#FFFFFF;
+    --glow-1:rgba(255,192,42,.24); --glow-2:rgba(255,196,46,.13);
+  }
+
+  /* ---------------- OCEAN — cool, steady, easy on the eyes ---------------- */
+  .phone[data-accent="ocean"][data-theme="light"]{
+    --amber:#1878C8; --amber-bright:#4AA3EE; --amber-soft:#DCEBFA;
+    --heat-1:#E5F0FA; --heat-2:#C2DDF5; --heat-3:#8FC0EA; --heat-4:#4292D8; --heat-5:#145E9E;
+    --heat-ink:#FFFFFF;
+    --glow-1:rgba(74,163,238,.22); --glow-2:rgba(74,163,238,.12);
+  }
+  .phone[data-accent="ocean"][data-theme="dark"]{
+    --amber:#4FA8F5; --amber-bright:#82C4FF; --amber-soft:#0E2536;
+    --heat-1:#101E2B; --heat-2:#143650; --heat-3:#175A86; --heat-4:#2383C4; --heat-5:#5EB2F7;
+    --heat-ink:#081824;
+    --glow-1:rgba(79,168,245,.28); --glow-2:rgba(130,196,255,.13);
+  }
+
+  /* ---------------- VIOLET — rich, plummy, a bit of luxury ---------------- */
+  .phone[data-accent="violet"][data-theme="light"]{
+    --amber:#7A4BD6; --amber-bright:#9E77EC; --amber-soft:#ECE4FB;
+    --heat-1:#F0EBFA; --heat-2:#DCCEF6; --heat-3:#BFA2EC; --heat-4:#9A6BDE; --heat-5:#6F3AB2;
+    --heat-ink:#FFFFFF;
+    --glow-1:rgba(158,119,236,.22); --glow-2:rgba(158,119,236,.12);
+  }
+  .phone[data-accent="violet"][data-theme="dark"]{
+    --amber:#A683F7; --amber-bright:#C3A9FF; --amber-soft:#251538;
+    --heat-1:#1B1229; --heat-2:#2F1F4C; --heat-3:#482F78; --heat-4:#6B48B4; --heat-5:#A17DF2;
+    --heat-ink:#140C22;
+    --glow-1:rgba(166,131,247,.28); --glow-2:rgba(195,169,255,.13);
+  }
+
+  /* ---------------- ROSE — warm again, but pink instead of gold ---------------- */
+  .phone[data-accent="rose"][data-theme="light"]{
+    --amber:#D23369; --amber-bright:#F0669A; --amber-soft:#FBDFE9;
+    --heat-1:#FAE9EF; --heat-2:#F6C8D8; --heat-3:#EC93B4; --heat-4:#DB5586; --heat-5:#A61A4E;
+    --heat-ink:#FFFFFF;
+    --glow-1:rgba(240,102,154,.20); --glow-2:rgba(240,102,154,.11);
+  }
+  .phone[data-accent="rose"][data-theme="dark"]{
+    --amber:#F76898; --amber-bright:#FF9DBE; --amber-soft:#33101C;
+    --heat-1:#29111A; --heat-2:#4C1A2E; --heat-3:#7C264B; --heat-4:#BB3A6F; --heat-5:#F45E93;
+    --heat-ink:#200A12;
+    --glow-1:rgba(247,104,152,.26); --glow-2:rgba(255,157,190,.12);
+  }
+
+  /* ---------------- GRAPHITE — for someone who finds colour loud ---------------- */
+  .phone[data-accent="graphite"][data-theme="light"]{
+    --amber:#48657F; --amber-bright:#7B94AB; --amber-soft:#E4EAEF;
+    --heat-1:#EDF0F3; --heat-2:#D7DEE5; --heat-3:#B6C2CE; --heat-4:#8AA0B4; --heat-5:#51677D;
+    --heat-ink:#FFFFFF;
+    --glow-1:rgba(123,148,171,.20); --glow-2:rgba(123,148,171,.10);
+  }
+  .phone[data-accent="graphite"][data-theme="dark"]{
+    --amber:#9DB4CA; --amber-bright:#C0D2E2; --amber-soft:#1C2530;
+    --heat-1:#151A20; --heat-2:#242E38; --heat-3:#3A4A5A; --heat-4:#5F7A93; --heat-5:#9FB9D0;
+    --heat-ink:#0D1319;
+    --glow-1:rgba(157,180,202,.22); --glow-2:rgba(192,210,226,.10);
+  }
+
+  /* ================================================================
+     CUSTOM — his own colour. Not a free colour picker: the hue slider
+     is the ONLY input. Every token is an OKLCH formula that locks the
+     presets' lightness/chroma ladder and leaves just the hue free, so
+     any position on the wheel yields a legible ramp with correct inks.
+
+     Two variables, set by the slider's JS on each .phone:
+       --hue  0..360, the wheel position
+       --yb   0..1, the "yellow boost" — the amber family sits ~0.15 L
+              higher than the cool presets (yellow must stay light to
+              stay yellow; darker = brown), so near-yellow hues lift
+              the whole ladder toward amber's and cool hues use the
+              ladder Ocean/Violet/Rose share. Computed in JS as a
+              smooth bump around hue 85°.
+     Out-of-gamut chroma at extreme hues is gamut-mapped by the
+     browser (chroma clips, lightness and hue hold) — worst case a
+     custom colour is slightly less punchy than a hand-tuned preset.
+     ================================================================ */
+  .phone{ --hue:250; --yb:0; }
+  .phone[data-accent="custom"][data-theme="light"]{
+    --amber:        oklch(calc(0.57 + 0.15 * var(--yb)) 0.150 var(--hue));
+    --amber-bright: oklch(calc(0.70 + 0.14 * var(--yb)) 0.160 var(--hue));
+    --amber-soft:   oklch(0.940 calc(0.030 + 0.018 * var(--yb)) var(--hue));
+    --heat-1:       oklch(0.955 calc(0.022 + 0.014 * var(--yb)) var(--hue));
+    --heat-2:       oklch(0.900 calc(0.052 + 0.028 * var(--yb)) var(--hue));
+    --heat-3:       oklch(calc(0.800 + 0.036 * var(--yb)) calc(0.090 + 0.030 * var(--yb)) var(--hue));
+    --heat-4:       oklch(calc(0.640 + 0.120 * var(--yb)) calc(0.130 + 0.015 * var(--yb)) var(--hue));
+    --heat-5:       oklch(calc(0.470 + 0.160 * var(--yb)) 0.125 var(--hue));
+    --heat-ink:#FFFFFF;
+    --glow-1:       oklch(calc(0.70 + 0.14 * var(--yb)) 0.160 var(--hue) / 0.22);
+    --glow-2:       oklch(calc(0.70 + 0.14 * var(--yb)) 0.160 var(--hue) / 0.12);
+  }
+  .phone[data-accent="custom"][data-theme="dark"]{
+    --amber:        oklch(calc(0.72 + 0.09 * var(--yb)) 0.150 var(--hue));
+    --amber-bright: oklch(calc(0.80 + 0.07 * var(--yb)) 0.140 var(--hue));
+    --amber-soft:   oklch(0.270 calc(0.035 + 0.010 * var(--yb)) var(--hue));
+    --heat-1:       oklch(0.250 0.028 var(--hue));
+    --heat-2:       oklch(0.340 calc(0.050 + 0.012 * var(--yb)) var(--hue));
+    --heat-3:       oklch(0.470 calc(0.080 + 0.015 * var(--yb)) var(--hue));
+    --heat-4:       oklch(calc(0.600 + 0.040 * var(--yb)) calc(0.115 + 0.015 * var(--yb)) var(--hue));
+    --heat-5:       oklch(calc(0.730 + 0.070 * var(--yb)) 0.150 var(--hue));
+    --heat-ink:     oklch(0.170 0.030 var(--hue));
+    --glow-1:       oklch(calc(0.72 + 0.09 * var(--yb)) 0.150 var(--hue) / 0.28);
+    --glow-2:       oklch(calc(0.80 + 0.07 * var(--yb)) 0.140 var(--hue) / 0.13);
+  }
+
+  /* the cross-fade when a swatch or the Appearance toggle flips */
+  .phone.theming .screen, .phone.theming .screen *{
+    transition:background-color 380ms cubic-bezier(.22,.61,.36,1),
+      background 380ms cubic-bezier(.22,.61,.36,1),
+      color 380ms cubic-bezier(.22,.61,.36,1),
+      border-color 380ms cubic-bezier(.22,.61,.36,1),
+      box-shadow 380ms cubic-bezier(.22,.61,.36,1) !important;
+  }
+
+  /* ---------- phone shell ---------- */
+  .phone{width:392px;max-width:100%;margin:0 auto;background:#0A0908;border-radius:54px;
+    padding:13px;box-shadow:0 30px 70px -30px rgba(0,0,0,.9);position:relative}
+  .phone::before{content:"";position:absolute;inset:5px;border-radius:50px;border:1px solid rgba(255,255,255,.07);pointer-events:none}
+  .screen{background:var(--bg);border-radius:41px;overflow:hidden;position:relative;height:800px;display:flex;flex-direction:column}
+  .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:126px;height:26px;background:#0A0908;
+    border-radius:0 0 18px 18px;z-index:40}
+  .statusbar{display:flex;justify-content:space-between;align-items:center;padding:13px 28px 2px;
+    font-size:12.5px;font-weight:650;color:var(--statusink);flex:0 0 auto}
+  .statusbar .r{display:flex;gap:6px;align-items:center;opacity:.9}
+
+  /* ---------- shared: header, gear, sync ---------- */
+  .apphead{display:flex;justify-content:space-between;align-items:center;padding:6px 4px 8px;flex:0 0 auto}
+  .apphead .date{font-size:14px;font-weight:750;color:var(--ink);letter-spacing:-.01em}
+  .apphead .date small{display:block;font-size:10.5px;color:var(--muted);font-weight:650;letter-spacing:.03em;margin-top:1px}
+  .hgroup{display:flex;align-items:center;gap:8px}
+  .sync{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:750;color:var(--green);
+    background:color-mix(in srgb,var(--green) 13%,transparent);padding:5px 10px;border-radius:100px}
+  .sync .dot{width:6px;height:6px;border-radius:50%;background:var(--green)}
+  .gear{width:30px;height:30px;border-radius:50%;border:0;background:transparent;color:var(--muted);display:grid;place-items:center;
+    font-size:17px;cursor:pointer;transition:transform 120ms cubic-bezier(.22,.61,.36,1)}
+  .gear:active{background:var(--panel-3);transform:rotate(30deg)}
+
+  /* ---------- tab bar (frosted, floating) ---------- */
+  .tabbar{position:absolute;left:0;right:0;bottom:0;z-index:10;display:flex;padding:9px 0 17px;
+    background:var(--tabbar-bg);
+    -webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);
+    border-top:1px solid color-mix(in srgb,var(--panel) 60%,var(--line))}
+  .tabbar button{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;
+    border:0;background:transparent;font-family:inherit;font-size:11px;font-weight:650;color:var(--muted);cursor:pointer;padding:2px}
+  .tabbar button.on{color:var(--amber)}
+  .tabbar button.on::before{content:"";position:absolute;top:-9px;width:26px;height:3px;border-radius:100px;background:var(--amber)}
+  .tabbar svg{width:23px;height:23px}
+
+  /* ---------- TODAY: fixed column ---------- */
+  .app{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 14px 76px}
+
+  .meter{flex:0 0 auto;position:relative;overflow:hidden;border-radius:22px;padding:13px 20px 11px;text-align:center;
+    background:linear-gradient(165deg,var(--hero-a) 0%,var(--hero-b) 100%);cursor:pointer;
+    border:1px solid color-mix(in srgb,var(--amber) 22%, var(--line));
+    box-shadow:var(--hero-shadow);
+    transition:transform 120ms cubic-bezier(.22,.61,.36,1)}
+  .meter:active{transform:scale(.99)}
+  .meter .mglow{position:absolute;inset:-20%;pointer-events:none;
+    background:radial-gradient(60% 80% at 100% 0%, var(--glow-1), transparent 60%),
+      radial-gradient(52% 62% at 6% 104%, var(--glow-2), transparent 60%);
+    animation:breathe 5s ease-in-out infinite, drift 15s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.6}50%{opacity:1}}
+  @keyframes drift{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-14px,8px,0) scale(1.06)}}
+  .meter .lbl{margin:0;position:relative;font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--amber);font-weight:800}
+  .meter .big{position:relative;font-size:38px;font-weight:700;line-height:1.05;color:var(--amber);margin-top:4px;letter-spacing:-.015em}
+  .meter .big .p{font-size:20px;color:color-mix(in srgb,var(--amber) 58%,var(--muted));margin-right:2px}
+  .meter .trips{position:relative;margin-top:5px;font-size:11.5px;font-weight:750;color:var(--ink-2)}
+  .meter .trips .chev{color:var(--muted);font-weight:800;margin-left:2px}
+
+  .console{flex:1;display:flex;flex-direction:column;justify-content:flex-end;min-height:0;margin-top:8px;
+    background:var(--panel);border:1px solid var(--line);
+    border-radius:22px;padding:11px 13px 13px;box-shadow:var(--e2)}
+  .seg{display:flex;gap:4px;background:var(--panel-2);border-radius:100px;padding:4px;flex:0 0 auto}
+  .seg button{flex:1;border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:750;color:var(--ink-2);
+    padding:8px 6px;border-radius:100px;cursor:pointer;transition:all 120ms cubic-bezier(.22,.61,.36,1)}
+  .seg button[aria-pressed="true"]{background:var(--seg-on);color:var(--ink);box-shadow:var(--e1)}
+  .amt-line{display:flex;align-items:baseline;justify-content:center;gap:2px;margin:10px 0 4px;line-height:1;flex:0 0 auto}
+  .amt-line .p{font-size:17px;font-weight:700;color:var(--muted)}
+  .amt-line .v{font-size:31px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+  .amt-rule{height:3px;width:72px;margin:0 auto 10px;border-radius:100px;background:var(--amber);flex:0 0 auto;
+    transition:background 220ms cubic-bezier(.22,.61,.36,1)}
+
+  .kp{display:grid;gap:9px;background:var(--panel-2);border-radius:18px;padding:11px;box-shadow:var(--tray-shadow)}
+  .kp button{border:0;font:inherit;font-weight:650;font-size:21px;color:var(--ink);cursor:pointer;position:relative;
+    border-radius:100px;min-height:0;
+    background:radial-gradient(125% 125% at 50% 18%, var(--key-a), var(--key-b));
+    box-shadow:inset 0 1px 0 var(--key-top), var(--key-shadow);
+    transition:transform 120ms cubic-bezier(.22,.61,.36,1),box-shadow 120ms cubic-bezier(.22,.61,.36,1)}
+  .kp button:active{transform:scale(.93);box-shadow:var(--key-press)}
+  .kp button.bk{color:var(--ink-2);font-size:19px}
+  .kp-main{flex:1;min-height:212px;margin-top:10px;display:flex;gap:10px}
+  .kp-main .digits{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:9px}
+  .kp-main .digits button{font-size:22px}
+  .qcol{flex:0 0 26%;display:flex;flex-direction:column;gap:8px;padding-left:10px;border-left:1px solid var(--line)}
+  .kp .qcol button{flex:1;font-size:16px;font-weight:750;letter-spacing:-.01em;color:var(--amber);
+    background:var(--amber-soft);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--amber) 26%,transparent)}
+  .kp .qcol button:active{transform:scale(.94)}
+  .kp .qcol button .pnd{color:color-mix(in srgb,var(--amber) 55%,var(--muted));font-size:12px;margin-right:1px}
+  .kp .qcol button.is-on{background:var(--amber);color:var(--heat-ink);
+    box-shadow:0 6px 16px -6px color-mix(in srgb,var(--amber) 70%,transparent)}
+  .kp .qcol button.is-on .pnd{color:color-mix(in srgb,var(--heat-ink) 60%,transparent)}
+
+  .add{width:100%;margin-top:10px;border:0;border-radius:100px;padding:14px;font:inherit;font-size:15px;font-weight:800;
+    cursor:pointer;letter-spacing:.01em;flex:0 0 auto;
+    color:color-mix(in srgb,var(--amber) 26%, #14100A);
+    background:linear-gradient(180deg,var(--amber-bright),var(--amber));
+    box-shadow:0 2px 4px rgba(0,0,0,.12), 0 10px 26px -10px color-mix(in srgb,var(--amber) 65%,transparent);
+    transition:transform 120ms cubic-bezier(.22,.61,.36,1),background 220ms}
+  .add:active{transform:scale(.98)}
+
+  /* ---------- settings sheet ---------- */
+  .veil{position:absolute;inset:0;background:var(--veil);opacity:0;pointer-events:none;
+    transition:opacity 220ms cubic-bezier(.22,.61,.36,1);z-index:20;border-radius:41px}
+  .veil.open{opacity:1;pointer-events:auto}
+  .sheet{position:absolute;left:10px;right:10px;bottom:10px;z-index:30;background:var(--bg-2);border-radius:28px;
+    padding:12px 16px 18px;box-shadow:var(--e3);transform:translateY(calc(100% + 40px));
+    transition:transform 420ms cubic-bezier(.34,1.4,.5,1);display:flex;flex-direction:column}
+  .sheet.open{transform:none}
+  .sheet .grab{width:36px;height:4px;border-radius:100px;background:var(--muted);opacity:.45;margin:0 auto 8px;flex:0 0 auto}
+  .ehead{display:flex;align-items:center;justify-content:space-between;padding:0 2px 4px;flex:0 0 auto}
+  .ehead h3{font-size:15px;font-weight:750;color:var(--ink);margin:0}
+  .ehead .x{border:0;background:transparent;color:var(--muted);font-size:17px;line-height:1;
+    padding:5px 8px;border-radius:10px;cursor:pointer;font-family:inherit}
+  .ehead .x:active{background:var(--panel-3)}
+  .slabel{margin:13px 2px 8px;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2)}
+  .theme-seg{display:flex;gap:6px;background:var(--panel-2);border-radius:16px;padding:5px}
+  .theme-seg button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:transparent;
+    font-family:inherit;font-size:12px;font-weight:750;color:var(--ink-2);padding:10px 6px 8px;border-radius:12px;cursor:pointer;
+    transition:all 120ms cubic-bezier(.22,.61,.36,1)}
+  .theme-seg button .tico{font-size:15px;line-height:1}
+  .theme-seg button[aria-pressed="true"]{background:var(--seg-on);color:var(--amber);box-shadow:var(--e1)}
+
+  /* ---- the star: the Colour swatch row ---- */
+  .swrow{display:flex;gap:6px;background:var(--panel-2);border-radius:16px;padding:10px 8px 9px;justify-content:space-around}
+  .swopt{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:transparent;
+    font-family:inherit;font-size:10px;font-weight:750;color:var(--muted);padding:2px 0 3px;cursor:pointer;border-radius:12px;
+    transition:color 220ms cubic-bezier(.22,.61,.36,1)}
+  .swopt .disc{width:34px;height:34px;border-radius:50%;
+    background:linear-gradient(180deg, var(--sw-b), var(--sw-a));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 2px 6px -2px rgba(0,0,0,.35);
+    transition:box-shadow 220ms cubic-bezier(.22,.61,.36,1), transform 120ms cubic-bezier(.22,.61,.36,1)}
+  .swopt:active .disc{transform:scale(.9)}
+  /* the active swatch wears the calendar's "today" ring, in the CURRENT accent */
+  .swopt[aria-pressed="true"] .disc{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),
+    0 0 0 2px var(--panel-2), 0 0 0 3.5px var(--amber)}
+  .swopt[aria-pressed="true"]{color:var(--amber)}
+  /* each disc paints its OWN accent (per current theme), not the active one */
+  .phone[data-theme="light"] .sw-amber{--sw-a:#D99400;--sw-b:#FFC02A}
+  .phone[data-theme="dark"]  .sw-amber{--sw-a:#FFAE1F;--sw-b:#FFCB52}
+  .phone[data-theme="light"] .sw-ocean{--sw-a:#1878C8;--sw-b:#4AA3EE}
+  .phone[data-theme="dark"]  .sw-ocean{--sw-a:#4FA8F5;--sw-b:#82C4FF}
+  .phone[data-theme="light"] .sw-violet{--sw-a:#7A4BD6;--sw-b:#9E77EC}
+  .phone[data-theme="dark"]  .sw-violet{--sw-a:#A683F7;--sw-b:#C3A9FF}
+  .phone[data-theme="light"] .sw-rose{--sw-a:#D23369;--sw-b:#F0669A}
+  .phone[data-theme="dark"]  .sw-rose{--sw-a:#F76898;--sw-b:#FF9DBE}
+  .phone[data-theme="light"] .sw-graphite{--sw-a:#48657F;--sw-b:#7B94AB}
+  .phone[data-theme="dark"]  .sw-graphite{--sw-a:#9DB4CA;--sw-b:#C0D2E2}
+  /* the sixth disc: the whole wheel — dad's own colour */
+  .swopt .disc.sw-custom{
+    background:conic-gradient(#f55c5c,#e0a52e,#7ab648,#3bc7b7,#4fa8f5,#a683f7,#f06595,#f55c5c);
+    background:conic-gradient(in oklch longer hue, oklch(0.68 0.15 20), oklch(0.68 0.15 380));
+  }
+  /* once Custom is active, its disc shows the chosen colour, not the wheel —
+     the wheel lives in the slider below */
+  .swopt[aria-pressed="true"] .disc.sw-custom{
+    background:linear-gradient(180deg, var(--amber-bright), var(--amber));
+  }
+
+  /* ---- the hue slider, revealed beneath the row when Custom is active ---- */
+  .huewrap{display:grid;grid-template-rows:0fr;transition:grid-template-rows 220ms cubic-bezier(.22,.61,.36,1)}
+  .huewrap.open{grid-template-rows:1fr}
+  .huewrap > .hueinner{min-height:0;overflow:hidden}
+  .huebox{margin-top:8px;background:var(--panel-2);border-radius:16px;padding:13px 14px 12px}
+  .huelbl{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 9px;
+    font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .huelbl b{color:var(--amber);letter-spacing:0;font-size:11px}
+  input[type="range"].hue{
+    -webkit-appearance:none;appearance:none;display:block;width:100%;height:14px;border-radius:100px;
+    background:linear-gradient(to right,#f55c5c,#e0a52e,#7ab648,#3bc7b7,#4fa8f5,#a683f7,#f06595,#f55c5c);
+    background:linear-gradient(to right in oklch longer hue, oklch(0.68 0.15 20), oklch(0.68 0.15 380));
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.18);outline:none;cursor:pointer;margin:0}
+  input[type="range"].hue::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:26px;height:26px;border-radius:50%;
+    background:var(--amber);border:3.5px solid var(--panel);
+    box-shadow:0 0 0 1px color-mix(in srgb,var(--line) 70%,transparent), 0 3px 8px -2px rgba(0,0,0,.4)}
+  input[type="range"].hue::-moz-range-thumb{
+    width:26px;height:26px;border-radius:50%;background:var(--amber);border:3.5px solid var(--panel);
+    box-shadow:0 0 0 1px color-mix(in srgb,var(--line) 70%,transparent), 0 3px 8px -2px rgba(0,0,0,.4)}
+
+  .pset-row{display:flex;gap:9px}
+  .pset-pill{flex:1;border:1.5px solid var(--line);border-radius:14px;background:var(--panel);padding:13px 6px;
+    font-family:inherit;font-size:16px;font-weight:750;color:var(--ink);cursor:pointer;text-align:center}
+  .pset-pill .p{margin-right:1px;font-size:12px;color:var(--muted)}
+  .pset-add{flex:0 0 48px;border:1.5px dashed var(--line);border-radius:14px;background:transparent;color:var(--muted);
+    font-size:19px;font-weight:600;cursor:pointer}
+
+  /* ---------- STATS phone ---------- */
+  .statwrap{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 14px 76px}
+  .stathead{display:flex;justify-content:space-between;align-items:center;padding:6px 4px 4px;flex:0 0 auto}
+  .stathead .t{font-size:14px;font-weight:750;color:var(--ink)}
+  .stathead .t small{display:block;font-size:10.5px;color:var(--muted);font-weight:650;letter-spacing:.03em;margin-top:1px}
+
+  /* the shared hero block (the shipped Stats hero) */
+  .cal-hero{position:relative;overflow:hidden;flex:0 0 auto;margin-top:8px;padding:12px 6px 14px;text-align:center;
+    border-radius:22px;background:linear-gradient(180deg,var(--hero-a),var(--hero-b));
+    border:1px solid color-mix(in srgb,var(--amber) 22%, var(--line));box-shadow:var(--hero-shadow)}
+  .cal-hero::before{content:'';position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(90% 60% at 50% -10%, color-mix(in srgb, var(--glow-1) 55%, transparent), transparent 62%)}
+  .crumbs{position:relative;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;min-height:24px}
+  .crumb{border:0;background:color-mix(in srgb,var(--panel-3) 70%,transparent);border-radius:100px;padding:4px 11px;
+    font-family:inherit;font-size:11px;font-weight:750;color:var(--ink-2);cursor:pointer}
+  .crumb.here{background:var(--amber-soft);color:var(--amber);cursor:default}
+  .crumb-sep{font-size:11px;color:var(--muted);font-weight:800}
+  .hero-row{position:relative;display:flex;align-items:center;gap:6px;margin-top:9px}
+  .stepbtn{flex:0 0 auto;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--panel);
+    color:var(--ink-2);font-size:17px;font-weight:700;font-family:inherit;display:grid;place-items:center;
+    cursor:pointer;box-shadow:var(--e1);transition:transform 120ms}
+  .stepbtn:active{transform:scale(.9)}
+  .hero-amt{flex:1;font-size:42px;font-weight:800;letter-spacing:-.02em;line-height:1;white-space:nowrap;
+    color:var(--amber);text-shadow:0 0 26px var(--glow-1)}
+  .hero-amt .pence{font-size:24px;font-weight:750;letter-spacing:0}
+  .hero-sub{position:relative;display:flex;align-items:center;justify-content:center;min-height:16px;margin-top:8px;
+    font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .hero-sub b{color:var(--ink-2);font-weight:800;margin:0 3px}
+  .hero-dot{margin:0 4px;color:color-mix(in srgb,var(--amber) 55%,transparent)}
+
+  /* month grid */
+  .stage{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0;margin-top:6px}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .cal .dow{font-size:9.5px;font-weight:800;letter-spacing:.06em;color:var(--muted);text-align:center;padding-bottom:2px}
+  .cal .day{aspect-ratio:1;border-radius:9px;display:grid;place-items:center;position:relative;
+    font-size:11px;font-weight:750;color:var(--ink-2);cursor:pointer;border:0;font-family:inherit;padding:0;background:transparent;
+    transition:transform 120ms, box-shadow 120ms}
+  .cal .day:active:not(:disabled){transform:scale(.92)}
+  .cal .off{border:1px dashed color-mix(in srgb,var(--line) 80%,var(--muted));color:var(--muted);font-weight:650}
+  .cal .future{border:1px solid color-mix(in srgb,var(--line) 60%,transparent);color:color-mix(in srgb,var(--muted) 55%,transparent);cursor:default}
+  .cal .day.b1{background:var(--heat-1)}
+  .cal .day.b2{background:var(--heat-2)}
+  .cal .day.b3{background:var(--heat-3)}
+  .cal .day.b4{background:var(--heat-4);color:var(--heat-ink)}
+  .cal .day.b5{background:var(--heat-5);color:var(--heat-ink)}
+  /* dark only: the hottest cells genuinely glow — derived from heat-5, so
+     every accent glows in its own colour */
+  .phone[data-theme="dark"] .cal .day.b4{box-shadow:0 0 10px -4px color-mix(in srgb,var(--heat-5) 50%,transparent)}
+  .phone[data-theme="dark"] .cal .day.b5{box-shadow:0 0 14px -3px color-mix(in srgb,var(--heat-5) 60%,transparent)}
+  .cal .day.today{box-shadow:0 0 0 2px var(--panel), 0 0 0 3.5px var(--amber)}
+  .cal .day .sdot{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);
+    width:4px;height:4px;border-radius:50%;background:var(--teal)}
+  .heat-key{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:14px;
+    font-size:10.5px;font-weight:650;color:var(--muted);flex-wrap:wrap}
+  .heat-key .sw{width:16px;height:9px;border-radius:3px}
+  .heat-key .tealdot{width:6px;height:6px;border-radius:50%;background:var(--teal);margin-left:10px}
+
+  /* ---------- palette strip at the bottom ---------- */
+  .sect{max-width:560px;margin:52px auto 0;text-align:center}
+  .sect .kicker{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#7E7563;font-weight:800}
+  .sect h2{font-size:19px;margin:8px 0 5px;letter-spacing:-.015em;font-weight:750}
+  .sect p{margin:0 auto;max-width:500px;color:#BFB5A2;font-size:13px;line-height:1.55}
+  .sect p b{color:#F4EFE3}
+  .pgrid{max-width:820px;margin:20px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+  .pcard{background:#1F1B14;border:1px solid #332C20;border-radius:18px;padding:14px 15px;text-align:left}
+  .pcard .pname{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;letter-spacing:-.01em}
+  .pcard .pname .dot{width:14px;height:14px;border-radius:50%}
+  .pcard .pnote{margin:3px 0 10px;font-size:11px;line-height:1.45;color:#7E7563;font-weight:650}
+  .prow{display:flex;align-items:center;gap:4px;margin-top:5px}
+  .prow .plbl{flex:0 0 34px;font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#7E7563}
+  .prow .cell{height:20px;flex:1;border-radius:5px;border:1px solid rgba(255,255,255,.06)}
+  .prow .gap{flex:0 0 6px}
+
+  .footnote{max-width:560px;margin:40px auto 0;text-align:center;font-size:11px;line-height:1.6;color:#7E7563}
+  .footnote b{color:#BFB5A2}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important}
+  }
+</style>
+
+<div class="intro">
+  <span class="badge">● Accent themes · Settings → Colour</span>
+  <h1>His cab, his colour — without breaking a thing</h1>
+  <p>Both phones are live. The Settings sheet grows one row: <b>Colour</b> — five hand-tuned accents
+  plus a <b>Custom</b> wheel. Each preset is a full family of twelve tokens (accent, soft wash, five
+  heat-ramp steps, glows, inks) tuned separately for light and dark; Custom derives that same family
+  from a single hue slider — <b>drag it and the whole app follows live</b>. Tap a swatch and both
+  phones melt into it; the <b>Appearance</b> segment still flips light/dark. Surfaces, ink,
+  delete-red, success-green and School Run's teal never move.</p>
+</div>
+
+<div class="row-of-phones">
+  <!-- ================= PHONE A · TODAY + SETTINGS ================= -->
+  <div class="phonecol">
+    <div class="phone" data-theme="light" data-accent="amber" id="phoneA">
+      <div class="notch"></div>
+      <div class="screen">
+        <div class="statusbar"><span class="mono">14:36</span>
+          <span class="r"><span>5G</span><span class="mono">78%</span></span></div>
+        <div class="app">
+          <div class="apphead">
+            <div class="date">Wednesday 23 July<small>Today</small></div>
+            <div class="hgroup"><span class="sync"><span class="dot"></span> Synced</span>
+              <button class="gear" id="gearA" title="Settings">⚙</button></div>
+          </div>
+          <button class="meter">
+            <span class="mglow"></span>
+            <p class="lbl">Today's takings</p>
+            <div class="big mono"><span class="p">£</span>86.50</div>
+            <div class="trips">7 trips <span class="chev">›</span></div>
+          </button>
+          <div class="console">
+            <div class="seg">
+              <button aria-pressed="true">Standard Fare</button>
+              <button aria-pressed="false">School Run</button>
+            </div>
+            <div class="amt-line"><span class="p">£</span><span class="v mono">24.00</span></div>
+            <div class="amt-rule"></div>
+            <div class="kp kp-main">
+              <div class="digits">
+                <button>1</button><button>2</button><button>3</button>
+                <button>4</button><button>5</button><button>6</button>
+                <button>7</button><button>8</button><button>9</button>
+                <button>.</button><button>0</button><button class="bk">⌫</button>
+              </div>
+              <div class="qcol">
+                <button><span class="pnd">£</span>5</button>
+                <button><span class="pnd">£</span>7.50</button>
+                <button><span class="pnd">£</span>10</button>
+                <button class="is-on"><span class="pnd">£</span>24</button>
+              </div>
+            </div>
+            <button class="add">Add fare</button>
+          </div>
+        </div>
+        <div class="tabbar" aria-label="Primary">
+          <button class="on">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="11" width="18" height="7" rx="2"/><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11"/><circle cx="7.5" cy="14.5" r="1"/><circle cx="16.5" cy="14.5" r="1"/></svg>
+            Today</button>
+          <button>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+            Stats</button>
+        </div>
+        <div class="veil" id="veilA"></div>
+        <div class="sheet" id="sheetA" role="dialog" aria-label="Settings">
+          <div class="grab"></div>
+          <div class="ehead"><h3>Settings</h3><button class="x" id="closeA">✕</button></div>
+          <div class="slabel">Appearance</div>
+          <div class="theme-seg" id="themeSeg">
+            <button data-mode="light" aria-pressed="true"><span class="tico">☀</span>Light</button>
+            <button data-mode="dark" aria-pressed="false"><span class="tico">☾</span>Dark</button>
+            <button data-mode="auto" aria-pressed="false"><span class="tico">◑</span>Auto</button>
+          </div>
+          <div class="slabel">Colour</div>
+          <div class="swrow" id="swrow">
+            <button class="swopt" data-acc="amber" aria-pressed="true"><span class="disc sw-amber"></span>Amber</button>
+            <button class="swopt" data-acc="ocean" aria-pressed="false"><span class="disc sw-ocean"></span>Ocean</button>
+            <button class="swopt" data-acc="violet" aria-pressed="false"><span class="disc sw-violet"></span>Violet</button>
+            <button class="swopt" data-acc="rose" aria-pressed="false"><span class="disc sw-rose"></span>Rose</button>
+            <button class="swopt" data-acc="graphite" aria-pressed="false"><span class="disc sw-graphite"></span>Graphite</button>
+            <button class="swopt" data-acc="custom" aria-pressed="false"><span class="disc sw-custom"></span>Custom</button>
+          </div>
+          <div class="huewrap" id="huewrap"><div class="hueinner">
+            <div class="huebox">
+              <div class="huelbl"><span>Your colour</span><b id="huename">Sky blue</b></div>
+              <input type="range" class="hue" id="hueslider" min="0" max="359" step="1" value="250"
+                aria-label="Custom accent hue">
+            </div>
+          </div></div>
+          <div class="slabel">Quick fares</div>
+          <div class="pset-row">
+            <button class="pset-pill"><span class="p">£</span>5</button>
+            <button class="pset-pill"><span class="p">£</span>7.50</button>
+            <button class="pset-pill"><span class="p">£</span>10</button>
+            <button class="pset-pill"><span class="p">£</span>24</button>
+            <button class="pset-add">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="caption"><b>Settings grows one row.</b> The swatches are the accents themselves —
+    each disc shows its own colour in the current theme, and the active one wears the calendar's
+    "today" ring. The sixth disc is the wheel: tap <b>Custom</b> and a single hue slider unfolds.
+    There's no preview panel because <b>the app is the preview</b> — drag and everything re-tints
+    under your finger, in both themes. The slider is the only input: lightness and chroma stay on
+    the presets' validated ladder, so no position on the wheel can break legibility. Sanity check:
+    drag to ~250 and flip to the Ocean preset — they should be near-twins.</p>
+  </div>
+
+  <!-- ================= PHONE B · STATS ================= -->
+  <div class="phonecol">
+    <div class="phone" data-theme="light" data-accent="amber" id="phoneB">
+      <div class="notch"></div>
+      <div class="screen">
+        <div class="statusbar"><span class="mono">14:36</span>
+          <span class="r"><span>5G</span><span class="mono">78%</span></span></div>
+        <div class="statwrap">
+          <div class="stathead">
+            <div class="t">Statistics<small>Earnings overview</small></div>
+            <div class="hgroup"><span class="sync"><span class="dot"></span> Synced</span>
+              <button class="gear" title="Settings">⚙</button></div>
+          </div>
+          <div class="cal-hero">
+            <div class="crumbs">
+              <button class="crumb">2026</button><span class="crumb-sep">›</span>
+              <button class="crumb here">July</button>
+            </div>
+            <div class="hero-row">
+              <button class="stepbtn">‹</button>
+              <div class="hero-amt mono">£1,284<span class="pence">.00</span></div>
+              <button class="stepbtn">›</button>
+            </div>
+            <div class="hero-sub">£<b>67.60</b> a day<span class="hero-dot">•</span><b>19</b> days worked</div>
+          </div>
+          <div class="stage">
+            <div class="cal" id="cal"></div>
+            <div class="heat-key" id="heatkey"></div>
+          </div>
+        </div>
+        <div class="tabbar" aria-label="Primary">
+          <button>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="11" width="18" height="7" rx="2"/><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11"/><circle cx="7.5" cy="14.5" r="1"/><circle cx="16.5" cy="14.5" r="1"/></svg>
+            Today</button>
+          <button class="on">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+            Stats</button>
+        </div>
+      </div>
+    </div>
+    <p class="caption"><b>The calendar is the acid test.</b> Each preset ships its own five-step heat
+    ramp, tuned to the amber ramp's exact lightness ladder — so his quartile bins stay ordered and
+    the day numbers stay readable on the two hottest cells in every accent, both themes. The teal
+    School Run dots stay teal — check they still read against each accent (that's why there's no
+    teal or green preset). In dark, the hottest cells glow in the accent's own colour.</p>
+  </div>
+</div>
+
+<!-- ================= PALETTE STRIP ================= -->
+<div class="sect">
+  <span class="kicker">The five candidates</span>
+  <h2>Each accent is a hand-tuned family, not a hue swap</h2>
+  <p>Per preset, per theme: <b>accent · bright · soft wash</b>, then the <b>five heat steps</b>.
+  Every ramp copies the amber ramp's lightness ladder, so nothing about the calendar's meaning
+  changes — only its temperature. Cut any that don't earn a slot.</p>
+</div>
+<div class="pgrid" id="pgrid"></div>
+
+<div class="footnote">
+  In the real app this is a <b>data-accent</b> attribute stamped on <code>&lt;html&gt;</code> beside
+  <code>data-theme</code>, persisted with the theme choice, plus one ~12-token override block per
+  accent × theme in <code>index.css</code> — no component changes. <b>Custom</b> adds one more block
+  whose tokens are <code>oklch()</code> formulas of two variables the slider sets on
+  <code>&lt;html&gt;</code>: <code>--hue</code> and a computed "yellow boost" (near-yellow hues lift
+  the ladder toward amber's, since yellow must stay light to stay yellow; out-of-gamut chroma is
+  browser-gamut-mapped, so worst case a custom colour is slightly softer than a hand-tuned preset).
+  The stored setting is one number. Prep work first: tokenize the few hardcoded accent literals
+  (<b>Add button ink + shadow</b>, <b>dark calendar cell glow</b>, <b>hero shadow tint</b>) as
+  <code>color-mix</code> derivations of the accent slot, exactly as this mockup does — after that,
+  new accents are pure data. Surfaces, ink, red, green, teal and the PWA manifest colours stay fixed
+  in every preset. All motion respects reduced-motion.
+</div>
+
+<script>
+(function(){
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var phoneA = document.getElementById("phoneA");
+  var phoneB = document.getElementById("phoneB");
+
+  /* ============ theme + accent state, applied to both phones ============ */
+  var theme = "light";   // 'light' | 'dark' | 'auto'
+  var accent = "amber";
+  function appliedTheme(){
+    if(theme !== "auto") return theme;
+    return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  }
+  function apply(){
+    [phoneA, phoneB].forEach(function(p){
+      if(!reduce){
+        p.classList.add("theming");
+        setTimeout(function(){ p.classList.remove("theming"); }, 450);
+      }
+      p.dataset.theme = appliedTheme();
+      p.dataset.accent = accent;
+    });
+  }
+
+  document.getElementById("themeSeg").addEventListener("click", function(e){
+    var b = e.target.closest("button"); if(!b) return;
+    theme = b.dataset.mode;
+    this.querySelectorAll("button").forEach(function(x){ x.setAttribute("aria-pressed", String(x === b)); });
+    apply();
+  });
+  document.getElementById("swrow").addEventListener("click", function(e){
+    var b = e.target.closest(".swopt"); if(!b) return;
+    accent = b.dataset.acc;
+    this.querySelectorAll(".swopt").forEach(function(x){ x.setAttribute("aria-pressed", String(x === b)); });
+    document.getElementById("huewrap").classList.toggle("open", accent === "custom");
+    apply();
+  });
+
+  /* ============ Custom: the hue slider ============
+     One input, everything derived. Dragging updates instantly (no melt —
+     the app itself is the live preview); picking the Custom disc melts in.
+     --yb is the "yellow boost": a smooth bump around hue 85° lifting the
+     ladder toward amber's, since yellow must stay light to stay yellow. */
+  var hueslider = document.getElementById("hueslider");
+  var huename = document.getElementById("huename");
+  var HUE_NAMES = [[15,"Pink"],[45,"Red"],[70,"Orange"],[105,"Gold"],[135,"Lime"],
+    [165,"Green"],[200,"Teal"],[245,"Sky blue"],[275,"Blue"],[315,"Violet"],[345,"Magenta"],[360,"Pink"]];
+  function setHue(h){
+    var d = Math.abs(h - 85); d = Math.min(d, 360 - d);
+    var yb = Math.exp(-(d / 45) * (d / 45));
+    [phoneA, phoneB].forEach(function(p){
+      p.style.setProperty("--hue", h);
+      p.style.setProperty("--yb", yb.toFixed(3));
+    });
+    for(var i = 0; i < HUE_NAMES.length; i++){
+      if(h < HUE_NAMES[i][0]){ huename.textContent = HUE_NAMES[i][1]; break; }
+    }
+  }
+  hueslider.addEventListener("input", function(){ setHue(+this.value); });
+  setHue(+hueslider.value);
+
+  /* settings sheet open/close */
+  var veilA = document.getElementById("veilA"), sheetA = document.getElementById("sheetA");
+  function openSheet(){ veilA.classList.add("open"); sheetA.classList.add("open"); }
+  function closeSheet(){ veilA.classList.remove("open"); sheetA.classList.remove("open"); }
+  document.getElementById("gearA").addEventListener("click", openSheet);
+  document.getElementById("closeA").addEventListener("click", closeSheet);
+  veilA.addEventListener("click", closeSheet);
+  openSheet(); // start with the star of the show visible
+
+  /* ============ Stats: July 2026, real-shaped heat data ============ */
+  // 1 Jul 2026 is a Wednesday; today is Thu 23. bins: 0=off, 1..5 heat, -1 future
+  var bins = {1:2, 2:3, 3:4, 4:1, 5:0, 6:3, 7:2, 8:5, 9:3, 10:1, 11:4, 12:0,
+              13:2, 14:3, 15:5, 16:2, 17:3, 18:4, 19:0, 20:1, 21:3, 22:2, 23:3};
+  var schoolRun = {2:1, 6:1, 9:1, 14:1, 16:1, 21:1, 23:1};
+  var cal = document.getElementById("cal");
+  ["MO","TU","WE","TH","FR","SA","SU"].forEach(function(d){
+    var el = document.createElement("div"); el.className = "dow"; el.textContent = d; cal.appendChild(el);
+  });
+  for(var i = 0; i < 2; i++){ cal.appendChild(document.createElement("div")); }
+  for(var d = 1; d <= 31; d++){
+    var b = document.createElement("button"); b.className = "day"; b.textContent = d;
+    if(d > 23){ b.className += " future"; b.disabled = true; }
+    else if(bins[d] === 0){ b.className += " off"; }
+    else { b.className += " b" + bins[d]; }
+    if(d === 23) b.className += " today";
+    if(schoolRun[d] && d <= 23){
+      var s = document.createElement("span"); s.className = "sdot"; b.appendChild(s);
+    }
+    cal.appendChild(b);
+  }
+  var hk = document.getElementById("heatkey");
+  hk.appendChild(document.createTextNode("quiet"));
+  for(var h = 1; h <= 5; h++){
+    var sw = document.createElement("span"); sw.className = "sw";
+    sw.style.background = "var(--heat-" + h + ")"; hk.appendChild(sw);
+  }
+  hk.appendChild(document.createTextNode("best"));
+  var td = document.createElement("span"); td.className = "tealdot"; hk.appendChild(td);
+  hk.appendChild(document.createTextNode("School Run"));
+
+  /* ============ palette strip ============ */
+  var P = [
+    { name:"Taxi Amber", note:"The default. The meter, the cab, the brand — stays exactly as shipped.",
+      light:{a:"#D99400",b:"#FFC02A",s:"#FBEECB",r:["#FAF0D6","#F5DEA3","#EDC367","#E0A52E","#B77C00"]},
+      dark:{a:"#FFAE1F",b:"#FFCB52",s:"#33270D",r:["#2B2211","#4A3910","#7A5910","#B5820D","#F5AE17"]} },
+    { name:"Ocean", note:"Cool and steady. The safest non-amber pick; very legible ramps.",
+      light:{a:"#1878C8",b:"#4AA3EE",s:"#DCEBFA",r:["#E5F0FA","#C2DDF5","#8FC0EA","#4292D8","#145E9E"]},
+      dark:{a:"#4FA8F5",b:"#82C4FF",s:"#0E2536",r:["#101E2B","#143650","#175A86","#2383C4","#5EB2F7"]} },
+    { name:"Violet", note:"Rich and plummy — the most 'premium app' of the five.",
+      light:{a:"#7A4BD6",b:"#9E77EC",s:"#ECE4FB",r:["#F0EBFA","#DCCEF6","#BFA2EC","#9A6BDE","#6F3AB2"]},
+      dark:{a:"#A683F7",b:"#C3A9FF",s:"#251538",r:["#1B1229","#2F1F4C","#482F78","#6B48B4","#A17DF2"]} },
+    { name:"Rose", note:"Warm like amber but pink. Check the delete-red doesn't feel too close.",
+      light:{a:"#D23369",b:"#F0669A",s:"#FBDFE9",r:["#FAE9EF","#F6C8D8","#EC93B4","#DB5586","#A61A4E"]},
+      dark:{a:"#F76898",b:"#FF9DBE",s:"#33101C",r:["#29111A","#4C1A2E","#7C264B","#BB3A6F","#F45E93"]} },
+    { name:"Graphite", note:"Near-neutral steel for someone who finds colour loud. Quietest heat ramp.",
+      light:{a:"#48657F",b:"#7B94AB",s:"#E4EAEF",r:["#EDF0F3","#D7DEE5","#B6C2CE","#8AA0B4","#51677D"]},
+      dark:{a:"#9DB4CA",b:"#C0D2E2",s:"#1C2530",r:["#151A20","#242E38","#3A4A5A","#5F7A93","#9FB9D0"]} }
+  ];
+  var pg = document.getElementById("pgrid");
+  P.forEach(function(p){
+    var card = document.createElement("div"); card.className = "pcard";
+    var nm = document.createElement("div"); nm.className = "pname";
+    var dot = document.createElement("span"); dot.className = "dot";
+    dot.style.background = "linear-gradient(180deg," + p.dark.b + "," + p.dark.a + ")";
+    nm.appendChild(dot); nm.appendChild(document.createTextNode(p.name)); card.appendChild(nm);
+    var note = document.createElement("p"); note.className = "pnote"; note.textContent = p.note; card.appendChild(note);
+    [["Light", p.light], ["Dark", p.dark]].forEach(function(pair){
+      var row = document.createElement("div"); row.className = "prow";
+      var lbl = document.createElement("span"); lbl.className = "plbl"; lbl.textContent = pair[0]; row.appendChild(lbl);
+      [pair[1].a, pair[1].b, pair[1].s].forEach(function(c){
+        var cell = document.createElement("span"); cell.className = "cell"; cell.style.background = c; row.appendChild(cell);
+      });
+      var gap = document.createElement("span"); gap.className = "gap"; row.appendChild(gap);
+      pair[1].r.forEach(function(c){
+        var cell = document.createElement("span"); cell.className = "cell"; cell.style.background = c; row.appendChild(cell);
+      });
+      card.appendChild(row);
+    });
+    pg.appendChild(card);
+  });
+})();
+</script>
