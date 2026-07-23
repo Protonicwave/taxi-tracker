@@ -45,6 +45,9 @@
   --color-heat-3: #edc367;
   --color-heat-4: #e0a52e;
   --color-heat-5: #b77c00;
+  /* Ink on the two hottest bins and on lit quick-fare pills: white on light's
+     deep ambers; dark ink on dark mode's bright ones. */
+  --color-heat-ink: #ffffff;
 
   /* Meter card */
   --color-meter-bg: #16130c;
@@ -80,6 +83,47 @@
   --shadow-tab-bar: 0 -12px 30px -22px rgba(30, 28, 20, 0.3);
 
   /*
+   * Re-lit surfaces — every colour a component paints that must differ between
+   * themes lives here, so dark mode is purely the override block below. Light
+   * values are the exact literals these surfaces always used.
+   */
+  /* The hero (meter card): gradient stops, amber-tinted border, warm drop and
+     the two corner glow radials. */
+  --color-hero-a: #ffffff;
+  --color-hero-b: #fffcf4;
+  --color-hero-line: color-mix(in srgb, var(--color-amber) 16%, var(--color-line));
+  --color-glow-1: rgba(255, 192, 42, 0.24);
+  --color-glow-2: rgba(255, 196, 46, 0.13);
+  --shadow-hero: 0 2px 4px rgba(30, 28, 20, 0.05), 0 18px 36px -16px rgba(217, 148, 0, 0.22);
+  /* Keypad keys (cap gradient, top rim light, drop, pressed sink) and the
+     recessed tray they sit in. */
+  --color-key-a: #ffffff;
+  --color-key-b: #f5f3ee;
+  --color-key-top: rgba(255, 255, 255, 0.95);
+  --shadow-key: 0 3px 6px -1px rgba(30, 28, 20, 0.14), 0 1px 2px rgba(30, 28, 20, 0.08);
+  --shadow-key-press: inset 0 2px 6px rgba(30, 28, 20, 0.2);
+  --shadow-tray: inset 0 1px 3px rgba(30, 28, 20, 0.07), inset 0 -1px 0 rgba(255, 255, 255, 0.5);
+  /* The segmented control's lifted active pill (light: the panel white; dark
+     lifts lighter than the panel instead). */
+  --color-seg-active: #ffffff;
+  /* The sheet backdrop veil and the sheet panel's upward shadow. */
+  --color-veil: color-mix(in srgb, var(--color-meter-bg) 45%, transparent);
+  --shadow-sheet: 0 -20px 50px -20px rgba(30, 28, 20, 0.35);
+  /* The edit and Settings sheets' surface. Light: the canvas greige they have
+     always used; dark lifts to the raised bg-2 (the trips panel's surface) so
+     the sheet reads raised off the veiled near-black instead of melting in. */
+  --color-sheet: #e7e5e0;
+  /* The frosted tab bar's translucent fill. */
+  --color-tab-frost: color-mix(in srgb, var(--color-panel) 66%, transparent);
+  /* The £ sign on a lit quick-fare pill (softened heat-ink). */
+  --color-qf-on-pound: rgba(255, 255, 255, 0.75);
+  /* The Stats day view's category split bar: its recessed inner shadow. */
+  --shadow-split: inset 0 1px 2px rgba(30, 28, 20, 0.05);
+  /* The Add button's green "Added" flash: top gradient stop and its ink. */
+  --color-add-ok-a: #3fbe7c;
+  --color-add-ok-ink: #ffffff;
+
+  /*
    * Motion — one shared ease, one overshoot-and-settle spring, and three
    * durations, reused across the redesign so timings stay consistent. The
    * easings are exposed as timing-function utilities; the durations are
@@ -92,7 +136,113 @@
   --duration-slow: 420ms;
 }
 
+/*
+ * Dark theme — the approved docs/dark-mode-mockup.html, exactly. Not an
+ * inversion: the meter aesthetic promoted to every surface. Warm near-black
+ * canvas, ink swapped for bone, amber brightened one step so it glows, raised
+ * surfaces lighter and amber-lit, recessed ones darker, shadows deepened to
+ * true black. Engages only when the theme engine stamps `data-theme="dark"`
+ * on <html>; with no attribute the light values above are untouched. Sits
+ * outside the cascade layers so it always beats the emitted theme defaults.
+ * The `--color-meter-*` family stays as is — the meter palette is already
+ * dark by design.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --color-bg: #0e0b07;
+  --color-bg-2: #1a1610;
+  --color-screen: #1f1b14;
+  --color-panel: #1f1b14;
+  --color-panel-2: #16120b;
+  --color-panel-3: #2a2519;
+
+  /* Text hierarchy */
+  --color-ink: #f4efe3;
+  --color-ink-2: #bfb5a2;
+  --color-muted: #7e7563;
+
+  /* Lines */
+  --color-line: #332c20;
+
+  /* Accent */
+  --color-amber: #ffae1f;
+  --color-amber-bright: #ffcb52;
+  --color-amber-soft: #33270d;
+
+  /* Semantic */
+  --color-green: #3ed98a;
+  --color-red: #ff7e66;
+  --color-teal: #3bc7b7;
+
+  /* Heat ramp — embers brightening out of the dark; the two hottest bins
+     carry dark ink instead of white. */
+  --color-heat-1: #2b2211;
+  --color-heat-2: #4a3910;
+  --color-heat-3: #7a5910;
+  --color-heat-4: #b5820d;
+  --color-heat-5: #f5ae17;
+  --color-heat-ink: #1a1409;
+
+  /* Elevation — true-black equivalents of the warm light stack. */
+  --shadow-e1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 8px -3px rgba(0, 0, 0, 0.5);
+  --shadow-e2: 0 2px 4px rgba(0, 0, 0, 0.4), 0 12px 26px -12px rgba(0, 0, 0, 0.65);
+  --shadow-e3: 0 26px 60px -24px rgba(0, 0, 0, 0.75), 0 10px 26px -16px rgba(0, 0, 0, 0.55);
+  --shadow-tab-bar: 0 -12px 30px -22px rgba(0, 0, 0, 0.6);
+
+  /* Re-lit surfaces */
+  --color-hero-a: #2b220f;
+  --color-hero-b: #1c170c;
+  --color-hero-line: color-mix(in srgb, var(--color-amber) 22%, var(--color-line));
+  --color-glow-1: rgba(255, 174, 31, 0.3);
+  --color-glow-2: rgba(255, 203, 82, 0.14);
+  --shadow-hero: 0 2px 4px rgba(0, 0, 0, 0.4), 0 18px 44px -16px rgba(255, 174, 31, 0.2);
+  --color-key-a: #302a20;
+  --color-key-b: #221d15;
+  --color-key-top: rgba(255, 255, 255, 0.08);
+  --shadow-key: 0 3px 6px -1px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-key-press: inset 0 2px 6px rgba(0, 0, 0, 0.65);
+  --shadow-tray: inset 0 2px 5px rgba(0, 0, 0, 0.5), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  --color-seg-active: #332d21;
+  --color-veil: rgba(0, 0, 0, 0.55);
+  --shadow-sheet: 0 -20px 50px -20px rgba(0, 0, 0, 0.6);
+  --color-sheet: #1a1610;
+  --color-tab-frost: rgba(30, 26, 19, 0.68);
+  --color-qf-on-pound: color-mix(in srgb, var(--color-heat-ink) 60%, transparent);
+  --shadow-split: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  --color-add-ok-a: #35c97f;
+  --color-add-ok-ink: #0e2417;
+}
+
+/*
+ * Theme cross-fade — while the engine (lib/theme.ts) holds .theme-fade on
+ * <html> around an Appearance switch, every colour-bearing property eases
+ * over 380ms instead of snapping, so the whole app melts between themes
+ * (the approved mockup's `.theming` behaviour, exactly). Wrapped in
+ * no-preference so reduced motion could never fade even if the class
+ * appeared — though the engine also skips adding it.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  :root.theme-fade *,
+  :root.theme-fade *::before,
+  :root.theme-fade *::after {
+    transition:
+      background-color 380ms var(--ease-standard),
+      background 380ms var(--ease-standard),
+      color 380ms var(--ease-standard),
+      border-color 380ms var(--ease-standard),
+      box-shadow 380ms var(--ease-standard) !important;
+  }
+}
+
 @layer base {
+  /* Native controls and scrollbars follow the theme; the dark block above
+     flips this to `dark` alongside the tokens. */
+  :root {
+    color-scheme: light;
+  }
+
   html,
   body,
   #root {
@@ -158,7 +308,7 @@
   /* ---- frosted floating tab bar ---- */
   /* Translucent + blurred so the timeline shows through as it scrolls under. */
   .tab-bar {
-    background: color-mix(in srgb, var(--color-panel) 66%, transparent);
+    background: var(--color-tab-frost);
     -webkit-backdrop-filter: blur(22px) saturate(1.7);
     backdrop-filter: blur(22px) saturate(1.7);
     border-top: 1px solid color-mix(in srgb, var(--color-panel) 60%, var(--color-line));
@@ -175,11 +325,9 @@
   /* ---- meter hero card (light, amber-forward: the warmest surface, not the
      darkest; strongest lift on screen so it reads as the hero) ---- */
   .meter-card {
-    background: linear-gradient(165deg, #ffffff 0%, #fffcf4 100%);
-    border: 1px solid color-mix(in srgb, var(--color-amber) 16%, var(--color-line));
-    box-shadow:
-      0 2px 4px rgba(30, 28, 20, 0.05),
-      0 18px 36px -16px rgba(217, 148, 0, 0.22);
+    background: linear-gradient(165deg, var(--color-hero-a) 0%, var(--color-hero-b) 100%);
+    border: 1px solid var(--color-hero-line);
+    box-shadow: var(--shadow-hero);
   }
   /* Warm amber corner glow that slowly breathes and drifts, so the hero reads as
      live/earning. Both animations sit under the global reduced-motion guard. */
@@ -188,8 +336,8 @@
     inset: -20%;
     pointer-events: none;
     background:
-      radial-gradient(60% 80% at 100% 0%, rgba(255, 192, 42, 0.24), transparent 60%),
-      radial-gradient(52% 62% at 6% 104%, rgba(255, 196, 46, 0.13), transparent 60%);
+      radial-gradient(60% 80% at 100% 0%, var(--color-glow-1), transparent 60%),
+      radial-gradient(52% 62% at 6% 104%, var(--color-glow-2), transparent 60%);
     animation:
       meter-breathe 5s ease-in-out infinite,
       meter-drift 15s ease-in-out infinite;
@@ -440,11 +588,20 @@
   }
   .cal-cell.b4 {
     background: var(--color-heat-4);
-    color: #ffffff;
+    color: var(--color-heat-ink);
   }
   .cal-cell.b5 {
     background: var(--color-heat-5);
-    color: #ffffff;
+    color: var(--color-heat-ink);
+  }
+  /* Dark only: the two hottest month cells genuinely glow — his best days
+     shine out of the near-black. Minis are excluded (too small; the glow
+     would smear into a blur). */
+  :root[data-theme='dark'] .cal-cell.b4 {
+    box-shadow: 0 0 10px -4px rgba(245, 174, 23, 0.5);
+  }
+  :root[data-theme='dark'] .cal-cell.b5 {
+    box-shadow: 0 0 14px -3px rgba(245, 174, 23, 0.6);
   }
   .cal-cell.today {
     box-shadow:
@@ -575,7 +732,7 @@
     border-radius: 100px;
     background: var(--color-panel-2);
     overflow: hidden;
-    box-shadow: inset 0 1px 2px rgba(30, 28, 20, 0.05);
+    box-shadow: var(--shadow-split);
   }
   .cal-day-split-seg {
     height: 100%;
@@ -680,23 +837,20 @@
   /* ---- keypad: circular illuminated keys sunk into a recessed tray ---- */
   .keypad-tray {
     background: var(--color-panel-2);
-    box-shadow:
-      inset 0 1px 3px rgba(30, 28, 20, 0.07),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.5);
+    box-shadow: var(--shadow-tray);
   }
   .keypad-key {
-    background: radial-gradient(125% 125% at 50% 18%, #ffffff, #f5f3ee);
+    background: radial-gradient(125% 125% at 50% 18%, var(--color-key-a), var(--color-key-b));
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.95),
-      0 3px 6px -1px rgba(30, 28, 20, 0.14),
-      0 1px 2px rgba(30, 28, 20, 0.08);
+      inset 0 1px 0 var(--color-key-top),
+      var(--shadow-key);
     transition:
       transform var(--duration-fast) var(--ease-standard),
       box-shadow var(--duration-fast) var(--ease-standard);
   }
   .keypad-key:active {
     transform: scale(0.93);
-    box-shadow: inset 0 2px 6px rgba(30, 28, 20, 0.2);
+    box-shadow: var(--shadow-key-press);
   }
   /* Tap ripple: a dot that scales up from the key centre. Colour is set inline to
      the active category accent; the animation sits under the reduced-motion guard. */
@@ -782,11 +936,11 @@
   }
   .qf-chip.is-on {
     background: var(--qf-accent);
-    color: #ffffff;
+    color: var(--color-heat-ink);
     box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--qf-accent) 65%, transparent);
   }
   .qf-chip.is-on .qf-pound {
-    color: rgba(255, 255, 255, 0.75);
+    color: var(--color-qf-on-pound);
   }
 
   /* ---- settings gear: the one visible way into the Settings sheet ---- */
@@ -800,6 +954,43 @@
   .gear-btn:active {
     background: var(--color-panel-2);
     transform: rotate(30deg);
+  }
+
+  /* ---- settings sheet: the Appearance control ----
+     Three stacked icon-plus-label options on one recessed track; the active
+     one lifts on the segment pill with amber text. Both themes read straight
+     from the tokens (dark's seg pill lifts lighter than its panel). */
+  .theme-seg {
+    display: flex;
+    gap: 6px;
+    background: var(--color-panel-2);
+    border-radius: 16px;
+    padding: 5px;
+  }
+  .theme-opt {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    padding: 10px 6px 8px;
+    font-size: 12px;
+    font-weight: 750;
+    color: var(--color-ink-2);
+    cursor: pointer;
+    transition: all var(--duration-fast) var(--ease-standard);
+  }
+  .theme-opt-icon {
+    font-size: 15px;
+    line-height: 1;
+  }
+  .theme-opt[aria-pressed='true'] {
+    background: var(--color-seg-active);
+    color: var(--color-amber);
+    box-shadow: var(--shadow-e1);
   }
 
   /* ---- settings sheet: preset pills + the dashed add pill ----
@@ -860,14 +1051,14 @@
      fare is added — a reward at the button, alongside the toast. Defined after
      `.add-button` so it wins the background when both classes are present. */
   .add-button-ok {
-    background: linear-gradient(180deg, #3fbe7c, var(--color-green));
-    color: #ffffff;
+    background: linear-gradient(180deg, var(--color-add-ok-a), var(--color-green));
+    color: var(--color-add-ok-ink);
     box-shadow: 0 8px 20px -8px rgba(30, 154, 96, 0.6);
   }
 
   /* ---- segmented control active pill ---- */
   .seg-active {
-    background: var(--color-panel);
+    background: var(--color-seg-active);
     color: var(--color-ink);
     box-shadow: 0 2px 8px -3px rgba(0, 0, 0, 0.25);
   }
@@ -1008,11 +1199,11 @@
 
   /* ---- edit sheet (overlay not in the mockup; on-brand additive UI) ---- */
   .sheet-backdrop {
-    background: color-mix(in srgb, var(--color-meter-bg) 45%, transparent);
+    background: var(--color-veil);
     animation: sheet-fade 0.2s ease;
   }
   .sheet-panel {
-    box-shadow: 0 -20px 50px -20px rgba(30, 28, 20, 0.35);
+    box-shadow: var(--shadow-sheet);
     animation: sheet-up var(--duration-base) var(--ease-standard);
   }
   /* Closing: the sheet plays this exit (panel down, backdrop fade) and only

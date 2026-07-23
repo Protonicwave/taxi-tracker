@@ -151,7 +151,7 @@ export function TripEditSheet({ entry, onSave, onDelete, onClose }: TripEditShee
         aria-label="Edit trip"
         tabIndex={-1}
         className={cn(
-          'sheet-panel relative mx-auto max-h-[calc(100svh-40px)] w-full max-w-[440px] overflow-y-auto overscroll-contain rounded-t-[24px] bg-bg px-[18px] pt-4 pb-6 outline-none',
+          'sheet-panel relative mx-auto max-h-[calc(100svh-40px)] w-full max-w-[440px] overflow-y-auto overscroll-contain rounded-t-[24px] bg-sheet px-[18px] pt-4 pb-6 outline-none',
           closing && 'is-closing',
         )}
       >

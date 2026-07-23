@@ -8,6 +8,28 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no"
     />
     <meta name="theme-color" content="#e7e5e0" />
+    <!-- No-flash theme boot: stamp the stored theme (and its browser chrome
+         colour) before first paint, so a dark-mode launch never flashes
+         greige. Dependency-free and silent-failing (private mode); the theme
+         engine (src/lib/theme.ts) takes over once the app boots. Nothing
+         stored means the Light default, so this only ever acts for dark. -->
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('taxi:theme');
+          if (
+            stored === 'dark' ||
+            (stored === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
+          ) {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#0e0b07');
+          }
+        } catch (e) {
+          /* stay light */
+        }
+      })();
+    </script>
     <meta name="description" content="Log taxi fares and see your daily takings." />
     <!-- Installable / standalone on iOS and Android -->
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />

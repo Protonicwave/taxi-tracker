@@ -10,11 +10,19 @@ import {
 import { useAuth } from '@/features/auth/useAuth';
 import { amountToInput, applyKey, formatAmount, parseAmount } from '@/features/trips/amount';
 import { cn } from '@/lib/cn';
+import { type ThemePreference, useThemePreference } from '@/lib/theme';
 import { Keypad } from '@/ui/Keypad';
 import { useShowToast } from '@/ui/toast-context';
 
 /** How long the sheet's exit animation runs before the parent may unmount it. */
 const EXIT_MS = 180;
+
+/** The Appearance choices, in the mockup's order. Icons are decorative. */
+const THEME_OPTIONS: readonly { value: ThemePreference; icon: string; label: string }[] = [
+  { value: 'light', icon: '☀', label: 'Light' },
+  { value: 'dark', icon: '☾', label: 'Dark' },
+  { value: 'auto', icon: '◐', label: 'Auto' },
+];
 
 /** True when the user has asked the OS to reduce motion. Guarded for SSR/jsdom. */
 function prefersReducedMotion(): boolean {
@@ -51,6 +59,7 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
   const { amounts } = useQuickFares();
   const { user, signOut } = useAuth();
   const show = useShowToast();
+  const [themePreference, setThemePreference] = useThemePreference();
 
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [amount, setAmount] = useState('');
@@ -204,7 +213,7 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
         aria-label="Settings"
         tabIndex={-1}
         className={cn(
-          'sheet-panel relative mx-auto max-h-[calc(100svh-40px)] w-full max-w-[440px] overflow-y-auto overscroll-contain rounded-t-[24px] bg-bg px-[18px] pt-4 pb-6 outline-none',
+          'sheet-panel relative mx-auto max-h-[calc(100svh-40px)] w-full max-w-[440px] overflow-y-auto overscroll-contain rounded-t-[24px] bg-sheet px-[18px] pt-4 pb-6 outline-none',
           closing && 'is-closing',
         )}
       >
@@ -224,7 +233,27 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
               </button>
             </div>
 
-            <p className="mx-0.5 mt-0.5 mb-1 text-[11px] font-extrabold tracking-[0.16em] text-ink-2 uppercase">
+            <p className="mx-0.5 mt-0.5 mb-2 text-[11px] font-extrabold tracking-[0.16em] text-ink-2 uppercase">
+              Appearance
+            </p>
+            <div role="group" aria-label="Appearance" className="theme-seg">
+              {THEME_OPTIONS.map(({ value, icon, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={themePreference === value}
+                  onClick={() => setThemePreference(value)}
+                  className="theme-opt"
+                >
+                  <span aria-hidden="true" className="theme-opt-icon">
+                    {icon}
+                  </span>
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <p className="mx-0.5 mt-3.5 mb-1 text-[11px] font-extrabold tracking-[0.16em] text-ink-2 uppercase">
               Quick fares
             </p>
             <p className="mx-0.5 mb-[11px] text-[12px] leading-[1.45] font-semibold text-muted">

@@ -3,13 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/ui/ToastProvider';
 
-const { addMock, updateMock, removeMock, signOutMock, amountsRef } = vi.hoisted(() => ({
-  addMock: vi.fn(() => Promise.resolve()),
-  updateMock: vi.fn(() => Promise.resolve()),
-  removeMock: vi.fn(() => Promise.resolve()),
-  signOutMock: vi.fn(() => Promise.resolve()),
-  amountsRef: { current: [5, 10, 15] as readonly number[] },
-}));
+const { addMock, updateMock, removeMock, signOutMock, amountsRef, setThemeMock, themeRef } =
+  vi.hoisted(() => ({
+    addMock: vi.fn(() => Promise.resolve()),
+    updateMock: vi.fn(() => Promise.resolve()),
+    removeMock: vi.fn(() => Promise.resolve()),
+    signOutMock: vi.fn(() => Promise.resolve()),
+    amountsRef: { current: [5, 10, 15] as readonly number[] },
+    setThemeMock: vi.fn(),
+    themeRef: { current: 'light' as 'light' | 'dark' | 'auto' },
+  }));
 
 // The sheet reads the shared amounts and calls the mutations; the real
 // module opens a Firestore stream, so both sides are mocked here.
@@ -24,6 +27,12 @@ vi.mock('@/data/quick-fares', () => ({
 
 vi.mock('@/features/auth/useAuth', () => ({
   useAuth: () => ({ user: { email: 'driver@example.com' }, signOut: signOutMock }),
+}));
+
+// The theme engine owns document-level state and localStorage (covered by its
+// own tests); the sheet only reads the preference and calls the setter.
+vi.mock('@/lib/theme', () => ({
+  useThemePreference: () => [themeRef.current, setThemeMock] as const,
 }));
 
 // Imported after the mocks are registered so the components pick them up.
@@ -54,6 +63,7 @@ function sheetGone() {
 beforeEach(() => {
   vi.clearAllMocks();
   amountsRef.current = [5, 10, 15];
+  themeRef.current = 'light';
 });
 
 describe('SettingsGear', () => {
@@ -70,6 +80,40 @@ describe('SettingsGear', () => {
     ).toEqual(['£5.00', '£10.00', '£15.00', '+']);
     expect(within(dialog).getByText('driver@example.com')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  });
+
+  it('shows the Appearance control above Quick fares with the stored choice active', async () => {
+    const user = userEvent.setup();
+    themeRef.current = 'auto';
+    renderGear();
+
+    const dialog = await openSheet(user);
+    const appearance = within(dialog).getByRole('group', { name: 'Appearance' });
+    const options = within(appearance).getAllByRole('button');
+    expect(options.map((option) => option.textContent)).toEqual(['☀Light', '☾Dark', '◐Auto']);
+    expect(options.map((option) => option.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'false',
+      'true',
+    ]);
+
+    // Appearance sits above the Quick fares section, matching the mockup.
+    const presets = within(dialog).getByRole('group', { name: 'Quick fare presets' });
+    expect(
+      appearance.compareDocumentPosition(presets) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('switches the theme on tap', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Dark' }));
+    expect(setThemeMock).toHaveBeenCalledWith('dark');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Auto' }));
+    expect(setThemeMock).toHaveBeenCalledWith('auto');
   });
 
   it('hides the add pill at the cap of four presets', async () => {
