@@ -3,36 +3,44 @@ import { CATEGORY_META, FARE_CATEGORIES } from '@/domain/category';
 import type { Transaction } from '@/domain/transaction';
 import { accentVar } from '@/lib/accent';
 import { cn } from '@/lib/cn';
-import { formatGBP, formatGBPWhole } from '@/lib/currency';
+import { formatAmount, formatGBP, formatGBPWhole } from '@/lib/currency';
 import {
-  formatDayShort,
   formatMonthLong,
   formatMonthShort,
-  formatMonthYear,
   formatTime,
   formatWeekdayDay,
   parseISODate,
   toISODate,
 } from '@/lib/date';
+import { useCountUp } from '@/ui/useCountUp';
 import {
   computeCalendar,
   summariseDay,
   summariseMonth,
   summariseYear,
   type CalendarData,
+  type CalendarDaySummary,
+  type CalendarMonthSummary,
   type CalendarYearMonth,
+  type CalendarYearSummary,
 } from './calendarSelection';
 
 /**
- * The Stats tab's body: one zoomable calendar. The month level is the landing
- * view — a full grid of the driver's days, each shaded at his own quartile
- * bins — with ‹ › steppers flicking sideways through months (across year
- * boundaries, clamped first-fare → today) and the breadcrumb zooming up. The
- * year crumb opens twelve mini heatmap months with their own ‹ › steppers,
- * clamped to years with data. A day tap lands on the day level: the headline
- * amount flanked by ‹ › day steppers, the category split when both kinds of
- * fare are present, and the day's fares as read-only cards. Everything renders
- * inside a fixed-height stage so a tap never changes the card's size.
+ * The Stats tab's body: one zoomable calendar under one shared hero block
+ * (breadcrumb, the period's total big and counted-up with ‹ › steppers
+ * flanking it, the supporting line beneath), identical at every zoom level
+ * so zooming never rearranges the screen. The month level is the landing
+ * view — the hero above a full grid of the driver's days, each shaded at his
+ * own quartile bins. Steppers flick sideways through months (across year
+ * boundaries, clamped first-fare → today) and the breadcrumb zooms up. The
+ * year crumb swaps the grid for twelve mini heatmap months, the hero's ‹ ›
+ * flicking years clamped to years with data. A day tap lands on the day
+ * level: the hero carries the day's takings and trips count, then the
+ * category split when both kinds of fare are present and the day's fares as
+ * read-only cards. Everything renders inside the stage, which fills the
+ * height the Stats frame leaves between hero and tab bar — so a tap never
+ * changes the screen's shape, and only the day level's fare list ever
+ * scrolls, inside itself.
  */
 
 /** Which zoom level is showing, and where in time it sits. */
@@ -70,81 +78,189 @@ export function StatsCalendar({
     month: Number(today.slice(5, 7)),
   }));
 
-  return view.level === 'year' ? (
-    <YearLevel
-      calendar={calendar}
-      year={view.year}
-      onOpenMonth={(year, month) => {
-        setView({ level: 'month', year, month });
-      }}
-      onStep={(delta) => {
-        setView({ level: 'year', year: view.year + delta });
-      }}
-    />
-  ) : view.level === 'month' ? (
-    <MonthLevel
-      calendar={calendar}
-      year={view.year}
-      month={view.month}
-      onOpenYear={() => {
-        setView({ level: 'year', year: view.year });
-      }}
-      onOpenDay={(date) => {
-        setView({ level: 'day', date });
-      }}
-      onStep={(delta) => {
-        // Months count as one running index so stepping crosses year boundaries.
-        const index = view.year * 12 + (view.month - 1) + delta;
-        setView({
-          level: 'month',
-          year: Math.floor(index / 12),
-          month: ((index % 12) + 12) % 12 + 1,
-        });
-      }}
-    />
-  ) : (
-    <DayLevel
-      calendar={calendar}
-      date={view.date}
-      onStep={(delta) => {
-        setView({ level: 'day', date: shiftDay(view.date, delta) });
-      }}
-      onOpenYear={(year) => {
-        setView({ level: 'year', year });
-      }}
-      onOpenMonth={(year, month) => {
-        setView({ level: 'month', year, month });
-      }}
-    />
+  // The hero's props and the level's body derive together from the view, so
+  // the one hero element below re-targets in place as zooms and flicks
+  // change what it shows.
+  const { hero, body } = useMemo(() => buildLevel(calendar, view, setView), [calendar, view]);
+
+  return (
+    <>
+      <CalendarHero {...hero} />
+      {body}
+    </>
   );
 }
 
-/** A level's title and totals line, above the breadcrumb. */
-function LevelHeading({
-  title,
-  sub,
-  tag,
-}: {
-  title: string;
-  sub?: ReactNode;
-  /** A live status pill beside the title (the day level's "Today"). */
-  tag?: string | undefined;
-}) {
-  return (
-    <div className="mt-3">
-      <h3 className="text-[13.5px] font-extrabold tracking-[-0.01em] text-ink">
-        {title}
-        {tag !== undefined ? (
-          <span className="cal-tag">
-            <span aria-hidden="true">●</span> {tag}
-          </span>
-        ) : null}
-      </h3>
-      {sub !== undefined ? (
-        <p className="mt-0.5 text-[11.5px] font-semibold text-muted">{sub}</p>
-      ) : null}
-    </div>
-  );
+/** What one zoom level renders: the shared hero's props, and the body below. */
+interface LevelContent {
+  readonly hero: CalendarHeroProps;
+  readonly body: ReactNode;
+}
+
+/**
+ * One branch per zoom level, each shaping the same hero — crumb trail, the
+ * period's total, the supporting line, the flanking steppers with their
+ * existing clamps — plus the body that renders beneath it. Pure presentation
+ * over `calendarSelection`'s summaries; every navigation behaviour (which
+ * taps zoom where, which steppers clamp when) lives in the handlers here,
+ * exactly as it always has.
+ */
+function buildLevel(
+  calendar: CalendarData,
+  view: CalendarView,
+  setView: (view: CalendarView) => void,
+): LevelContent {
+  const { bounds } = calendar;
+
+  if (view.level === 'year') {
+    const summary = summariseYear(calendar, view.year);
+    return {
+      hero: {
+        crumbs: [{ label: String(view.year) }],
+        total: summary.total,
+        sub: (
+          <HeroSubLine
+            daysWorked={summary.daysWorked}
+            avgPerWorkedDay={summary.avgPerWorkedDay}
+          />
+        ),
+        prev: {
+          label: 'Previous year',
+          disabled: !bounds.hasData || view.year <= bounds.earliestYear,
+          onStep: () => {
+            setView({ level: 'year', year: view.year - 1 });
+          },
+        },
+        next: {
+          label: 'Next year',
+          disabled: view.year >= bounds.currentYear,
+          onStep: () => {
+            setView({ level: 'year', year: view.year + 1 });
+          },
+        },
+      },
+      body: (
+        <YearBody
+          summary={summary}
+          onOpenMonth={(year, month) => {
+            setView({ level: 'month', year, month });
+          }}
+        />
+      ),
+    };
+  }
+
+  if (view.level === 'month') {
+    const summary = summariseMonth(calendar, view.year, view.month);
+    const monthName = formatMonthLong(parseISODate(`${summary.key}-01`));
+    // Months count as one running index so stepping crosses year boundaries.
+    const step = (delta: number) => {
+      const index = view.year * 12 + (view.month - 1) + delta;
+      setView({
+        level: 'month',
+        year: Math.floor(index / 12),
+        month: ((index % 12) + 12) % 12 + 1,
+      });
+    };
+    return {
+      hero: {
+        crumbs: [
+          {
+            label: String(view.year),
+            go: () => {
+              setView({ level: 'year', year: view.year });
+            },
+          },
+          { label: monthName },
+        ],
+        total: summary.total,
+        sub: (
+          <HeroSubLine
+            daysWorked={summary.daysWorked}
+            avgPerWorkedDay={summary.avgPerWorkedDay}
+          />
+        ),
+        prev: {
+          label: 'Previous month',
+          disabled: !bounds.hasData || summary.key <= bounds.earliestMonth,
+          onStep: () => {
+            step(-1);
+          },
+        },
+        next: {
+          label: 'Next month',
+          disabled: summary.key >= bounds.currentMonth,
+          onStep: () => {
+            step(1);
+          },
+        },
+      },
+      body: (
+        <MonthBody
+          summary={summary}
+          monthName={monthName}
+          onOpenDay={(date) => {
+            setView({ level: 'day', date });
+          }}
+        />
+      ),
+    };
+  }
+
+  const summary = summariseDay(calendar, view.date);
+  const day = parseISODate(view.date);
+  const year = Number(view.date.slice(0, 4));
+  const month = Number(view.date.slice(5, 7));
+  const worked = summary.state === 'worked';
+  return {
+    hero: {
+      crumbs: [
+        {
+          label: String(year),
+          go: () => {
+            setView({ level: 'year', year });
+          },
+        },
+        {
+          label: formatMonthLong(day),
+          go: () => {
+            setView({ level: 'month', year, month });
+          },
+        },
+        { label: formatWeekdayDay(day) },
+      ],
+      total: summary.total,
+      sub: (
+        <>
+          <b>
+            {worked
+              ? `${String(summary.trips)} ${summary.trips === 1 ? 'trip' : 'trips'}`
+              : 'no fares'}
+          </b>
+          {summary.isToday ? (
+            <span className="cal-tag">
+              <span aria-hidden="true">●</span> Today
+            </span>
+          ) : null}
+        </>
+      ),
+      prev: {
+        label: 'Previous day',
+        disabled: !bounds.hasData || view.date <= bounds.earliestDay,
+        onStep: () => {
+          setView({ level: 'day', date: shiftDay(view.date, -1) });
+        },
+      },
+      next: {
+        label: 'Next day',
+        disabled: view.date >= bounds.today,
+        onStep: () => {
+          setView({ level: 'day', date: shiftDay(view.date, 1) });
+        },
+      },
+    },
+    body: <DayBody summary={summary} />,
+  };
 }
 
 interface CrumbItem {
@@ -182,93 +298,126 @@ function Crumbs({ items }: { items: readonly CrumbItem[] }) {
   );
 }
 
-/** `"£3,706.95 · 18 days worked · £206 a day"` — a month's (or year's) totals line. */
-function TotalsLine({
-  total,
+/** The Stats hero's reveal key: fires its count-up once per app open. */
+const REVEAL_KEY = 'stats-hero';
+
+/** One flanking ‹ › stepper of the hero: accessible name, clamp and action. */
+interface HeroStep {
+  readonly label: string;
+  readonly disabled: boolean;
+  readonly onStep: () => void;
+}
+
+/** The one hero block's props: crumb trail, total, supporting line, steppers. */
+interface CalendarHeroProps {
+  crumbs: readonly CrumbItem[];
+  total: number;
+  /** The supporting line, e.g. days worked · rate. */
+  sub: ReactNode;
+  prev: HeroStep;
+  next: HeroStep;
+}
+
+/**
+ * The hero block all three zoom levels share: the breadcrumb trail centred on
+ * top, the period's total big and amber with the pence riding smaller and the
+ * ‹ › steppers flanking it, and the quiet small-caps supporting line beneath —
+ * all on the Today hero's re-lit surface. The total counts up: a one-time
+ * reveal the first time Stats is seen this session, then the quick on-change
+ * tick as zooms and flicks retarget it (see `useCountUp`). The calendar
+ * renders this element exactly once, above whichever level body is showing,
+ * so a zoom never remounts it — the block holds still and only the figure
+ * moves, which is also what lets the on-change tick play across levels.
+ */
+function CalendarHero({ crumbs, total, sub, prev, next }: CalendarHeroProps) {
+  const display = useCountUp(total, { key: REVEAL_KEY, enabled: true });
+
+  // Pounds and pence as separate elements so the pence ride smaller while the
+  // pounds carry the glance; the sweep animates both, pennies live. The visual
+  // pair is hidden from screen readers, which hear the one true total instead.
+  const amount = formatAmount(display);
+  const dot = amount.indexOf('.');
+  const pounds = amount.slice(0, dot);
+  const pence = amount.slice(dot);
+
+  return (
+    <section className="cal-hero" aria-label="Period total">
+      <Crumbs items={crumbs} />
+      <div className="cal-hero-row">
+        <button
+          type="button"
+          className="cal-step"
+          aria-label={prev.label}
+          disabled={prev.disabled}
+          onClick={prev.onStep}
+        >
+          ‹
+        </button>
+        <div className="cal-hero-amt mono">
+          <span aria-hidden="true">
+            £{pounds}
+            <span className="cal-hero-pence">{pence}</span>
+          </span>
+          <span className="sr-only">{formatGBP(total)}</span>
+        </div>
+        <button
+          type="button"
+          className="cal-step"
+          aria-label={next.label}
+          disabled={next.disabled}
+          onClick={next.onStep}
+        >
+          ›
+        </button>
+      </div>
+      <p className="cal-hero-sub">{sub}</p>
+    </section>
+  );
+}
+
+/** `"18 days worked · £206 a day"` — the hero's small-caps supporting line. */
+function HeroSubLine({
   daysWorked,
   avgPerWorkedDay,
 }: {
-  total: number;
   daysWorked: number;
   avgPerWorkedDay: number;
 }) {
   return (
     <>
-      <b className="mono">{formatGBP(total)}</b>
-      {` · ${String(daysWorked)} ${daysWorked === 1 ? 'day' : 'days'} worked · `}
-      <b className="mono">{formatGBPWhole(avgPerWorkedDay)}</b> a day
+      <b>
+        {String(daysWorked)} {daysWorked === 1 ? 'day' : 'days'} worked
+      </b>
+      <span className="cal-hero-dot" aria-hidden="true">
+        ·
+      </span>
+      <b className="mono">{formatGBPWhole(avgPerWorkedDay)} a day</b>
     </>
   );
 }
 
-/** The year level: title, totals, breadcrumb, ‹ › steppers and twelve mini months. */
-function YearLevel({
-  calendar,
-  year,
-  onStep,
+/** The year level's body: the untouched twelve mini months inside the stage. */
+function YearBody({
+  summary,
   onOpenMonth,
 }: {
-  calendar: CalendarData;
-  year: number;
-  onStep: (delta: number) => void;
+  summary: CalendarYearSummary;
   onOpenMonth: (year: number, month: number) => void;
 }) {
-  const summary = useMemo(() => summariseYear(calendar, year), [calendar, year]);
-  const { bounds } = calendar;
-
   return (
-    <>
-      <LevelHeading
-        title={String(year)}
-        sub={
-          <TotalsLine
-            total={summary.total}
-            daysWorked={summary.daysWorked}
-            avgPerWorkedDay={summary.avgPerWorkedDay}
+    <div className="cal-stage year">
+      <div className="cal-year">
+        {summary.months.map((month) => (
+          <MiniMonth
+            key={month.key}
+            month={month}
+            onOpen={() => {
+              onOpenMonth(month.year, month.month);
+            }}
           />
-        }
-      />
-      <Crumbs items={[{ label: String(year) }]} />
-
-      <div className="cal-stage">
-        <div className="cal-steppers">
-          <button
-            type="button"
-            className="cal-step"
-            aria-label="Previous year"
-            disabled={!bounds.hasData || year <= bounds.earliestYear}
-            onClick={() => {
-              onStep(-1);
-            }}
-          >
-            ‹
-          </button>
-          <button
-            type="button"
-            className="cal-step"
-            aria-label="Next year"
-            disabled={year >= bounds.currentYear}
-            onClick={() => {
-              onStep(1);
-            }}
-          >
-            ›
-          </button>
-        </div>
-
-        <div className="cal-year">
-          {summary.months.map((month) => (
-            <MiniMonth
-              key={month.key}
-              month={month}
-              onOpen={() => {
-                onOpenMonth(month.year, month.month);
-              }}
-            />
-          ))}
-        </div>
+        ))}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -312,130 +461,61 @@ function MiniMonth({ month, onOpen }: { month: CalendarYearMonth; onOpen: () => 
   );
 }
 
-/** The month level: title, totals, breadcrumb, ‹ › steppers and the day grid. */
-function MonthLevel({
-  calendar,
-  year,
-  month,
-  onStep,
-  onOpenYear,
+/** The month level's body: the untouched day grid inside the stage. */
+function MonthBody({
+  summary,
+  monthName,
   onOpenDay,
 }: {
-  calendar: CalendarData;
-  year: number;
-  /** 1-based month (Jan = 1). */
-  month: number;
-  onStep: (delta: number) => void;
-  onOpenYear: () => void;
+  summary: CalendarMonthSummary;
+  /** The month's long name, for the day cells' accessible labels. */
+  monthName: string;
   onOpenDay: (date: string) => void;
 }) {
-  const summary = useMemo(() => summariseMonth(calendar, year, month), [calendar, year, month]);
-  const monthStart = parseISODate(`${summary.key}-01`);
-  const monthName = formatMonthLong(monthStart);
-  const { bounds } = calendar;
-
   return (
-    <>
-      <LevelHeading
-        title={formatMonthYear(monthStart)}
-        sub={
-          <TotalsLine
-            total={summary.total}
-            daysWorked={summary.daysWorked}
-            avgPerWorkedDay={summary.avgPerWorkedDay}
-          />
-        }
-      />
-      <Crumbs items={[{ label: String(year), go: onOpenYear }, { label: monthName }]} />
-
-      <div className="cal-stage">
-        <div className="cal-steppers">
+    <div className="cal-stage">
+      <div className="cal-grid">
+        {WEEKDAY_HEADERS.map((letter, index) => (
+          <span key={`dow-${String(index)}`} className="cal-dow" aria-hidden="true">
+            {letter}
+          </span>
+        ))}
+        {Array.from({ length: summary.leadingBlanks }, (_, index) => (
+          <span key={`blank-${String(index)}`} aria-hidden="true" />
+        ))}
+        {summary.cells.map((cell) => (
           <button
+            key={cell.date}
             type="button"
-            className="cal-step"
-            aria-label="Previous month"
-            disabled={!bounds.hasData || summary.key <= bounds.earliestMonth}
+            className={cn(
+              'cal-cell',
+              cell.bin !== null && `b${String(cell.bin)}`,
+              cell.state === 'off' && 'off',
+              cell.state === 'future' && 'future',
+              cell.isToday && 'today',
+            )}
+            disabled={cell.state === 'future'}
+            aria-label={`Open ${String(cell.day)} ${monthName}`}
             onClick={() => {
-              onStep(-1);
+              onOpenDay(cell.date);
             }}
           >
-            ‹
+            {cell.day}
           </button>
-          <button
-            type="button"
-            className="cal-step"
-            aria-label="Next month"
-            disabled={summary.key >= bounds.currentMonth}
-            onClick={() => {
-              onStep(1);
-            }}
-          >
-            ›
-          </button>
-        </div>
-
-        <div className="cal-grid">
-          {WEEKDAY_HEADERS.map((letter, index) => (
-            <span key={`dow-${String(index)}`} className="cal-dow" aria-hidden="true">
-              {letter}
-            </span>
-          ))}
-          {Array.from({ length: summary.leadingBlanks }, (_, index) => (
-            <span key={`blank-${String(index)}`} aria-hidden="true" />
-          ))}
-          {summary.cells.map((cell) => (
-            <button
-              key={cell.date}
-              type="button"
-              className={cn(
-                'cal-cell',
-                cell.bin !== null && `b${String(cell.bin)}`,
-                cell.state === 'off' && 'off',
-                cell.state === 'future' && 'future',
-                cell.isToday && 'today',
-              )}
-              disabled={cell.state === 'future'}
-              aria-label={`Open ${String(cell.day)} ${monthName}`}
-              onClick={() => {
-                onOpenDay(cell.date);
-              }}
-            >
-              {cell.day}
-            </button>
-          ))}
-        </div>
+        ))}
       </div>
-    </>
+    </div>
   );
 }
 
 /**
- * The day level: the headline — the day's takings large and centred, flanked
- * by ‹ › day steppers (crossing month boundaries, clamped first-fare → today)
- * with the trips count beneath — then the category split bar and swatched
- * legend only when both kinds of fare are present, then the day's fares as
- * read-only cards in natural page flow. A past day with no fares centres the
- * hero and the day-off note in the stage instead; the current day's heading
- * wears the live "Today" tag.
+ * The day level's body, under the shared hero (which carries the day's
+ * takings and trips count): the category split bar and swatched legend only
+ * when both kinds of fare are present, then the day's fares as read-only
+ * cards in a list that scrolls inside itself when long — the page holds
+ * still. A day with no fares centres the day-off note in the stage instead.
  */
-function DayLevel({
-  calendar,
-  date,
-  onStep,
-  onOpenYear,
-  onOpenMonth,
-}: {
-  calendar: CalendarData;
-  date: string;
-  onStep: (delta: number) => void;
-  onOpenYear: (year: number) => void;
-  onOpenMonth: (year: number, month: number) => void;
-}) {
-  const summary = useMemo(() => summariseDay(calendar, date), [calendar, date]);
-  const day = parseISODate(date);
-  const year = Number(date.slice(0, 4));
-  const month = Number(date.slice(5, 7));
-  const { bounds } = calendar;
+function DayBody({ summary }: { summary: CalendarDaySummary }) {
   const worked = summary.state === 'worked';
 
   // The split bar (and its legend) earns its place only when both kinds of
@@ -444,103 +524,49 @@ function DayLevel({
   const showSplit = splitCategories.length > 1;
 
   return (
-    <>
-      <LevelHeading title={formatDayShort(day)} tag={summary.isToday ? 'Today' : undefined} />
-      <Crumbs
-        items={[
-          {
-            label: String(year),
-            go: () => {
-              onOpenYear(year);
-            },
-          },
-          {
-            label: formatMonthLong(day),
-            go: () => {
-              onOpenMonth(year, month);
-            },
-          },
-          { label: formatWeekdayDay(day) },
-        ]}
-      />
-
-      <div className="cal-stage">
-        <div className={cn('cal-day', !worked && 'centered')}>
-          <div className="cal-day-hero">
-            <button
-              type="button"
-              className="cal-step"
-              aria-label="Previous day"
-              disabled={!bounds.hasData || date <= bounds.earliestDay}
-              onClick={() => {
-                onStep(-1);
-              }}
-            >
-              ‹
-            </button>
-            <div className="cal-day-mid">
-              <div className="cal-day-amt mono">{formatGBP(summary.total)}</div>
-              <p className="cal-day-sub">
-                {worked
-                  ? `${String(summary.trips)} ${summary.trips === 1 ? 'trip' : 'trips'}`
-                  : 'no fares'}
-              </p>
-            </div>
-            <button
-              type="button"
-              className="cal-step"
-              aria-label="Next day"
-              disabled={date >= bounds.today}
-              onClick={() => {
-                onStep(1);
-              }}
-            >
-              ›
-            </button>
-          </div>
-
-          {showSplit ? (
-            <>
-              <div className="cal-day-split" aria-hidden="true">
-                {splitCategories.map((category) => (
-                  <span
-                    key={category}
-                    className="cal-day-split-seg"
-                    style={{
-                      flex: summary.byCategory[category],
-                      background: accentVar(CATEGORY_META[category].accent),
-                    }}
-                  />
-                ))}
-              </div>
-              <p className="cal-catkey">
-                {splitCategories.map((category) => (
-                  <span key={category} className="cal-catkey-key">
-                    <span
-                      className="cal-catkey-dot"
-                      style={{ background: accentVar(CATEGORY_META[category].accent) }}
-                      aria-hidden="true"
-                    />
-                    {CATEGORY_META[category].label}{' '}
-                    <b className="mono">{formatGBP(summary.byCategory[category])}</b>
-                  </span>
-                ))}
-              </p>
-            </>
-          ) : null}
-
-          {worked ? (
-            <ol className="cal-day-cards">
-              {summary.fares.map((fare) => (
-                <DayFareCard key={fare.id} fare={fare} />
+    <div className="cal-stage day">
+      <div className={cn('cal-day', !worked && 'centered')}>
+        {showSplit ? (
+          <>
+            <div className="cal-day-split" aria-hidden="true">
+              {splitCategories.map((category) => (
+                <span
+                  key={category}
+                  className="cal-day-split-seg"
+                  style={{
+                    flex: summary.byCategory[category],
+                    background: accentVar(CATEGORY_META[category].accent),
+                  }}
+                />
               ))}
-            </ol>
-          ) : (
-            <p className="cal-day-note">Day off — no fares</p>
-          )}
-        </div>
+            </div>
+            <p className="cal-catkey">
+              {splitCategories.map((category) => (
+                <span key={category} className="cal-catkey-key">
+                  <span
+                    className="cal-catkey-dot"
+                    style={{ background: accentVar(CATEGORY_META[category].accent) }}
+                    aria-hidden="true"
+                  />
+                  {CATEGORY_META[category].label}{' '}
+                  <b className="mono">{formatGBP(summary.byCategory[category])}</b>
+                </span>
+              ))}
+            </p>
+          </>
+        ) : null}
+
+        {worked ? (
+          <ol className="cal-day-cards">
+            {summary.fares.map((fare) => (
+              <DayFareCard key={fare.id} fare={fare} />
+            ))}
+          </ol>
+        ) : (
+          <p className="cal-day-note">Day off — no fares</p>
+        )}
       </div>
-    </>
+    </div>
   );
 }
 

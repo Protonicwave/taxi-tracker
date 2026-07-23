@@ -305,6 +305,20 @@
     padding-bottom: calc(59px + max(24px, env(safe-area-inset-bottom)));
   }
 
+  /* ---- Stats' one-screen frame ----
+     The same shape for the Stats tab, modelled on `.today-frame`: header,
+     hero and calendar share the viewport as one fixed column, the calendar
+     stage absorbing the leftover height (see `.cal-stage`), with the same
+     tab-bar-clearing bottom pad so the stage ends flush above the bar. The
+     wrapper's `overflow-y: auto` is the same short-viewport guard: the
+     month and year stages refuse to shrink below their grids, so a viewport
+     too short for them scrolls the page rather than crushing the squares. */
+  .stats-frame {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: calc(59px + max(24px, env(safe-area-inset-bottom)));
+  }
+
   /* ---- frosted floating tab bar ---- */
   /* Translucent + blurred so the timeline shows through as it scrolls under. */
   .tab-bar {
@@ -446,25 +460,110 @@
 
   /* ---- Stats calendar: one calendar, three zoom levels ----
      The Stats tab's body. The breadcrumb is the period picker; every level
-     renders inside the fixed-height stage so a tap never grows or shrinks the
-     tab; day cells shade at the driver's own quartile bins via the heat
-     tokens. Values lifted from docs/calendar-stats-mockup.html. */
+     renders inside the stage, which fills the height the frame leaves so a
+     tap never grows or shrinks the tab; day cells shade at the driver's own
+     quartile bins via the heat tokens. Values lifted from
+     docs/calendar-stats-mockup.html and docs/month-hero-mockup.html. */
 
-  /* the zoom trail, e.g. `2026 › July › Wed 22` — pill buttons */
-  .cal-crumbs {
+  /* ---- the hero block: one centred block on the Today hero's re-lit
+     surface, identical at every zoom level — breadcrumb on top, the period
+     total big and amber with the ‹ › steppers flanking it, the small-caps
+     day-rate beneath. Values lifted from docs/month-hero-mockup.html; every
+     colour comes through the theme's hero and glow tokens, so each theme
+     derives its own hero for free. */
+  .cal-hero {
+    position: relative;
+    overflow: hidden;
+    flex: 0 0 auto;
+    margin-top: 12px;
+    padding: 12px 6px 14px;
+    text-align: center;
+    border-radius: 22px;
+    background: linear-gradient(180deg, var(--color-hero-a), var(--color-hero-b));
+    border: 1px solid var(--color-hero-line);
+    box-shadow: var(--shadow-hero);
+  }
+  /* the lamp: a faint amber wash bleeding down from the hero's top edge */
+  .cal-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      90% 60% at 50% -10%,
+      color-mix(in srgb, var(--color-glow-1) 55%, transparent),
+      transparent 62%
+    );
+  }
+  .cal-hero-row {
+    position: relative;
     display: flex;
     align-items: center;
+    gap: 6px;
+    margin-top: 9px;
+  }
+  .cal-hero-row .cal-step {
+    flex: 0 0 auto;
+  }
+  .cal-hero-amt {
+    flex: 1;
+    font-size: 42px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--color-amber);
+    text-shadow: 0 0 26px var(--color-glow-1);
+  }
+  .cal-hero-pence {
+    font-size: 24px;
+    font-weight: 750;
+    letter-spacing: 0;
+  }
+  /* the supporting line rides as a centred flex row with a reserved height,
+     so the day level's Today tag never grows the hero — the block keeps one
+     size at every zoom level */
+  .cal-hero-sub {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 16px;
+    margin-top: 8px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .cal-hero-sub b {
+    color: var(--color-ink-2);
+    font-weight: 800;
+  }
+  .cal-hero-dot {
+    margin: 0 4px;
+    color: color-mix(in srgb, var(--color-amber) 55%, transparent);
+  }
+
+  /* the zoom trail, e.g. `2026 › July › Wed 22` — pill buttons, centred at
+     the top of the hero, above the lamp; the pills sit light against the
+     hero surface */
+  .cal-crumbs {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     flex-wrap: wrap;
     gap: 7px;
-    margin: 12px 0 2px;
-    min-height: 26px;
+    margin: 0;
+    min-height: 24px;
   }
   .cal-crumb {
     border: 0;
-    background: var(--color-panel-2);
+    background: color-mix(in srgb, var(--color-panel-3) 70%, transparent);
     border-radius: 100px;
-    padding: 5px 11px;
-    font-size: 11.5px;
+    padding: 4px 11px;
+    font-size: 11px;
     font-weight: 750;
     color: var(--color-ink-2);
     cursor: pointer;
@@ -486,22 +585,40 @@
     color: var(--color-muted);
   }
 
-  /* The fixed-height zoom stage: all three levels render inside it, so the
-     card holds one size at every level (mockup's #zoom-body: 460px). */
+  /* The zoom stage: fills whatever height remains between the hero and the
+     tab bar inside the Stats frame, so every level holds one size by
+     construction. At the month and year levels it refuses to shrink below
+     its grid — squares stay square and a too-short viewport scrolls the
+     page instead (the frame's guard) — and centres the grid in the
+     leftover height. */
   .cal-stage {
-    min-height: 460px;
     display: flex;
     flex-direction: column;
+    flex: 1 0 auto;
+    justify-content: center;
+    margin-top: 6px;
+  }
+  /* The day level's stage may shrink instead: its fare list scrolls
+     internally (see `.cal-day-cards`), so the page holds still however
+     many fares the day carries. */
+  .cal-stage.day {
+    flex-shrink: 1;
+    min-height: 0;
+    justify-content: flex-start;
+    margin-top: 0;
+  }
+  /* The year level's stage is a size container so the minis can fit
+     themselves to its height (see `.cal-year`). `contain: size` zeroes the
+     stage's intrinsic height, so flex gives it exactly the leftover space;
+     the fixed floor is its short-viewport guard (the keypad tray's
+     pattern): below it the page scrolls rather than shrinking the minis
+     past legibility. */
+  .cal-stage.year {
+    container-type: size;
+    min-height: 450px;
   }
 
-  /* ‹ › steppers at opposite ends of the row above the grid */
-  .cal-steppers {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: 12px;
-  }
+  /* the ‹ › stepper buttons flanking the hero's amount */
   .cal-step {
     width: 32px;
     height: 32px;
@@ -526,15 +643,13 @@
     box-shadow: none;
   }
 
-  /* The month grid: 7 columns; inside the stage it takes the leftover height
-     and spaces its rows evenly, so the grid breathes to fill the card. */
+  /* The month grid: 7 columns at its natural height — cells size themselves
+     square off the column width — centred by the stage in whatever height
+     remains, never stretched. */
   .cal-grid {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
     gap: 5px;
-    margin-top: 12px;
-    flex: 1;
-    align-content: space-evenly;
   }
   .cal-dow {
     font-size: 9.5px;
@@ -616,8 +731,21 @@
   .cal-year {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 10px 12px;
-    margin-top: 12px;
+    gap: 8px 12px;
+    /* Height-fit: the twelve minis must never spill under the tab bar or the
+       hero (the approved mockup lets them bleed under its frosted bar; the
+       app must not), so on short viewports the grid narrows until its
+       natural height fits the stage — cells shrink but stay square, and
+       everything stays visible. The grid's height is linear in its width:
+       each mini row is its fixed chrome (name, takings, paddings — with the
+       three row gaps that is the 186px, sized for a worst-case year of
+       six-week months) plus six square cells that scale with the width at
+       about 1.1px of height per 1px of grid width. On tall viewports the
+       cap exceeds 100% and the grid renders full-width, exactly as shipped.
+       Where container units are unsupported they fall back to viewport
+       units, which resolves past 100% — full width, the shipped layout. */
+    width: min(100%, calc((100cqh - 186px) / 1.1));
+    margin-inline: auto;
   }
   .cal-mini {
     border: 0;
@@ -688,41 +816,19 @@
     color: var(--color-muted);
   }
 
-  /* The day level: the headline hero (amount flanked by the ‹ › day steppers),
-     the category split when both kinds of fare are present, then the day's
-     fares as read-only cards in natural page flow. A day with no fares centres
-     the hero and the day-off note in the stage instead. */
+  /* The day level: under the shared hero (which carries the day's takings and
+     trips count), the category split when both kinds of fare are present, then
+     the day's fares as read-only cards in natural page flow. A day with no
+     fares centres the day-off note in the stage instead. */
   .cal-day {
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
   }
   .cal-day.centered {
     justify-content: center;
     padding-bottom: 26px;
-  }
-  .cal-day-hero {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-top: 16px;
-  }
-  .cal-day-mid {
-    flex: 1;
-    text-align: center;
-  }
-  .cal-day-amt {
-    font-size: 31px;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    color: var(--color-amber);
-  }
-  .cal-day-sub {
-    margin-top: 3px;
-    font-size: 11px;
-    font-weight: 650;
-    color: var(--color-muted);
   }
   /* the split bar: segments sized by amount, a 2px panel seam between them */
   .cal-day-split {
@@ -767,8 +873,9 @@
     flex: 0 0 auto;
   }
   /* The day's fares: the Today card anatomy (`.card-row` and friends) inside a
-     read-only frame — no swipe, no edit, no inner scroll. The frame carries the
-     positioning context for the card's accent edge. */
+     read-only frame — no swipe, no edit. A long list scrolls inside itself so
+     the page never moves; the min-height keeps at least a card and a half in
+     view before the frame's short-viewport guard scrolls the page instead. */
   .cal-day-cards {
     display: flex;
     flex-direction: column;
@@ -776,10 +883,15 @@
     margin: 14px 0 0;
     padding: 0;
     list-style: none;
+    min-height: 84px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   .cal-day-card {
     position: relative;
     overflow: hidden;
+    /* Never compress inside the height-capped list — overflow scrolls instead. */
+    flex-shrink: 0;
     background: var(--color-panel);
     border: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
     border-radius: var(--radius-tile);
@@ -797,16 +909,16 @@
     color: var(--color-ink-2);
     text-align: center;
   }
-  /* the live "Today" tag beside the day heading */
+  /* the live "Today" tag in the hero's supporting line on the current day */
   .cal-tag {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     margin-left: 8px;
-    padding: 3px 8px;
+    padding: 2px 7px;
     border-radius: 100px;
-    vertical-align: 2px;
     font-size: 9.5px;
+    line-height: 1.1;
     font-weight: 800;
     letter-spacing: 0.09em;
     text-transform: uppercase;
