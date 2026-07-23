@@ -67,15 +67,57 @@ relevantly `TODAY_REDESIGN_PLAN.md` (the token set), `CALENDAR_STATS_PLAN.md` (t
 | 1 | Theme engine: dark token block + the dark Today tab | DONE |
 | 2 | Dark sheets, Stats calendar and pre-auth screens | DONE |
 | 3 | The Appearance control: Settings UI, persistence, no-flash boot | DONE |
-| 4 | Verify and deploy | → CURRENT |
+| 4 | Verify and deploy | DONE |
 | 5 | Commit and PR | DONE |
 
-**Last updated:** 2026-07-23 (Phase 5 complete out of order, on the user's instruction: the
-feature is committed and open as **PR #17** — Phase 4's verify + deploy is still outstanding
-and remains `→ CURRENT`).
+**Last updated:** 2026-07-23 (all phases done: Phase 4 verified both themes end-to-end and
+deployed to the live host; the feature is live and on **PR #17**. Outstanding for the user:
+merge #17 and an on-device pass on the driver's phone).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+**Phase 4 (2026-07-23) — run after Phase 5; the manifest change is a follow-up commit on
+PR #17:**
+
+- **Manifest decision (user's call): flipped dark.** `background_color`/`theme_color` in
+  `app/vite.config.ts` are now `#0e0b07` (the dark canvas) — the driver runs the app at
+  night, so the OS-painted splash sides with dark. iOS caches the manifest: he must delete
+  and re-add the PWA to see it; until then he keeps the greige splash (harmless).
+- **Full interaction regression green in both themes** (scratchpad `regress.mjs`,
+  production preview on 4322, 392×844, real Firestore writes cleaned up to the pound):
+  **32/32 dark, 31/31 light** — keypad add (+£5), preset add (chip lights, ✓ Added flash),
+  trips sheet count/newest-first, edit to £9.99, swipe-delete ×2 back to baseline, offline
+  add (CDP network emulation; chip shows **"Saving"** offline — not "Offline", which is the
+  fromCache label) then reconnect to Saved and cleanup, segmented re-tint (amber→teal in
+  both themes), Appearance present, preset editor, Stats month/year/day + day stepping
+  (the day's date lives in `.cal-crumbs`, not `.cal-day`), day-off view, dark-only b4/b5
+  glow (light: none), keyboard-only pass (Tab→hero, Enter opens, Escape closes), focus
+  ring visible (light `2px solid #D99400`, dark `2px solid #FFAE1F`), sign-in/splash/error
+  themed, sign out lands on sign-in.
+- **Theme behaviour: 26/26** (Phase 3's `verify.mjs` rerun as `theme-checks.mjs` against
+  this build): default-light boot, no-flash dark reload (stamped by DOMContentLoaded),
+  Auto live OS flips both ways with the meta tracking, reduced motion never shows the fade
+  class, pre-auth sign-in honours stored dark.
+- **Light identical to the pre-feature build:** baseline built from `origin/main` (931b4b7)
+  in a scratchpad worktree (node_modules junction + copied `.env`), served on 4323, same
+  surfaces shot read-only on both servers back-to-back: **0 differing pixels on all 13
+  comparable surfaces**; the only diff is the Settings sheet's new Appearance section — the
+  sanctioned change.
+- **Visual pass:** dark app shots match `docs/dark-mode-mockup.html` deep-links (Today,
+  Settings, Stats month/day) — ember ramp, glow, amber ring, lifted Dark pill.
+- **Deployed** with the service account (absolute credentials path) via `npx firebase-tools
+  deploy --only hosting --project taxi-tracker-70f05 --non-interactive`; release complete;
+  the live URL serves the verified bundle (`index-CQ4WkXD1.js`), the boot script and the
+  dark manifest. **Outstanding for the user:** on-device pass on the driver's phone (flip
+  to Dark in Settings, restart the PWA, confirm no flash + night legibility), and merging
+  PR #17.
+- **Gotchas for future sessions:** a crashed mid-run harness leaves its test trip behind —
+  clean up via admin SDK by `createdAt` timestamp (transactions carry **no `uid` field**;
+  query by `date`). The driver was actively logging trips during the run — keep write
+  windows short and delete strays immediately. Background Bash tasks do not inherit the
+  shell's cwd — `cd` inside the command. Port 4321 still held by the leftover previewer;
+  4322/4323 worked.
 
 **Phase 5 (2026-07-23) — executed before Phase 4 on the user's instruction:**
 
