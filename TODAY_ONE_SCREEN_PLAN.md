@@ -62,12 +62,27 @@ and the hero count-up (`HERO_COUNTUP_PLAN.md`). Read those for background if you
 | 2 | Card-machine console: digit grid + quick-fare column | DONE |
 | 3 | Lock the frame: one fixed screen, no page scroll | DONE |
 | 4 | Verify and deploy | DONE |
-| 5 | Commit and PR | **→ CURRENT** |
+| 5 | Commit and PR | DONE |
 
-**Last updated:** 2026-07-23 (Phase 4 complete; full regression passed against the production build; deployed to https://taxi-tracker-70f05.web.app).
+**Last updated:** 2026-07-23 (Phase 5 complete; all phases done. PR #16 open with CI green: https://github.com/Protonicwave/taxi-tracker/pull/16).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+**Phase 5 (2026-07-23):**
+
+- **PR:** https://github.com/Protonicwave/taxi-tracker/pull/16 — "Fit the whole Today tab on
+  one screen", targeting `main`, CI green (`build_and_preview` and `Deploy Preview` both pass).
+- **Branching:** PR #15 (`feat/calendar-stats`) was already merged, so the new branch
+  `feat/today-one-screen` was cut from `origin/main` (`e6edf56`, the #15 merge commit) and the
+  working-tree changes carried over cleanly.
+- **Staged diff verified clean:** exactly the 11 in-scope files (the eight modified app
+  sources, new `TripsSheet.tsx`, `docs/today-oneview-mockup.html`, and this plan). The CSVs,
+  migration scripts, `run*.bat` files and loose images were left out; `app/.env` and
+  `migration/serviceAccountKey.json` confirmed ignored via `git check-ignore`; a secret-string
+  scan of the staged diff matched only plan-doc prose.
+- Feature commit `6dcdaf4`; this note lands in a follow-up docs commit on the same branch,
+  matching the repo's established pattern.
 
 **Phase 4 (2026-07-23):**
 
