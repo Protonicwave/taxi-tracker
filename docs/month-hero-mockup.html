@@ -1,0 +1,392 @@
+<title>Stats Hero — Mockup</title>
+<style>
+  /* ============================================================
+     Taxi Tracker — "the period total is a hero, not a caption".
+     Refinement pass on the shipped calendar Stats (PR #15) after
+     seeing it on the dark theme (PR #17): BOTH zoom levels spend
+     ~150px on rows that all say "where you are" (heading,
+     breadcrumb, a whole row for two nav arrows) while the
+     period's headline figure is typeset as a grey caption — and
+     both scroll on a phone because of it. This mockup collapses
+     those rows into ONE hero block — breadcrumb above, the total
+     big / amber / counted-up (the Today tab's hero language),
+     arrows flanking it, the day-rate beneath — at the year level
+     AND the month level. Same block, same position; only the
+     number and crumb change as you zoom, which is itself the
+     premium move: the screen stops rearranging.
+     The phone frame below is 390×760 with overflow:hidden — a
+     hard boundary: if it fits here, it fits on his phone. Tap a
+     mini month to zoom in, the 2026 crumb to zoom out.
+     Dark tokens lifted verbatim from app/src/styles/index.css
+     (the :root[data-theme='dark'] block). June is filled to the
+     app's real headline — £5,383.55 over 27 worked days — other
+     months reuse the calendar-stats-mockup data.
+     ============================================================ */
+  :root{
+    color-scheme: dark;
+    --bg:#0e0b07; --bg-2:#1a1610;
+    --panel:#1f1b14; --panel-2:#16120b; --panel-3:#2a2519;
+    --line:#332c20;
+    --ink:#f4efe3; --ink-2:#bfb5a2; --muted:#7e7563;
+    --amber:#ffae1f; --amber-bright:#ffcb52; --amber-soft:#33270d;
+    --green:#3ed98a; --teal:#3bc7b7;
+    --heat-1:#2b2211; --heat-2:#4a3910; --heat-3:#7a5910; --heat-4:#b5820d; --heat-5:#f5ae17;
+    --heat-ink:#1a1409;
+    --e1:0 1px 2px rgba(0,0,0,.35), 0 2px 8px -3px rgba(0,0,0,.5);
+    --e2:0 2px 4px rgba(0,0,0,.4), 0 12px 26px -12px rgba(0,0,0,.65);
+    --fast:120ms; --base:220ms; --ease:cubic-bezier(.22,.61,.36,1);
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(130% 80% at 50% -8%, var(--bg-2), var(--bg) 62%);
+    color:var(--ink); min-height:100vh;
+    -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+    padding:34px 16px 72px;
+  }
+  .mono{font-family:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+
+  .intro{max-width:520px;margin:0 auto 8px;text-align:center}
+  .badge{display:inline-flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--amber);font-weight:800;background:var(--amber-soft);padding:6px 13px;border-radius:100px}
+  .intro h1{font-size:24px;margin:15px 0 6px;letter-spacing:-.02em;text-wrap:balance;font-weight:750}
+  .intro p{margin:0 auto;max-width:470px;color:var(--ink-2);font-size:13.5px;line-height:1.55}
+  .intro p b{color:var(--ink)}
+
+  .caption{max-width:400px;margin:14px auto 0;font-size:12px;line-height:1.55;color:var(--ink-2)}
+  .caption b{color:var(--ink)}
+  .footnote{max-width:520px;margin:40px auto 0;text-align:center;font-size:11px;line-height:1.6;color:var(--muted)}
+
+  /* ============ the phone frame — a hard 390×760 boundary ============ */
+  .phone-wrap{display:flex;justify-content:center;margin-top:26px}
+  .phone{
+    width:390px;height:760px;max-width:100%;
+    background:var(--bg);
+    border:1px solid var(--line);
+    border-radius:34px;
+    box-shadow:var(--e2), 0 0 0 6px #050403;
+    overflow:hidden;               /* nothing may escape — that IS the test */
+    display:flex;flex-direction:column;
+    padding:12px 16px 0;
+    position:relative;
+  }
+
+  /* ---- app header: one compact row (the "Earnings overview" sub-line
+         is retired — the hero now says what the screen is about) ---- */
+  .apphead{display:flex;align-items:center;gap:10px;padding:4px 2px 0}
+  .apphead h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.01em}
+  .saved{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:750;
+    color:var(--green);background:color-mix(in srgb, var(--green) 12%, transparent);
+    padding:5px 11px;border-radius:100px}
+  .saved::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--green)}
+  .gear{width:34px;height:34px;border-radius:50%;border:0;background:var(--panel);color:var(--ink-2);
+    display:grid;place-items:center;font-size:15px;cursor:pointer;box-shadow:var(--e1)}
+
+  /* ---- THE HERO — identical block at both zoom levels ---- */
+  .hero{margin-top:12px;text-align:center;position:relative;
+    padding:12px 6px 14px;border-radius:22px;
+    background:linear-gradient(180deg, #2b220f, #1c170c);
+    border:1px solid color-mix(in srgb, var(--amber) 22%, var(--line));
+    box-shadow:0 2px 4px rgba(0,0,0,.4), 0 18px 44px -16px rgba(255,174,31,.2);
+    overflow:hidden;flex:0 0 auto}
+  /* the lamp: a faint amber wash bleeding down from the top edge */
+  .hero::before{content:'';position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(90% 60% at 50% -10%, rgba(255,174,31,.16), transparent 62%)}
+  .crumbs{display:flex;justify-content:center;align-items:center;gap:7px;position:relative;min-height:24px}
+  .crumb{border:0;background:color-mix(in srgb, var(--panel-3) 70%, transparent);border-radius:100px;
+    padding:4px 11px;font-family:inherit;font-size:11px;font-weight:750;color:var(--ink-2);cursor:pointer;
+    transition:background var(--fast) var(--ease), color var(--fast) var(--ease)}
+  .crumb.here{background:var(--amber-soft);color:var(--amber);cursor:default}
+  .crumb-sep{font-size:10.5px;color:var(--muted);font-weight:800}
+  .hero-row{display:flex;align-items:center;gap:6px;margin-top:9px;position:relative}
+  .hstep{flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);
+    background:var(--panel);color:var(--ink-2);font-size:18px;font-weight:700;font-family:inherit;
+    display:grid;place-items:center;cursor:pointer;box-shadow:var(--e1);
+    transition:transform var(--fast) var(--ease), opacity var(--fast) var(--ease)}
+  .hstep:active:not(:disabled){transform:scale(.9)}
+  .hstep:disabled{opacity:.3;cursor:default}
+  .hero-amt{flex:1;font-size:42px;font-weight:800;letter-spacing:-.02em;line-height:1;
+    color:var(--amber);font-variant-numeric:tabular-nums;
+    text-shadow:0 0 26px rgba(255,174,31,.3);
+    /* pennies ride smaller — the pounds carry the glance */
+    white-space:nowrap}
+  .hero-amt .pence{font-size:24px;font-weight:750;letter-spacing:0}
+  .hero-sub{margin-top:8px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--muted);position:relative}
+  .hero-sub b{color:var(--ink-2);font-weight:800}
+  .hero-sub .dot{color:color-mix(in srgb, var(--amber) 55%, transparent);margin:0 4px}
+
+  /* ---- the calendar zone: whatever the level renders, centred in the
+         height that remains — the tab bar never scrolls away ---- */
+  .calzone{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0;margin-top:6px}
+
+  /* month level: true squares */
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .cal .dow{font-size:9.5px;font-weight:800;letter-spacing:.06em;color:var(--muted);
+    text-align:center;align-self:end;padding-bottom:1px}
+  .cal .day{aspect-ratio:1;border-radius:11px;display:grid;place-items:center;position:relative;
+    font-size:12px;font-weight:750;color:var(--ink-2);cursor:pointer;border:0;font-family:inherit;padding:0;
+    transition:transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease)}
+  .cal .day:active{transform:scale(.92)}
+  .cal .blank{background:transparent}
+  .cal .off{background:transparent;border:1px dashed color-mix(in srgb, var(--line) 80%, var(--muted));
+    color:var(--muted);font-weight:650}
+  .cal .future{background:transparent;border:1px solid color-mix(in srgb, var(--line) 60%, transparent);
+    color:color-mix(in srgb, var(--muted) 55%, transparent);cursor:default}
+  .cal .day.b1{background:var(--heat-1)}
+  .cal .day.b2{background:var(--heat-2)}
+  .cal .day.b3{background:var(--heat-3)}
+  .cal .day.b4{background:var(--heat-4);color:var(--heat-ink);box-shadow:0 0 10px -4px rgba(245,174,23,.5)}
+  .cal .day.b5{background:var(--heat-5);color:var(--heat-ink);box-shadow:0 0 14px -3px rgba(245,174,23,.6)}
+  .cal .day.today{box-shadow:0 0 0 2px var(--panel), 0 0 0 3.5px var(--amber)}
+  .cal .day.b4.today{box-shadow:0 0 0 2px var(--panel), 0 0 0 3.5px var(--amber), 0 0 10px -4px rgba(245,174,23,.5)}
+  .cal .day.b5.today{box-shadow:0 0 0 2px var(--panel), 0 0 0 3.5px var(--amber), 0 0 14px -3px rgba(245,174,23,.6)}
+
+  /* year level: 12 mini heatmap months, 3×4 — squares in miniature */
+  .yeargrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 12px}
+  .mini{border:0;background:transparent;padding:5px 6px 6px;border-radius:12px;font-family:inherit;cursor:pointer;
+    transition:background var(--fast) var(--ease), transform var(--fast) var(--ease)}
+  .mini:hover{background:var(--panel)}
+  .mini:active{transform:scale(.95)}
+  .mini.future-m{cursor:default;opacity:.45}
+  .mini.future-m:hover{background:transparent}
+  .mini .mname{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);
+    text-align:left;margin-bottom:4px}
+  .mini .mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2.5px}
+  .mini .mc{aspect-ratio:1;border-radius:3px}
+  .mini .mtot{margin-top:4px;font-size:10px;font-weight:750;color:var(--muted);text-align:left}
+  .mc.b0{background:transparent}
+  .mc.bfut{background:color-mix(in srgb, var(--panel-3) 45%, transparent)}
+  .mc.boff{background:var(--panel-3)}
+  .mc.b1{background:var(--heat-1)}
+  .mc.b2{background:var(--heat-2)}
+  .mc.b3{background:var(--heat-3)}
+  .mc.b4{background:var(--heat-4)}
+  .mc.b5{background:var(--heat-5)}
+  .mc.today-mc{box-shadow:0 0 0 1.5px var(--amber)}
+
+  /* ---- tab bar (frosted, as shipped) ---- */
+  .tabbar{flex:0 0 auto;margin:10px -16px 0;padding:10px 40px 16px;
+    display:flex;justify-content:space-around;align-items:center;
+    background:rgba(30,26,19,.68);backdrop-filter:blur(14px);
+    border-top:1px solid color-mix(in srgb, var(--line) 70%, transparent);
+    box-shadow:0 -12px 30px -22px rgba(0,0,0,.6)}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:transparent;
+    font-family:inherit;font-size:11.5px;font-weight:750;color:var(--muted);cursor:pointer;position:relative;
+    padding:2px 18px}
+  .tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .tab.active{color:var(--amber)}
+  .tab.active::before{content:'';position:absolute;top:-10px;left:50%;transform:translateX(-50%);
+    width:34px;height:3px;border-radius:100px;background:var(--amber)}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important}
+  }
+</style>
+
+<div class="intro">
+  <span class="badge">Stats · Hero at every zoom</span>
+  <h1>The period total is a hero, not a caption</h1>
+  <p>Both zoom levels of the shipped Stats spend three rows saying "where you are" — heading,
+  breadcrumb, a whole row for two arrows — while the headline figure is typeset as a grey footnote,
+  and both scroll on a phone because of it. This folds all three into <b>one hero block that is
+  identical at year and month</b>: total big, amber, counted-up; arrows flanking it; the day-rate
+  beneath. Only the number and crumb change as you zoom — the screen stops rearranging. The frame
+  below is a hard 390×760 boundary: <b>tap a mini month to zoom in, the 2026 crumb to zoom out</b>,
+  ‹ › to flick months.</p>
+</div>
+
+<div class="phone-wrap">
+  <div class="phone">
+    <div class="apphead">
+      <h2>Statistics</h2>
+      <span class="saved">Saved</span>
+      <button class="gear" aria-label="settings">⚙</button>
+    </div>
+
+    <div class="hero">
+      <div class="crumbs" id="crumbs"></div>
+      <div class="hero-row">
+        <button class="hstep" id="prev" aria-label="previous">‹</button>
+        <div class="hero-amt mono" id="amt">£0<span class="pence">.00</span></div>
+        <button class="hstep" id="next" aria-label="next">›</button>
+      </div>
+      <div class="hero-sub" id="sub"></div>
+    </div>
+
+    <div class="calzone" id="calzone"></div>
+
+    <div class="tabbar">
+      <button class="tab">
+        <svg viewBox="0 0 24 24"><path d="M3 13l2-5.5A2 2 0 0 1 6.9 6h10.2a2 2 0 0 1 1.9 1.5L21 13v5a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H6v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5z"/><circle cx="7.5" cy="14.5" r=".5"/><circle cx="16.5" cy="14.5" r=".5"/></svg>
+        Today
+      </button>
+      <button class="tab active">
+        <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-9M21 20H3"/></svg>
+        Stats
+      </button>
+    </div>
+  </div>
+</div>
+
+<p class="caption"><b>What moved:</b> the "Earnings overview" sub-line is retired (the hero says it
+better); breadcrumb, heading and arrow-row are now one block on the Today tab's re-lit hero surface
+(amber wash, lamp glow); the total counts up on arrival — pennies live, riding smaller so the pounds
+carry the glance. <b>The same block serves both levels</b> — at the year it holds the year total and
+the ‹ › would flick years (dimmed here: 2026 is the only year with data); at the month it holds the
+month total and flicks months. Day cells are <b>true squares</b>, centred in whatever height remains,
+so the tab bar never scrolls away at either level. <b>Deliberately not added:</b> best-day chips,
+vs-last-month deltas, sparklines. Premium here is hierarchy and restraint, not more data.</p>
+
+<div class="footnote">
+  Dark tokens verbatim from <span class="mono">app/src/styles/index.css</span> — hero surface, heat
+  ramp, cell glow and tab frost are the shipped values. June is filled to the app's real headline
+  (£5,383.55 · 27 days · £199 a day, offs on the 14th/21st/28th); other months reuse the
+  calendar-stats-mockup data. Count-up eases over ~0.9s on arrival, ~0.3s on zooms and flicks, and
+  snaps under reduced motion.
+</div>
+
+<script>
+  // ---- day totals: "YYYY-MM-DD" -> £. June crafted to the app's real
+  // headline (sums to 5383.55 over 27 worked days); other months from the
+  // calendar-stats mockup's real log. Days absent or 0 = off.
+  var DAYS = {
+    "2026-01-02":201,"2026-01-03":42,"2026-01-05":88,"2026-01-06":120,"2026-01-07":116,"2026-01-08":145,"2026-01-09":289,"2026-01-10":42,"2026-01-15":313.96,"2026-01-16":178,"2026-01-17":259,"2026-01-30":167,"2026-01-31":270,
+    "2026-02-02":178,"2026-02-03":178,"2026-02-04":120,"2026-02-05":229,"2026-02-06":325,"2026-02-07":240,"2026-02-09":119,"2026-02-10":74,"2026-02-11":87,"2026-02-12":156,"2026-02-13":218,"2026-02-16":206,"2026-02-17":132,"2026-02-18":40,"2026-02-19":103,"2026-02-20":333,"2026-02-21":229,"2026-02-24":167,"2026-02-25":108,"2026-02-26":171,"2026-02-27":225,
+    "2026-03-02":95,"2026-03-03":100,"2026-03-04":13,"2026-03-05":130,"2026-03-06":277,"2026-03-07":203,"2026-03-09":59,"2026-03-10":67,"2026-03-12":56,"2026-03-13":284,"2026-03-16":74,"2026-03-17":132,"2026-03-18":72,"2026-03-19":171,"2026-03-20":213.60,"2026-03-21":91,"2026-03-23":50,"2026-03-24":235,"2026-03-25":329.20,"2026-03-26":131.90,"2026-03-27":307.60,"2026-03-28":195.10,"2026-03-30":137,"2026-03-31":135.30,
+    "2026-04-01":74.40,"2026-04-02":106.70,"2026-04-03":190.80,"2026-04-04":204.60,"2026-04-13":131.80,"2026-04-14":241.90,"2026-04-15":89.80,"2026-04-16":517.50,"2026-04-17":133.05,"2026-04-18":209.40,"2026-04-20":180,"2026-04-21":52.80,"2026-04-22":13.10,"2026-04-23":144.80,"2026-04-24":334.50,"2026-04-25":257.05,"2026-04-27":50,"2026-04-29":24.50,"2026-04-30":189.30,
+    "2026-05-01":151.30,"2026-05-05":132.20,"2026-05-06":174.60,"2026-05-07":140,"2026-05-12":66.30,"2026-05-13":62.80,"2026-05-14":172.70,"2026-05-15":293.90,"2026-05-16":226.55,"2026-05-18":224.20,"2026-05-19":305.80,"2026-05-20":127.70,"2026-05-21":240.70,"2026-05-22":338.50,"2026-05-23":224.20,"2026-05-25":404.55,"2026-05-29":244.45,"2026-05-30":176.50,
+    "2026-06-01":120,"2026-06-02":150,"2026-06-03":85,"2026-06-04":260,"2026-06-05":230,"2026-06-06":340,"2026-06-07":64,"2026-06-08":95,"2026-06-09":110,"2026-06-10":98,"2026-06-11":290,"2026-06-12":280,"2026-06-13":330,"2026-06-15":160,"2026-06-16":105,"2026-06-17":130,"2026-06-18":265,"2026-06-19":320,"2026-06-20":315,"2026-06-22":140,"2026-06-23":118,"2026-06-24":135,"2026-06-25":288.55,"2026-06-26":345,"2026-06-27":290,"2026-06-29":150,"2026-06-30":170,
+    "2026-07-01":131,"2026-07-02":164.90,"2026-07-03":246,"2026-07-04":258.50,"2026-07-06":142,"2026-07-07":128.60,"2026-07-09":173,"2026-07-10":232.40,"2026-07-11":204.50,"2026-07-14":119,"2026-07-16":151,"2026-07-17":146,"2026-07-20":158.90,"2026-07-21":152,"2026-07-22":130.90
+  };
+  var YEAR = 2026, TODAY_M = 6, TODAY_D = 22;
+  var BINS = [96, 151, 229, 306];
+  var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function binOf(v){ return v < BINS[0] ? 1 : v < BINS[1] ? 2 : v < BINS[2] ? 3 : v <= BINS[3] ? 4 : 5; }
+  function key(m, d){ return YEAR + "-" + String(m+1).padStart(2,"0") + "-" + String(d).padStart(2,"0"); }
+  function daysInMonth(m){ return new Date(YEAR, m+1, 0).getDate(); }
+  function firstDow(m){ return (new Date(YEAR, m, 1).getDay() + 6) % 7; } // 0 = Mon
+
+  function monthStats(m){
+    var total = 0, worked = 0;
+    for (var d = 1; d <= daysInMonth(m); d++){
+      var v = DAYS[key(m, d)] || 0;
+      if (v > 0){ total += v; worked++; }
+    }
+    return { total: total, worked: worked };
+  }
+  function yearStats(){
+    var total = 0, worked = 0;
+    for (var m = 0; m < 12; m++){ var st = monthStats(m); total += st.total; worked += st.worked; }
+    return { total: total, worked: worked };
+  }
+
+  var amtEl = document.getElementById("amt");
+  var subEl = document.getElementById("sub");
+  var zoneEl = document.getElementById("calzone");
+  var crumbsEl = document.getElementById("crumbs");
+  var prevBtn = document.getElementById("prev");
+  var nextBtn = document.getElementById("next");
+  var raf = null;
+
+  function paintAmt(v){
+    var pounds = Math.floor(v);
+    var pence = Math.round((v - pounds) * 100);
+    amtEl.innerHTML = "£" + pounds.toLocaleString("en-GB") +
+      '<span class="pence">.' + String(pence).padStart(2, "0") + "</span>";
+  }
+
+  // Count-up: the Today hero's arrival move. ~0.9s on first paint, a quick
+  // 0.3s re-count on zooms and flicks; reduced motion snaps.
+  function countTo(total, ms){
+    if (raf) cancelAnimationFrame(raf);
+    if (reduced || ms === 0){ paintAmt(total); return; }
+    var t0 = performance.now();
+    function tick(t){
+      var p = Math.min(1, (t - t0) / ms);
+      var e = 1 - Math.pow(1 - p, 3); // ease-out cubic
+      paintAmt(total * e);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    }
+    raf = requestAnimationFrame(tick);
+  }
+
+  function setHero(stats, ms){
+    countTo(stats.total, ms);
+    subEl.innerHTML = "<b>" + stats.worked + " days worked</b><span class='dot'>·</span><b>£" +
+      (stats.worked ? Math.round(stats.total / stats.worked) : 0) + " a day</b>";
+  }
+
+  /* ---------- year level ---------- */
+  function renderYear(firstPaint){
+    setHero(yearStats(), firstPaint ? 900 : 300);
+    crumbsEl.innerHTML = '<button class="crumb here">2026</button>';
+    // year arrows would flick 2025 ↔ 2027 — dimmed: 2026 is the only year with data
+    prevBtn.disabled = true; nextBtn.disabled = true;
+    prevBtn.onclick = nextBtn.onclick = null;
+
+    var grid = document.createElement("div");
+    grid.className = "yeargrid";
+    for (var m = 0; m < 12; m++){
+      (function(m){
+        var st = monthStats(m);
+        var future = m > TODAY_M;
+        var btn = document.createElement("button");
+        btn.className = "mini" + (future ? " future-m" : "");
+        var cells = "";
+        for (var b = 0; b < firstDow(m); b++) cells += '<span class="mc b0"></span>';
+        for (var d = 1; d <= daysInMonth(m); d++){
+          var v = DAYS[key(m, d)] || 0;
+          var cls;
+          if (m > TODAY_M || (m === TODAY_M && d > TODAY_D)) cls = "bfut";
+          else if (v > 0) cls = "b" + binOf(v);
+          else cls = "boff";
+          if (m === TODAY_M && d === TODAY_D) cls += " today-mc";
+          cells += '<span class="mc ' + cls + '"></span>';
+        }
+        btn.innerHTML = '<div class="mname">' + MONTHS[m].slice(0,3) + '</div>' +
+          '<div class="mgrid">' + cells + '</div>' +
+          '<div class="mtot mono">' + (st.total > 0 ? "£" + Math.round(st.total).toLocaleString("en-GB") : "—") + '</div>';
+        if (!future) btn.addEventListener("click", function(){ renderMonth(m); });
+        grid.appendChild(btn);
+      })(m);
+    }
+    zoneEl.innerHTML = "";
+    zoneEl.appendChild(grid);
+  }
+
+  /* ---------- month level ---------- */
+  function renderMonth(m){
+    setHero(monthStats(m), 300);
+    crumbsEl.innerHTML = '<button class="crumb" id="crumb-year">2026</button>' +
+      '<span class="crumb-sep">›</span>' +
+      '<button class="crumb here">' + MONTHS[m] + '</button>';
+    document.getElementById("crumb-year").addEventListener("click", function(){ renderYear(false); });
+
+    var html = '<div class="cal">' +
+      '<span class="dow">M</span><span class="dow">T</span><span class="dow">W</span>' +
+      '<span class="dow">T</span><span class="dow">F</span><span class="dow">S</span><span class="dow">S</span>';
+    for (var b = 0; b < firstDow(m); b++) html += '<span class="blank"></span>';
+    for (var d = 1; d <= daysInMonth(m); d++){
+      var v = DAYS[key(m, d)] || 0;
+      var isFuture = m > TODAY_M || (m === TODAY_M && d > TODAY_D);
+      var cls = isFuture ? "future" : v > 0 ? "b" + binOf(v) : "off";
+      if (m === TODAY_M && d === TODAY_D) cls += " today";
+      html += '<button class="day ' + cls + '"' + (isFuture ? " disabled" : "") + '>' + d + '</button>';
+    }
+    html += '</div>';
+    zoneEl.innerHTML = html;
+
+    prevBtn.disabled = m === 0;
+    nextBtn.disabled = m === TODAY_M;
+    prevBtn.onclick = function(){ if (m > 0) renderMonth(m - 1); };
+    nextBtn.onclick = function(){ if (m < TODAY_M) renderMonth(m + 1); };
+  }
+
+  // land on the year — the level that scrolled worst in the shipped app
+  renderYear(true);
+</script>

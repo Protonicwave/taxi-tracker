@@ -26,18 +26,19 @@ export default function AuthedApp() {
         <TransactionsProvider>
           <QuickFaresProvider>
             <RevealProvider>
-              {/* One wrapper, two behaviours. Stats keeps its plain scrolling
-                  page exactly as it has always been; Today swaps in the fixed
-                  one-screen frame (`.today-frame`: a flex column whose bottom
-                  padding clears the floating tab bar). `overflow-y-auto` stays
-                  on both — on Today the stack normally fits the viewport
-                  exactly so there is nothing to scroll, and it doubles as the
+              {/* One wrapper, two frames. Both tabs are fixed one-screen
+                  columns whose bottom padding clears the floating tab bar
+                  (`.today-frame` and `.stats-frame` — same shape, kept
+                  separate so each tab owns its own frame). `overflow-y-auto`
+                  stays on both — normally the stack fits the viewport exactly
+                  so there is nothing to scroll, and it doubles as the
                   short-viewport guard: rather than crush the keys below the
-                  tray's minimum height, the page scrolls. */}
+                  keypad tray's minimum (Today) or the calendar below its grid
+                  (Stats), the page scrolls. */}
               <div
                 className={cn(
                   'min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-[18px] pt-1.5',
-                  tab === 'today' ? 'today-frame' : 'pb-[96px]',
+                  tab === 'today' ? 'today-frame' : 'stats-frame',
                 )}
               >
                 {tab === 'today' ? <TodayScreen /> : <StatsScreen />}
