@@ -66,6 +66,23 @@ function renderScreen() {
   );
 }
 
+type User = ReturnType<typeof userEvent.setup>;
+
+/** The tappable takings hero (its accessible name is its visible content). */
+const heroButton = () => screen.getByRole('button', { name: /today.s takings/i });
+
+/** Open the trips sheet from the hero and return its dialog. */
+async function openTrips(user: User) {
+  await user.click(heroButton());
+  return screen.getByRole('dialog', { name: /today.s trips/i });
+}
+
+/** The trips sheet leaves asynchronously after its exit animation. */
+const tripsSheetGone = () =>
+  waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: /today.s trips/i })).not.toBeInTheDocument(),
+  );
+
 beforeEach(() => {
   vi.clearAllMocks();
   quickFaresRef.current = [5, 10, 15];
@@ -78,14 +95,50 @@ beforeEach(() => {
 });
 
 describe('TodayScreen', () => {
-  it('shows today’s takings and entries from the data layer', () => {
+  it('shows today’s takings and keeps the entries behind the hero', async () => {
+    const user = userEvent.setup();
     renderScreen();
     expect(screen.getByText('20.50')).toBeInTheDocument(); // meter total
     expect(screen.getByText('2 trips')).toBeInTheDocument();
+    // The list no longer lives on the page — it opens from the hero.
     expect(
-      screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }),
+      screen.queryByRole('button', { name: 'Edit Standard Fare of £12.50' }),
+    ).not.toBeInTheDocument();
+
+    const dialog = await openTrips(user);
+    expect(
+      within(dialog).getByRole('button', { name: 'Edit Standard Fare of £12.50' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Edit School Run of £8.00' })).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Edit School Run of £8.00' }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens the trips sheet from the hero and closes it via Done, Escape and the backdrop', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    const dialog = await openTrips(user);
+    expect(within(dialog).getByText('2 entries · £20.50')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    await tripsSheetGone();
+
+    await openTrips(user);
+    await user.keyboard('{Escape}');
+    await tripsSheetGone();
+
+    await openTrips(user);
+    await user.click(screen.getByRole('button', { name: 'Close trip list' }));
+    await tripsSheetGone();
+  });
+
+  it('opens the trips sheet with the keyboard', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    heroButton().focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('dialog', { name: /today.s trips/i })).toBeInTheDocument();
   });
 
   it('logs a fare through addFare and keeps the keypad ready', async () => {
@@ -163,6 +216,7 @@ describe('TodayScreen', () => {
     const user = userEvent.setup();
     renderScreen();
 
+    await openTrips(user);
     await user.click(screen.getByRole('button', { name: 'Delete School Run of £8.00' }));
     expect(deleteFareMock).toHaveBeenCalledWith('a');
   });
@@ -171,6 +225,7 @@ describe('TodayScreen', () => {
     const user = userEvent.setup();
     renderScreen();
 
+    await openTrips(user);
     await user.click(screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit trip' });
     expect(dialog).toBeInTheDocument();
@@ -186,6 +241,7 @@ describe('TodayScreen', () => {
     const user = userEvent.setup();
     renderScreen();
 
+    await openTrips(user);
     await user.click(screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit trip' });
     expect(within(dialog).queryByRole('group', { name: 'Amount keypad' })).not.toBeInTheDocument();
@@ -198,6 +254,7 @@ describe('TodayScreen', () => {
     const user = userEvent.setup();
     renderScreen();
 
+    await openTrips(user);
     await user.click(screen.getByRole('button', { name: 'Edit School Run of £8.00' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit trip' });
     const chip = within(dialog).getByRole('button', { name: 'Standard Fare' });
@@ -216,6 +273,7 @@ describe('TodayScreen', () => {
     const user = userEvent.setup();
     renderScreen();
 
+    await openTrips(user);
     await user.click(screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit trip' });
     await user.click(within(dialog).getByRole('button', { name: 'Amount £12.50 — change amount' }));
@@ -232,6 +290,7 @@ describe('TodayScreen', () => {
     const user = userEvent.setup();
     renderScreen();
 
+    await openTrips(user);
     await user.click(screen.getByRole('button', { name: 'Edit School Run of £8.00' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit trip' });
     await user.click(within(dialog).getByRole('button', { name: /change amount/ }));
@@ -246,6 +305,7 @@ describe('TodayScreen', () => {
   it('cancels without saving via the close button, Escape and the backdrop', async () => {
     const user = userEvent.setup();
     renderScreen();
+    await openTrips(user);
     const openSheet = () =>
       user.click(screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }));
     // Closing plays a short exit animation, so the sheet leaves asynchronously.
@@ -262,6 +322,8 @@ describe('TodayScreen', () => {
     await openSheet();
     await user.keyboard('{Escape}');
     await sheetGone();
+    // Escape closed only the top sheet — the trips sheet beneath stays open.
+    expect(screen.getByRole('dialog', { name: /today.s trips/i })).toBeInTheDocument();
 
     await openSheet();
     // The backdrop is the close control that sits outside the dialog itself.
@@ -280,6 +342,7 @@ describe('TodayScreen', () => {
     const user = userEvent.setup();
     renderScreen();
 
+    await openTrips(user);
     await user.click(screen.getByRole('button', { name: 'Edit School Run of £8.00' }));
     await user.click(screen.getByRole('button', { name: 'Delete trip' }));
     await waitFor(() => expect(deleteFareMock).toHaveBeenCalledWith('a'));
@@ -292,6 +355,7 @@ describe('TodayScreen', () => {
     const user = userEvent.setup();
     renderScreen();
 
+    await openTrips(user);
     await user.click(screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(editFareMock).toHaveBeenCalled());
@@ -302,9 +366,11 @@ describe('TodayScreen', () => {
     expect(within(other).getByText('£8.00')).not.toHaveClass('card-amt-flash');
   });
 
-  it('shows loading and error states', () => {
+  it('shows the loading, error and empty states inside the trips sheet', async () => {
+    const user = userEvent.setup();
     setState({ transactions: [], status: 'loading' });
     const { rerender } = renderScreen();
+    await openTrips(user);
     expect(screen.getByText(/loading today/i)).toBeInTheDocument();
 
     setState({ transactions: [], status: 'error', error: new Error('nope') });
@@ -314,5 +380,13 @@ describe('TodayScreen', () => {
       </ToastProvider>,
     );
     expect(screen.getByText(/can.t load your trips/i)).toBeInTheDocument();
+
+    setState({ transactions: [] });
+    rerender(
+      <ToastProvider>
+        <TodayScreen />
+      </ToastProvider>,
+    );
+    expect(screen.getByText(/no trips yet/i)).toBeInTheDocument();
   });
 });

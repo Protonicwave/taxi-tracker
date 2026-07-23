@@ -139,6 +139,22 @@
     background: radial-gradient(130% 80% at 50% -8%, var(--color-bg-2), var(--color-bg) 62%);
   }
 
+  /* ---- Today's one-screen frame ----
+     The Today tab is one fixed column — header, hero, console — sized to the
+     viewport with no page scrolling; the console flexes to absorb the leftover
+     height. The bottom padding clears the floating tab bar exactly (9px top
+     pad + ~48px icon-and-label content + its safe-area-aware bottom pad) plus
+     a hair of clearance, so the console ends flush above the bar. The
+     wrapper keeps `overflow-y: auto` (set as a utility alongside this class)
+     as the short-viewport guard: normally the stack fits exactly and nothing
+     scrolls, but when the viewport cannot hold the tray at its 250px minimum
+     the page scrolls rather than crushing the keys. */
+  .today-frame {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: calc(59px + max(24px, env(safe-area-inset-bottom)));
+  }
+
   /* ---- frosted floating tab bar ---- */
   /* Translucent + blurred so the timeline shows through as it scrolls under. */
   .tab-bar {
@@ -261,6 +277,23 @@
       opacity: 0.6;
       transform: scale(1);
     }
+  }
+
+  /* ---- tappable hero: the whole meter card opens the trips sheet ----
+     Resets the button chrome the card variant picks up, and presses down
+     slightly on tap. The press uses the independent `scale` property rather
+     than `transform`: the arrive animation's fill holds `transform` after the
+     reveal, and `scale` composes with it instead of being overridden. */
+  .meter-tap {
+    display: block;
+    width: 100%;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    transition: scale var(--duration-fast) var(--ease-standard);
+  }
+  .meter-tap:active {
+    scale: 0.99;
   }
 
   /* ---- Stats calendar: one calendar, three zoom levels ----
@@ -635,7 +668,7 @@
   .amount-rule {
     height: 3px;
     width: 40px;
-    margin: 0 auto 12px;
+    margin: 0 auto 10px;
     border-radius: 100px;
     background: var(--color-line);
     opacity: 0.9;
@@ -689,26 +722,47 @@
     }
   }
 
-  /* ---- quick-fare chips: one-tap presets between the amount and the keypad ----
-     Pill "keys" sharing the keypad's raised finish (the markup pairs .qf-chip
-     with .keypad-key, so the illuminated background and press-in come from
-     there). A chip lights in the active category's accent — set inline via
-     --qf-accent, so it re-tints live as the segmented control flips — while
-     the amount equals its preset, and lets go the moment the value diverges. */
-  .qf-row {
+  /* ---- card-machine tray: the digit grid and the quick fares on one recess ----
+     The console's keypad and presets share a single recessed tray (the mockup's
+     card machine): three columns of flexing digit keys on the left, and the
+     preset pills as their own column behind a hairline on the right. The tray
+     soaks up remaining console height, keeping the keys near-circular. */
+  .console-tray {
     display: flex;
-    gap: 9px;
-    margin-bottom: 12px;
+    flex: 1;
+    gap: 10px;
+    min-height: 250px;
+    border-radius: 18px;
+    padding: 11px;
+  }
+
+  /* ---- quick-fare column: one-tap presets beside the digit grid ----
+     Visibly NOT digit keys: flat amber-soft pills with a thin amber ring,
+     against the raised white keys. A pill fills solid in the active category's
+     accent — set inline via --qf-accent, so it re-tints live as the segmented
+     control flips — while the amount equals its preset, and lets go the moment
+     keypad input diverges the value. */
+  .qf-col {
+    display: flex;
+    flex: 0 0 26%;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+    padding-left: 10px;
+    border-left: 1px solid var(--color-line);
   }
   .qf-chip {
     flex: 1;
+    min-height: 0;
     border: 0;
     border-radius: 100px;
-    padding: 12px 6px;
+    padding: 0 4px;
     font-size: 16px;
     font-weight: 750;
-    color: var(--color-ink);
+    color: var(--color-amber);
     letter-spacing: -0.01em;
+    background: var(--color-amber-soft);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 22%, transparent);
     cursor: pointer;
     transition:
       transform var(--duration-fast) var(--ease-standard),
@@ -718,23 +772,21 @@
   }
   .qf-chip:active {
     transform: scale(0.94);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 30%, transparent);
   }
   .qf-pound {
-    color: var(--color-muted);
-    font-size: 13px;
+    color: color-mix(in srgb, var(--color-amber) 55%, var(--color-muted));
+    font-size: 12px;
     margin-right: 1px;
     transition: color var(--duration-fast) var(--ease-standard);
   }
-  /* Defined after .keypad-key so the lit surface wins over the raised finish. */
   .qf-chip.is-on {
-    background: color-mix(in srgb, var(--qf-accent) 14%, var(--color-panel));
-    color: var(--qf-accent);
-    box-shadow:
-      inset 0 0 0 1.5px color-mix(in srgb, var(--qf-accent) 55%, transparent),
-      0 3px 8px -2px color-mix(in srgb, var(--qf-accent) 30%, transparent);
+    background: var(--qf-accent);
+    color: #ffffff;
+    box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--qf-accent) 65%, transparent);
   }
   .qf-chip.is-on .qf-pound {
-    color: color-mix(in srgb, var(--qf-accent) 60%, var(--color-muted));
+    color: rgba(255, 255, 255, 0.75);
   }
 
   /* ---- settings gear: the one visible way into the Settings sheet ---- */
@@ -1001,6 +1053,36 @@
       opacity: 0;
       transform: translateY(16px);
     }
+  }
+
+  /* ---- trips sheet: the day's fares, behind a tap on the hero ----
+     Shares the edit sheet's backdrop and enter/exit choreography, but floats
+     as its own fully-rounded panel on the sheet surface, per the one-screen
+     mockup. The card list is the only thing that scrolls, fading out at its
+     bottom edge; the scrollbar stays hidden like the mockup's. */
+  .trips-panel {
+    background: var(--color-bg-2);
+    box-shadow: var(--shadow-e3);
+    animation: sheet-up var(--duration-base) var(--ease-standard);
+  }
+  .trips-panel.is-closing {
+    animation: sheet-down 0.18s var(--ease-standard) forwards;
+  }
+  .trips-scroll {
+    -webkit-mask-image: linear-gradient(#000 0, #000 calc(100% - 18px), transparent);
+    mask-image: linear-gradient(#000 0, #000 calc(100% - 18px), transparent);
+    scrollbar-width: none;
+  }
+  .trips-scroll::-webkit-scrollbar {
+    width: 0;
+  }
+  .trips-done {
+    background: var(--color-panel);
+    box-shadow: var(--shadow-e1);
+    transition: scale var(--duration-fast) var(--ease-standard);
+  }
+  .trips-done:active {
+    scale: 0.98;
   }
 
   /* ---- edit sheet: category chips ---- */

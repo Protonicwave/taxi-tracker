@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { QuickFaresProvider } from '@/data/QuickFaresProvider';
+import { cn } from '@/lib/cn';
 import { TransactionsProvider } from '@/data/TransactionsProvider';
 import { StatsScreen } from '@/features/stats/StatsScreen';
 import { TodayScreen } from '@/features/trips/TodayScreen';
@@ -25,7 +26,20 @@ export default function AuthedApp() {
         <TransactionsProvider>
           <QuickFaresProvider>
             <RevealProvider>
-              <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-[18px] pt-1.5 pb-[96px]">
+              {/* One wrapper, two behaviours. Stats keeps its plain scrolling
+                  page exactly as it has always been; Today swaps in the fixed
+                  one-screen frame (`.today-frame`: a flex column whose bottom
+                  padding clears the floating tab bar). `overflow-y-auto` stays
+                  on both — on Today the stack normally fits the viewport
+                  exactly so there is nothing to scroll, and it doubles as the
+                  short-viewport guard: rather than crush the keys below the
+                  tray's minimum height, the page scrolls. */}
+              <div
+                className={cn(
+                  'min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-[18px] pt-1.5',
+                  tab === 'today' ? 'today-frame' : 'pb-[96px]',
+                )}
+              >
                 {tab === 'today' ? <TodayScreen /> : <StatsScreen />}
               </div>
               <TabBar active={tab} onChange={setTab} />

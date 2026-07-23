@@ -20,7 +20,7 @@ import { QuickFares } from './QuickFares';
 import { SyncIndicator } from './SyncIndicator';
 import { selectTodayEntries } from './todaySelection';
 import { TripEditSheet, type FareChanges } from './TripEditSheet';
-import { TripList } from './TripList';
+import { TripsSheet } from './TripsSheet';
 
 /**
  * The Today tab: the driver's daily logging loop. Reads live from Firestore
@@ -46,6 +46,8 @@ export function TodayScreen() {
 
   const [category, setCategory] = useState<FareCategory>('standard_fare');
   const [amount, setAmount] = useState('');
+  // The day's trip list lives behind the hero, in a bottom sheet.
+  const [tripsOpen, setTripsOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState(false);
   // The card whose amount is playing the just-saved flash, cleared one-shot.
@@ -112,7 +114,7 @@ export function TodayScreen() {
 
   return (
     <>
-      <header className="flex items-center justify-between px-0.5 pt-2 pb-3">
+      <header className="flex items-center justify-between px-0.5 pt-1 pb-2">
         <div className="text-[14px] font-[650] text-ink">
           {formatWeekday(now)}
           <small className="mt-px block text-[11px] font-semibold tracking-[0.02em] text-muted">
@@ -130,11 +132,16 @@ export function TodayScreen() {
         amount={total}
         tripCount={tripCount}
         loading={status !== 'ready'}
+        onOpen={() => setTripsOpen(true)}
       />
 
+      {/* Flexes to fill the frame's leftover height (the tray inside soaks it
+          up, keeping the keys near-circular); its content minimum — chiefly
+          the tray's 250px floor — is what trips the frame's scroll guard on
+          very short viewports. */}
       <section
         aria-label="Log a fare"
-        className="input-console mt-3.5 rounded-[var(--radius-console)] p-3.5 pb-[15px]"
+        className="input-console mt-2 flex flex-1 flex-col rounded-[var(--radius-console)] px-3.5 pt-3 pb-[15px]"
       >
         <Segmented
           ariaLabel="Fare category"
@@ -143,20 +150,22 @@ export function TodayScreen() {
           onChange={setCategory}
         />
 
-        <AmountDisplay value={amount} className="mt-4 mb-1" />
+        <AmountDisplay value={amount} className="mt-2.5 mb-1" />
         <AmountRule value={amount} category={category} />
 
-        <QuickFares
-          amounts={quickFares}
-          value={amount}
-          accent={accent}
-          onPick={(preset) => setAmount(amountToInput(preset))}
-        />
-
-        <Keypad onKey={(key) => setAmount((current) => applyKey(current, key))} accent={accent} />
+        {/* The card-machine: digit grid and quick-fare column on one recessed tray. */}
+        <div className="keypad-tray console-tray">
+          <Keypad onKey={(key) => setAmount((current) => applyKey(current, key))} accent={accent} />
+          <QuickFares
+            amounts={quickFares}
+            value={amount}
+            accent={accent}
+            onPick={(preset) => setAmount(amountToInput(preset))}
+          />
+        </div>
 
         <Button
-          className={cn('mt-[11px]', justAdded && 'add-button-ok')}
+          className={cn('mt-2.5', justAdded && 'add-button-ok')}
           disabled={!canAdd && !justAdded}
           onClick={addTrip}
         >
@@ -164,38 +173,19 @@ export function TodayScreen() {
         </Button>
       </section>
 
-      <section className="mt-[22px]">
-        <div className="mb-3 flex items-baseline justify-between px-1">
-          <h3 className="text-[11.5px] font-extrabold tracking-[0.16em] text-ink-2 uppercase">
-            Today
-          </h3>
-          <span className="text-[11.5px] font-bold text-muted">
-            {tripCount} {tripCount === 1 ? 'entry' : 'entries'}
-          </span>
-        </div>
-
-        {status === 'error' ? (
-          <p className="py-[26px] text-center text-[13px] text-ink-2">
-            Can’t load your trips right now. Check your connection — it will retry automatically.
-            {error && import.meta.env.DEV ? (
-              <span className="mt-1 block text-[11px] text-muted">{error.message}</span>
-            ) : null}
-          </p>
-        ) : status === 'loading' ? (
-          <p className="py-[26px] text-center text-[13px] text-muted">Loading today’s trips…</p>
-        ) : entries.length === 0 ? (
-          <p className="py-[26px] text-center text-[13px] text-muted">
-            No trips yet. Tap a number, then Add.
-          </p>
-        ) : (
-          <TripList
-            entries={entries}
-            justSavedId={justSavedId}
-            onEdit={setEditingId}
-            onDelete={removeTrip}
-          />
-        )}
-      </section>
+      {tripsOpen && (
+        <TripsSheet
+          entries={entries}
+          status={status}
+          error={error}
+          total={total}
+          justSavedId={justSavedId}
+          suspended={editingEntry !== null}
+          onEdit={setEditingId}
+          onDelete={removeTrip}
+          onClose={() => setTripsOpen(false)}
+        />
+      )}
 
       {editingEntry && (
         <TripEditSheet
