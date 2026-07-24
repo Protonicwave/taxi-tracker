@@ -111,27 +111,107 @@ export function useTransactionsSubscription(): TransactionsState {
   const [state, setState] = useState<TransactionsState>(INITIAL_STATE);
 
   useEffect(() => {
+    // Parse cache for the life of this one subscription. Maps a document id to
+    // its parsed fare, or to `null` meaning "known unreadable" so a bad legacy
+    // row is validated once and never re-checked on later fires. Created inside
+    // the effect because StrictMode mounts effects twice in development and each
+    // subscription must own its own cache (never a module-level singleton).
+    const parsed = new Map<string, Transaction | null>();
+
+    // Dev-only timing so a real before/after can be captured on the driver's
+    // phone (Phase 2). Behind the same DEV guard as the dropped-docs warning,
+    // so it ships harmlessly.
+    const subscribedAt = import.meta.env.DEV ? performance.now() : 0;
+    let firstReadyLogged = false;
+
     const q = query(transactionsRef, orderBy('createdAt', 'desc'));
     const unsubscribe = onSnapshot(
       q,
       { includeMetadataChanges: true },
       (snapshot) => {
-        const transactions: Transaction[] = [];
-        for (const docSnapshot of snapshot.docs) {
-          const transaction = toTransaction(docSnapshot);
-          if (transaction !== null) transactions.push(transaction);
+        const handlerStart = import.meta.env.DEV ? performance.now() : 0;
+
+        // Parse only the documents Firestore reports as genuinely changed.
+        // `docChanges()` with default options excludes metadata-only changes,
+        // so a fire that merely flipped the cache/pending flags parses nothing.
+        // A resolved server timestamp is a real data change, so that one
+        // document appears here and re-parses (landing its true `createdAt`).
+        const changes = snapshot.docChanges();
+        let parsedCount = 0;
+        for (const change of changes) {
+          if (change.type === 'removed') {
+            parsed.delete(change.doc.id);
+          } else {
+            parsed.set(change.doc.id, toTransaction(change.doc));
+            parsedCount += 1;
+          }
         }
-        const droppedCount = snapshot.size - transactions.length;
-        if (import.meta.env.DEV && droppedCount > 0) {
-          console.warn(`[transactions] dropped ${String(droppedCount)} unreadable document(s)`);
-        }
-        setState({
-          transactions,
-          status: 'ready',
-          fromCache: snapshot.metadata.fromCache,
-          pendingWrites: snapshot.metadata.hasPendingWrites,
-          droppedCount,
-          error: null,
+        const dataChanged = changes.length > 0;
+
+        const fromCache = snapshot.metadata.fromCache;
+        const pendingWrites = snapshot.metadata.hasPendingWrites;
+
+        setState((previous) => {
+          // No-op bailout: a fire that changed no document and left the served
+          // flags untouched returns the previous state by reference, so no
+          // consumer re-renders and no total or calendar recomputes.
+          if (
+            !dataChanged &&
+            previous.status === 'ready' &&
+            previous.fromCache === fromCache &&
+            previous.pendingWrites === pendingWrites
+          ) {
+            return previous;
+          }
+
+          // Rebuild the newest-first array from the snapshot's own (query-
+          // sorted) order by reading the cache, with no parsing. Reuse the
+          // previous array by reference when this fire carried no data change,
+          // so only the served flags move (the sync indicator stays responsive
+          // without the list identity changing).
+          let transactions = previous.transactions;
+          let droppedCount = previous.droppedCount;
+          if (dataChanged || previous.status !== 'ready') {
+            const rebuilt: Transaction[] = [];
+            for (const docSnapshot of snapshot.docs) {
+              const transaction = parsed.get(docSnapshot.id);
+              if (transaction) rebuilt.push(transaction);
+            }
+            transactions = rebuilt;
+            droppedCount = snapshot.size - rebuilt.length;
+            if (import.meta.env.DEV && droppedCount > 0) {
+              console.warn(
+                `[transactions] dropped ${String(droppedCount)} unreadable document(s)`,
+              );
+            }
+          }
+
+          if (import.meta.env.DEV) {
+            const elapsed = performance.now() - handlerStart;
+            if (!firstReadyLogged) {
+              firstReadyLogged = true;
+              console.info(
+                `[transactions] first snapshot ready in ` +
+                  `${(performance.now() - subscribedAt).toFixed(1)}ms ` +
+                  `(parsed ${String(parsedCount)} of ${String(snapshot.size)} ` +
+                  `document(s) in ${elapsed.toFixed(1)}ms)`,
+              );
+            } else if (parsedCount > 0) {
+              console.debug(
+                `[transactions] parsed ${String(parsedCount)} changed ` +
+                  `document(s) in ${elapsed.toFixed(1)}ms`,
+              );
+            }
+          }
+
+          return {
+            transactions,
+            status: 'ready',
+            fromCache,
+            pendingWrites,
+            droppedCount,
+            error: null,
+          };
         });
       },
       (error) => {
