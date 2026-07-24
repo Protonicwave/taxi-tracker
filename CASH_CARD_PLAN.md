@@ -86,12 +86,44 @@ edit-sheet method control mirrors). Read those for background if you are new to 
 | 2 | The inline toggle in the console (sticky) | DONE |
 | 3 | Edit sheet and the trip tag | DONE |
 | 4 | Verify against the mockup and deploy rules | DONE |
-| 5 | Commit and PR | → CURRENT |
+| 5 | Commit and PR | DONE |
 
-**Last updated:** 2026-07-24 (Phase 4 done; Phase 5 is next).
+**Last updated:** 2026-07-24 (Phase 5 done — all phases complete; PR #21 open, CI green).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+**Phase 5 — Commit and PR (done 2026-07-24). ALL PHASES COMPLETE.**
+
+- **PR:** https://github.com/Protonicwave/taxi-tracker/pull/21 — "Record whether each fare
+  was cash or card", base `main`, head `feat/payment-method`. CI green (`build_and_preview`
+  pass 52s, `Deploy Preview` pass). PR body is the plan's prewritten plain UK-English text.
+- **Base decision:** the prior perf work is merged (**PR #20** into `main`, merge commit
+  `ed977ba`). The starting branch `perf/incremental-parse` had an **empty** three-dot diff vs
+  `origin/main` (HEAD `d81f63c` is contained in `main`), so per the plan the feature branch was
+  cut from that point — a clean diff of only this change.
+- **Commit** `a37a155` on `feat/payment-method`: `feat: record cash or card on each fare` +
+  the standard co-author trailer. **21 files, +1823/-12.**
+- **Staged exactly the feature set** (nothing else): `app/src/domain/transaction.ts`,
+  `payment.ts`, `transaction.test.ts`; `app/src/data/transactions.ts`,
+  `transactionsMutations.test.ts`, `transactionsSubscription.test.ts`;
+  `PaymentToggle/PaymentChips/PaymentTag.tsx`, `lastMethod.ts`, `TodayScreen.tsx(+test)`,
+  `TripEditSheet.tsx`, `TripList.tsx`, `todaySelection.ts`, `types.ts`;
+  `app/src/lib/paymentColour.ts`; `app/src/styles/index.css`; `firestore.rules`;
+  `docs/cash-card-mockup.html`; `CASH_CARD_PLAN.md`.
+  - **Note:** the tag actually lives in **`TripList.tsx`** (not `TripsSheet.tsx`, the plan's
+    guess) — staged the file that was really touched.
+- **Deliberately NOT committed** (confirmed absent from the diff): `daily_logs.csv`,
+  `daily_log.csv`, `migration/package.json`, `migration/import-new.mjs`, `mint-token.mjs`,
+  `set-password.mjs`, `package-lock.json`, `run.bat`, `run-prod.bat`, and the loose images
+  (`calendar/circle/click/error/same/table/timing/work.PNG`, `icon.jpeg`). `app/.env` and
+  `migration/serviceAccountKey.json` verified still git-ignored.
+- **All checks green from `app/` before commit:** `tsc -b`, `eslint . --max-warnings 0`,
+  `vitest run` (**208 passed**), `vite build` + PWA.
+- **Still outstanding for the user** (carried from Phase 4, unchanged by this phase): merge
+  PR #21; browser run-through vs the mockup; offline pass; on-device pass on the driver's
+  phone. Rules are already live in prod (ruleset `3d2c5882-…`, Phase 4). App/hosting deploy is
+  out of scope for this plan.
 
 **Phase 4 — Verify and deploy rules (done 2026-07-24).** All automated checks green from `app/`:
 `tsc -b`, `eslint . --max-warnings 0`, `vitest run` (**208 passed**), `vite build` + PWA.
