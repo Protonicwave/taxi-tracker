@@ -343,6 +343,21 @@ describe('useTransactionsSubscription', () => {
     expect(rendered.result.current.droppedCount).toBe(0);
   });
 
+  it('passes a stored payment method through to the mapped fare', () => {
+    const a = validFare('a', { paymentMethod: 'card' });
+    const { rendered, emit } = subscribe();
+    emit(makeSnapshot({ docs: [a.doc], changes: [{ type: 'added', doc: a.doc }] }));
+    expect(rendered.result.current.transactions[0]?.paymentMethod).toBe('card');
+  });
+
+  it('maps a fare with no stored method to an undefined method (no guess)', () => {
+    // `validFare` writes no `paymentMethod`, mirroring a legacy/imported row.
+    const a = validFare('a');
+    const { rendered, emit } = subscribe();
+    emit(makeSnapshot({ docs: [a.doc], changes: [{ type: 'added', doc: a.doc }] }));
+    expect(rendered.result.current.transactions[0]?.paymentMethod).toBeUndefined();
+  });
+
   it('surfaces a subscription error while keeping the last known list', () => {
     const a = validFare('a');
     const { rendered, emit, fail } = subscribe();

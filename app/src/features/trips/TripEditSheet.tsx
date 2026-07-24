@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { CATEGORY_META } from '@/domain/category';
-import type { FareCategory } from '@/domain/transaction';
+import type { FareCategory, PaymentMethod } from '@/domain/transaction';
 import { accentVar } from '@/lib/accent';
 import { cn } from '@/lib/cn';
 import { Button } from '@/ui/Button';
 import { Keypad } from '@/ui/Keypad';
 import { amountToInput, applyKey, formatAmount, parseAmount } from './amount';
 import { CategoryChips } from './CategoryChips';
+import { PaymentChips } from './PaymentChips';
 import type { TodayEntry } from './types';
 
 /** How long the sheet's exit animation runs before the parent may unmount it. */
@@ -25,6 +26,7 @@ function prefersReducedMotion(): boolean {
 export interface FareChanges {
   readonly amount: number;
   readonly category: FareCategory;
+  readonly paymentMethod: PaymentMethod;
 }
 
 interface TripEditSheetProps {
@@ -51,6 +53,9 @@ interface TripEditSheetProps {
 export function TripEditSheet({ entry, onSave, onDelete, onClose }: TripEditSheetProps) {
   const [amount, setAmount] = useState(() => amountToInput(entry.amount));
   const [category, setCategory] = useState<FareCategory>(entry.category);
+  // Seed from the fare's method; a legacy fare with none opens on cash (the
+  // sensible default), and Save writes whatever is shown — never a silent guess.
+  const [method, setMethod] = useState<PaymentMethod>(entry.paymentMethod ?? 'cash');
   // One-way: once the keypad is revealed it stays until the sheet closes.
   const [padOpen, setPadOpen] = useState(false);
   // While true the exit animation is playing and nothing is interactable.
@@ -127,7 +132,7 @@ export function TripEditSheet({ entry, onSave, onDelete, onClose }: TripEditShee
 
   const save = () => {
     if (value === null) return;
-    dismiss(() => onSave({ amount: value, category }));
+    dismiss(() => onSave({ amount: value, category, paymentMethod: method }));
   };
 
   return (
@@ -170,6 +175,11 @@ export function TripEditSheet({ entry, onSave, onDelete, onClose }: TripEditShee
         </div>
 
         <CategoryChips ariaLabel="Fare category" value={category} onChange={setCategory} />
+
+        <span className="mt-3 mb-1.5 block px-0.5 text-[9.5px] font-extrabold tracking-[0.14em] text-muted uppercase">
+          Paid by
+        </span>
+        <PaymentChips ariaLabel="Payment method" value={method} onChange={setMethod} />
 
         <button
           type="button"

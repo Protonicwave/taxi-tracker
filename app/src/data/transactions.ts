@@ -26,6 +26,7 @@ import type { QueryDocumentSnapshot } from 'firebase/firestore';
 import { z } from 'zod';
 import { db } from '@/lib/firebase/db';
 import {
+  PAYMENT_METHODS,
   TRANSACTION_CATEGORIES,
   TRANSACTION_TYPES,
   type FareEdit,
@@ -50,6 +51,7 @@ const storedFareSchema = z.object({
   category: z.enum(TRANSACTION_CATEGORIES),
   createdAt: z.instanceof(Timestamp),
   note: z.string().optional(),
+  paymentMethod: z.enum(PAYMENT_METHODS).optional(),
 });
 
 /**
@@ -70,6 +72,9 @@ function toTransaction(snapshot: QueryDocumentSnapshot): Transaction | null {
     category: stored.category,
     createdAt: stored.createdAt.toDate(),
     note: stored.note ?? '',
+    // Absent for legacy and imported fares; passed through when present. Never
+    // guessed. Kept off the object entirely when absent (exactOptionalPropertyTypes).
+    ...(stored.paymentMethod !== undefined && { paymentMethod: stored.paymentMethod }),
   };
 }
 
@@ -250,6 +255,7 @@ export async function addFare(fare: NewFare): Promise<void> {
     amount: fare.amount,
     type: 'income',
     category: fare.category,
+    paymentMethod: fare.paymentMethod,
     note: fare.note ?? '',
     createdAt: serverTimestamp(),
   });
@@ -260,6 +266,7 @@ export async function editFare(id: string, changes: FareEdit): Promise<void> {
   const payload: Record<string, string | number> = {};
   if (changes.amount !== undefined) payload.amount = changes.amount;
   if (changes.category !== undefined) payload.category = changes.category;
+  if (changes.paymentMethod !== undefined) payload.paymentMethod = changes.paymentMethod;
   if (changes.date !== undefined) payload.date = changes.date;
   if (changes.note !== undefined) payload.note = changes.note;
   await updateDoc(doc(db, COLLECTION, id), payload);

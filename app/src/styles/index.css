@@ -1686,10 +1686,41 @@
     color: var(--color-ink);
     letter-spacing: -0.005em;
   }
+  /* The card's second line: the time and the payment tag on one row. */
+  .card-meta {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
   .card-time {
     font-size: 11.5px;
     font-weight: 650;
     color: var(--color-muted);
+  }
+  /* Payment method tag: a quiet pill in the method's meaning-colour (--mc set
+     inline) over a soft wash of it. The legacy no-method state is a muted "—"
+     with a hairline ring and no fill — never a guess. */
+  .pay-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px 2px 5px;
+    border-radius: 100px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    background: color-mix(in srgb, var(--mc) 14%, transparent);
+    color: var(--mc);
+  }
+  .pay-tag-icon {
+    font-size: 10px;
+    line-height: 1;
+  }
+  .pay-tag-none {
+    padding: 2px 7px;
+    background: transparent;
+    color: var(--color-muted);
+    box-shadow: inset 0 0 0 1px var(--color-line);
   }
   .card-amt {
     margin-left: auto;
@@ -1829,6 +1860,44 @@
     color: var(--color-ink);
   }
 
+  /* ---- edit sheet: cash/card chips ---- */
+  /* The roomy labelled form of the console's payment toggle: one full-width chip
+     per method (icon + word), the selected one tinted and outlined in its
+     meaning-colour (--mc set inline: cash green, card neutral ink — a second
+     axis, never the category accent). Mirrors the category chips' size/idiom. */
+  .pay-chip {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 12px 10px;
+    border: 1.5px solid var(--color-line);
+    border-radius: 14px;
+    background: var(--color-panel);
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--color-ink-2);
+    transition:
+      border-color var(--duration-fast) var(--ease-standard),
+      background var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+  .pay-chip-icon {
+    font-size: 15px;
+    line-height: 1;
+    filter: grayscale(0.4) opacity(0.6);
+    transition: filter var(--duration-fast) var(--ease-standard);
+  }
+  .pay-chip.is-selected {
+    border-color: color-mix(in srgb, var(--mc) 55%, transparent);
+    background: color-mix(in srgb, var(--mc) 10%, var(--color-panel));
+    color: var(--mc);
+  }
+  .pay-chip.is-selected .pay-chip-icon {
+    filter: none;
+  }
+
   /* ---- edit sheet: the rule under the tappable amount ----
      Muted and narrow at rest; live (keypad open) it widens and takes the
      selected category's accent (set inline via --edit-accent), recolouring
@@ -1894,6 +1963,55 @@
   .toast.is-visible {
     transform: translate(-50%, 0);
     opacity: 1;
+  }
+
+  /* ---- inline payment toggle on the console amount row (cash / card) ----
+     Two icon buttons on a recessed panel-2 track riding in the amount row's
+     right cell, with a live caption naming the current method. The selected
+     option lifts onto a panel pill outlined in its meaning-colour (--mc: cash
+     green, card neutral ink — set inline, deliberately not the category accent).
+     Zero added height — it sits in whitespace already on the amount row. */
+  .pay-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .pay-seg {
+    display: inline-flex;
+    gap: 3px;
+    background: var(--color-panel-2);
+    border-radius: 100px;
+    padding: 3px;
+    box-shadow: inset 0 1px 2px rgba(30, 28, 20, 0.06);
+  }
+  .pay-seg-btn {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 30px;
+    border-radius: 100px;
+    font-size: 15px;
+    line-height: 1;
+    filter: grayscale(0.45) opacity(0.5);
+    transition:
+      background var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard),
+      filter var(--duration-fast) var(--ease-standard);
+  }
+  .pay-seg-btn[aria-pressed='true'] {
+    background: var(--color-panel);
+    box-shadow: var(--shadow-e1);
+    filter: none;
+    outline: 1.5px solid var(--mc);
+    outline-offset: -1.5px;
+  }
+  .pay-cap {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--mc);
   }
 }
 
