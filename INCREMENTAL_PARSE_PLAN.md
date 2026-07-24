@@ -83,12 +83,34 @@ tabs so both screens read one in-memory value) and the data layer it created,
 |------:|-------|--------|
 | 1 | Incremental parsing and the no-op bailout | DONE |
 | 2 | Verify, measure and deploy | DONE |
-| 3 | Commit and PR | → CURRENT |
+| 3 | Commit and PR | DONE |
 
-**Last updated:** 2026-07-24 (Phase 2 complete: all checks green, correctness verified, deployed live and bundle confirmed; on-device measurement + pass handed to the user).
+**Last updated:** 2026-07-24 (Phase 3 complete: committed on `perf/incremental-parse` off `main`, PR opened as #20; all phases done).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+**Phase 3 — done (2026-07-24). PR: https://github.com/Protonicwave/taxi-tracker/pull/20**
+
+- **Base confirmed:** PR #19 (accent themes) is **merged** into `main` (`gh` showed
+  `state: MERGED`, merge commit `02e4063`), so the branch was cut from `origin/main` after a
+  `git fetch --prune`. Verified `origin/main` did **not** already contain the incremental change
+  (no `docChanges`/parse-cache in its `transactions.ts`), so it is the clean pre-change base.
+- **Branch:** `perf/incremental-parse` off `origin/main`. Commit `0f51f70`
+  (`perf: parse only the fares that changed on each Firestore update`) with the repo's standard
+  `Co-Authored-By: Claude Opus 4.8 (1M context)` trailer.
+- **Staged diff was exactly the three intended files** and nothing else: `app/src/data/transactions.ts`
+  (M), `app/src/data/transactionsSubscription.test.ts` (A), `INCREMENTAL_PARSE_PLAN.md` (A) —
+  882 insertions / 15 deletions. All the working-tree files that must stay out (`daily_logs.csv`,
+  `daily_log.csv`, every `migration/*` script + `package.json`/`package-lock.json`, `run.bat`,
+  `run-prod.bat`, the loose PNG/jpeg images) were left untracked/unstaged. `git check-ignore`
+  confirmed `app/.env` and `migration/serviceAccountKey.json` stay ignored.
+- **Checks (all green, from `app/`) before commit:** `tsc -b` clean, `eslint . --max-warnings 0`
+  clean, `vitest run` **192 passed** (18 files), `vite build` OK.
+- **PR #20** targets `main`, title "Only re-read the fares that changed", description used verbatim
+  from the plan. CI (`build_and_preview`) triggered on push.
+- **Outstanding for the user:** merge PR #20; plus the two Phase 2 on-device items still owed on the
+  driver's phone (the correctness pass and the before/after timing capture).
 
 **Phase 2 — done (2026-07-24).**
 
