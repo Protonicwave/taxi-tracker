@@ -16,14 +16,17 @@ service cloud.firestore {
       ];
     }
 
-    // A fare/expense document must have sane, well-typed fields.
+    // A fare/expense document must have sane, well-typed fields. `paymentMethod`
+    // is optional (legacy and imported fares have none), but when present it must
+    // be one of the two known methods, so a legacy update with no method passes.
     function isValidTransaction() {
       let data = request.resource.data;
       return data.amount is number
           && data.amount >= 0
           && data.date is string
           && data.type in ['income', 'expense']
-          && data.category in ['standard_fare', 'school_run', 'fuel'];
+          && data.category in ['standard_fare', 'school_run', 'fuel']
+          && (!('paymentMethod' in data) || data.paymentMethod in ['cash', 'card']);
     }
 
     match /transactions/{docId} {

@@ -21,6 +21,14 @@ export type TransactionCategory = (typeof TRANSACTION_CATEGORIES)[number];
 /** The categories a driver can log today. */
 export type FareCategory = Extract<TransactionCategory, 'standard_fare' | 'school_run'>;
 
+/**
+ * How a fare was paid. A second, independent axis from {@link FareCategory}:
+ * every new fare records one, but it is optional on the stored shape because
+ * imported and pre-feature fares have none and are never backfilled with a guess.
+ */
+export const PAYMENT_METHODS = ['cash', 'card'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
 /** `YYYY-MM-DD`, the local calendar day a fare counts for. */
 export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -37,6 +45,11 @@ export interface Transaction {
   /** When the record was written. */
   readonly createdAt: Date;
   readonly note: string;
+  /**
+   * How the fare was paid. Optional: legacy and imported fares have none, and
+   * anything reading it must tolerate its absence.
+   */
+  readonly paymentMethod?: PaymentMethod;
 }
 
 /**
@@ -53,6 +66,7 @@ export const transactionSchema = z.object({
   category: z.enum(TRANSACTION_CATEGORIES),
   createdAt: z.date(),
   note: z.string(),
+  paymentMethod: z.enum(PAYMENT_METHODS).optional(),
 });
 
 /** A new fare to log. Always written as `type: "income"`. */
@@ -62,6 +76,8 @@ export interface NewFare {
   /** Amount in GBP, positive. */
   readonly amount: number;
   readonly category: FareCategory;
+  /** How the fare was paid. Required: every new fare records one. */
+  readonly paymentMethod: PaymentMethod;
   /** Optional free-text note. */
   readonly note?: string;
 }
@@ -70,6 +86,7 @@ export interface NewFare {
 export interface FareEdit {
   readonly amount?: number;
   readonly category?: FareCategory;
+  readonly paymentMethod?: PaymentMethod;
   readonly date?: string;
   readonly note?: string;
 }

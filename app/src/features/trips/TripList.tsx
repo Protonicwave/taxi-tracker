@@ -5,6 +5,7 @@ import { accentVar } from '@/lib/accent';
 import { cn } from '@/lib/cn';
 import { formatGBP } from '@/lib/currency';
 import { formatTime } from '@/lib/date';
+import { PaymentTag } from './PaymentTag';
 import type { TodayEntry } from './types';
 
 interface TripListProps {
@@ -200,7 +201,10 @@ function SwipeRow({ row, flash, onEdit, onDelete }: SwipeRowProps) {
         >
           <span className="card-body">
             <span className="card-name">{meta.label}</span>
-            <span className="card-time mono">{formatTime(entry.createdAt)}</span>
+            <span className="card-meta">
+              <span className="card-time mono">{formatTime(entry.createdAt)}</span>
+              <PaymentTag method={entry.paymentMethod} />
+            </span>
           </span>
           <span className={cn('card-amt mono', flash && 'card-amt-flash')}>{amountLabel}</span>
         </button>

@@ -41,6 +41,12 @@ export function selectTodayEntries(
       amount: transaction.amount,
       category: transaction.category,
       createdAt: transaction.createdAt,
+      // Only carry the method when the fare actually recorded one; legacy fares
+      // stay method-less (exactOptionalPropertyTypes forbids an explicit
+      // undefined here).
+      ...(transaction.paymentMethod !== undefined
+        ? { paymentMethod: transaction.paymentMethod }
+        : {}),
     });
     pennies += Math.round(transaction.amount * 100);
   }

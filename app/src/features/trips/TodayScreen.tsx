@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuickFares } from '@/data/quick-fares';
 import { addFare, deleteFare, editFare, useTransactions } from '@/data/transactions';
 import { CATEGORY_META } from '@/domain/category';
-import type { FareCategory } from '@/domain/transaction';
+import type { FareCategory, PaymentMethod } from '@/domain/transaction';
 import { SettingsGear } from '@/features/settings/SettingsGear';
 import { accentVar } from '@/lib/accent';
 import { cn } from '@/lib/cn';
@@ -16,6 +16,8 @@ import { AmountDisplay } from './AmountDisplay';
 import { AmountRule } from './AmountRule';
 import { amountToInput, applyKey, parseAmount } from './amount';
 import { CATEGORY_OPTIONS } from './categoryOptions';
+import { readLastMethod, writeLastMethod } from './lastMethod';
+import { PaymentToggle } from './PaymentToggle';
 import { QuickFares } from './QuickFares';
 import { SyncIndicator } from './SyncIndicator';
 import { selectTodayEntries } from './todaySelection';
@@ -46,6 +48,10 @@ export function TodayScreen() {
 
   const [category, setCategory] = useState<FareCategory>('standard_fare');
   const [amount, setAmount] = useState('');
+  // The payment method is sticky: it opens on the last method used and is
+  // written back on every change, so a normal day needs no taps. Add clears
+  // the amount but never the method.
+  const [method, setMethodState] = useState<PaymentMethod>(readLastMethod);
   // The day's trip list lives behind the hero, in a bottom sheet.
   const [tripsOpen, setTripsOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -80,11 +86,21 @@ export function TodayScreen() {
     });
   };
 
+  // Set the method and remember it for next launch (sticky across relaunches).
+  const setMethod = (next: PaymentMethod) => {
+    setMethodState(next);
+    writeLastMethod(next);
+  };
+
   const addTrip = () => {
     const value = parseAmount(amount);
     if (value === null) return;
+    // Clear only the amount; the method stays put so the next fare inherits it.
     setAmount('');
-    persist(addFare({ date: todayISO, amount: value, category }), 'Could not save trip');
+    persist(
+      addFare({ date: todayISO, amount: value, category, paymentMethod: method }),
+      'Could not save trip',
+    );
     show('Trip added');
     // Flash the button green with a tick at the point of action, then reset.
     setJustAdded(true);
@@ -150,7 +166,14 @@ export function TodayScreen() {
           onChange={setCategory}
         />
 
-        <AmountDisplay value={amount} className="mt-2.5 mb-1" />
+        {/* Three columns keep the amount optically centred while the sticky
+            method toggle rides in the right cell (zero added height). */}
+        <div className="mt-2.5 mb-1 grid grid-cols-[1fr_auto_1fr] items-center">
+          <AmountDisplay value={amount} className="col-start-2" />
+          <div className="col-start-3 justify-self-end">
+            <PaymentToggle value={method} onChange={setMethod} />
+          </div>
+        </div>
         <AmountRule value={amount} category={category} />
 
         {/* The card-machine: digit grid and quick-fare column on one recessed tray. */}

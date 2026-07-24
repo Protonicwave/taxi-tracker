@@ -83,8 +83,24 @@ const tripsSheetGone = () =>
     expect(screen.queryByRole('dialog', { name: /today.s trips/i })).not.toBeInTheDocument(),
   );
 
+/**
+ * Node's experimental built-in localStorage shadows jsdom's here and resolves
+ * to undefined, so provide a plain in-memory Storage (as the theme tests do).
+ * A fresh store each test isolates the sticky payment method between them.
+ */
+function stubLocalStorage() {
+  const store = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => void store.set(key, value),
+    removeItem: (key: string) => void store.delete(key),
+    clear: () => store.clear(),
+  });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  stubLocalStorage();
   quickFaresRef.current = [5, 10, 15];
   setState({
     transactions: [
@@ -154,8 +170,59 @@ describe('TodayScreen', () => {
       date: TODAY,
       amount: 0.5,
       category: 'standard_fare',
+      paymentMethod: 'cash',
     });
     expect(screen.getByText('Trip added')).toBeInTheDocument();
+  });
+
+  it('defaults the payment toggle to cash and flips it to card', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    const toggle = screen.getByRole('group', { name: 'Payment method' });
+    expect(within(toggle).getByRole('button', { name: 'Cash' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(toggle).getByRole('button', { name: 'Card' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+
+    await user.click(within(toggle).getByRole('button', { name: 'Card' }));
+    expect(within(toggle).getByRole('button', { name: 'Card' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(toggle).getByRole('button', { name: 'Cash' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+
+  it('adds a fare with the chosen method, keeps the method, and remembers it across a remount', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderScreen();
+
+    await user.click(screen.getByRole('button', { name: 'Card' }));
+    await user.click(screen.getByRole('button', { name: '5' }));
+    await user.click(screen.getByRole('button', { name: '0' }));
+    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+
+    // The selected method rides along on the write.
+    expect(addFareMock).toHaveBeenCalledWith({
+      date: TODAY,
+      amount: 0.5,
+      category: 'standard_fare',
+      paymentMethod: 'card',
+    });
+    // Add clears the amount but never the method — it stays on card.
+    expect(screen.getByRole('button', { name: 'Card' })).toHaveAttribute('aria-pressed', 'true');
+
+    // Sticky: a fresh mount opens on the remembered method.
+    unmount();
+    renderScreen();
+    expect(screen.getByRole('button', { name: 'Card' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('renders the quick-fare chips from the subscribed presets', () => {
@@ -180,6 +247,7 @@ describe('TodayScreen', () => {
       date: TODAY,
       amount: 5,
       category: 'standard_fare',
+      paymentMethod: 'cash',
     });
   });
 
@@ -198,6 +266,7 @@ describe('TodayScreen', () => {
       date: TODAY,
       amount: 50,
       category: 'standard_fare',
+      paymentMethod: 'cash',
     });
   });
 
@@ -233,7 +302,11 @@ describe('TodayScreen', () => {
     // The sheet plays its exit animation before committing, so await the save.
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
-      expect(editFareMock).toHaveBeenCalledWith('b', { amount: 12.5, category: 'standard_fare' }),
+      expect(editFareMock).toHaveBeenCalledWith('b', {
+        amount: 12.5,
+        category: 'standard_fare',
+        paymentMethod: 'cash',
+      }),
     );
   });
 
@@ -265,7 +338,59 @@ describe('TodayScreen', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
-      expect(editFareMock).toHaveBeenCalledWith('a', { amount: 8, category: 'standard_fare' }),
+      expect(editFareMock).toHaveBeenCalledWith('a', {
+        amount: 8,
+        category: 'standard_fare',
+        paymentMethod: 'cash',
+      }),
+    );
+  });
+
+  it('tags each trip with its payment method, muted for a legacy fare', async () => {
+    const user = userEvent.setup();
+    setState({
+      transactions: [
+        tx({ id: 'c', amount: 20, paymentMethod: 'card' }),
+        tx({ id: 'b', amount: 12.5, paymentMethod: 'cash' }),
+        tx({ id: 'a', amount: 8 }), // legacy: no method recorded
+      ],
+    });
+    renderScreen();
+
+    const dialog = await openTrips(user);
+    // Recorded fares show their method label; the legacy fare shows a muted "—".
+    expect(within(dialog).getByText('Card')).toBeInTheDocument();
+    expect(within(dialog).getByText('Cash')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Method not recorded')).toBeInTheDocument();
+  });
+
+  it('seeds the edit sheet from the fare’s method and saves a change', async () => {
+    const user = userEvent.setup();
+    setState({
+      transactions: [tx({ id: 'b', amount: 12.5, paymentMethod: 'card' })],
+    });
+    renderScreen();
+
+    await openTrips(user);
+    await user.click(screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit trip' });
+
+    // Seeded on the fare's stored method: Card pressed, Cash not.
+    const cardChip = within(dialog).getByRole('button', { name: 'Card' });
+    const cashChip = within(dialog).getByRole('button', { name: 'Cash' });
+    expect(cardChip).toHaveAttribute('aria-pressed', 'true');
+    expect(cashChip).toHaveAttribute('aria-pressed', 'false');
+
+    // Correct it to cash; Save carries the changed method through.
+    await user.click(cashChip);
+    expect(cashChip).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(editFareMock).toHaveBeenCalledWith('b', {
+        amount: 12.5,
+        category: 'standard_fare',
+        paymentMethod: 'cash',
+      }),
     );
   });
 
@@ -282,7 +407,11 @@ describe('TodayScreen', () => {
     await user.click(within(dialog).getByRole('button', { name: '0' }));
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
-      expect(editFareMock).toHaveBeenCalledWith('b', { amount: 125, category: 'standard_fare' }),
+      expect(editFareMock).toHaveBeenCalledWith('b', {
+        amount: 125,
+        category: 'standard_fare',
+        paymentMethod: 'cash',
+      }),
     );
   });
 
