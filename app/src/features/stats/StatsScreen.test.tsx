@@ -7,12 +7,23 @@ import { formatMonthLong, formatWeekdayDay, parseISODate } from '@/lib/date';
 import { RevealProvider } from '@/ui/RevealProvider';
 import { StatsCalendar } from './StatsCalendar';
 
-const { stateRef } = vi.hoisted(() => ({
+const { stateRef, boundaryRef } = vi.hoisted(() => ({
   stateRef: { current: undefined as unknown as TransactionsState },
+  boundaryRef: { current: 0 },
 }));
 
 vi.mock('@/data/transactions', () => ({
   useTransactions: () => stateRef.current,
+}));
+
+// The working-day boundary, which `StatsScreen` reads to work out its "today".
+// It defaults to 0 (midnight) here: that is the feature's off switch, and it is
+// what keeps the cases below independent of the real time the suite happens to
+// run at — including between midnight and 3am, when the 180 default would name
+// yesterday. The shift-day cases at the foot of the file set it explicitly
+// against a controlled clock.
+vi.mock('@/data/day-boundary', () => ({
+  useDayBoundary: () => ({ boundaryMinutes: boundaryRef.current, status: 'ready', error: null }),
 }));
 
 // The settings gear needs the auth context, which is irrelevant to this screen.
@@ -434,6 +445,7 @@ function setState(partial: Partial<TransactionsState>): void {
 }
 
 beforeEach(() => {
+  boundaryRef.current = 0;
   setState({ transactions: [...FIXTURE] });
 });
 
@@ -469,5 +481,91 @@ describe('StatsScreen', () => {
     setState({ status: 'error', error: new Error('boom') });
     render(<StatsScreen />);
     expect(screen.getByText(/Can’t load your figures right now/)).toBeInTheDocument();
+  });
+});
+
+/**
+ * The shift day, in the mockup's own scenario: the small hours of Saturday 25
+ * July 2026 still count as Friday the 24th. Stats must ring the night being
+ * worked rather than the calendar date that has technically begun — the same
+ * answer the Today tab gives, from the same rule and the same live clock.
+ */
+describe('StatsScreen — the shift day', () => {
+  const FRIDAY = '2026-07-24';
+  const AT_THREE = 180;
+
+  /** Freeze the clock at a local time on Saturday 25 July 2026. */
+  function setClock(hours: number, minutes: number): void {
+    vi.setSystemTime(new Date(2026, 6, 25, hours, minutes));
+  }
+
+  beforeEach(() => {
+    // `shouldAdvanceTime` keeps the fake clock ticking along with the real one,
+    // which is what lets userEvent's own delays resolve; the pinned start time
+    // is what the assertions actually depend on.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    boundaryRef.current = AT_THREE;
+    // Friday night's takings, filed under the night that earned them.
+    setState({
+      transactions: [
+        fare('fri-1', FRIDAY, 30),
+        fare('fri-2', FRIDAY, 20, { createdAt: new Date(`${FRIDAY}T23:30:00`) }),
+      ],
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('rings the night being worked and holds the new date as future', async () => {
+    const user = userEvent.setup();
+    setClock(0, 40);
+    render(<StatsScreen />);
+
+    // Friday wears the ring over its worked shade, and is still selectable.
+    const friday = screen.getByRole('button', { name: 'Open 24 July' });
+    expect(friday).toHaveClass('today');
+    expect(friday).toBeEnabled();
+
+    // Saturday has begun by the clock but not by the working day, so it reads
+    // as future: the guard is stricter during the night window, never looser.
+    const saturday = screen.getByRole('button', { name: 'Open 25 July' });
+    expect(saturday).toHaveClass('future');
+    expect(saturday).toBeDisabled();
+
+    // The day level agrees: the Today tag and the forward clamp sit on Friday.
+    await user.click(friday);
+    expect(screen.getByText('Today')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled();
+  });
+
+  it('rolls the ring over when the boundary passes with the tab still open', () => {
+    setClock(0, 40);
+    render(<StatsScreen />);
+    expect(screen.getByRole('button', { name: 'Open 24 July' })).toHaveClass('today');
+
+    // 3am arrives with Stats on screen. No reload, no remount — the same live
+    // clock the Today tab rolls over on moves this too.
+    act(() => {
+      vi.advanceTimersByTime(2 * 60 * 60 * 1000 + 21 * 60 * 1000);
+    });
+
+    expect(screen.getByRole('button', { name: 'Open 24 July' })).not.toHaveClass('today');
+    const saturday = screen.getByRole('button', { name: 'Open 25 July' });
+    expect(saturday).toHaveClass('today');
+    expect(saturday).toBeEnabled();
+  });
+
+  it('follows the calendar day exactly with the boundary at midnight', () => {
+    boundaryRef.current = 0;
+    setClock(0, 40);
+    render(<StatsScreen />);
+
+    // The same instant with the feature off: the ring is on the new calendar
+    // date and Friday is just another worked day. The regression control.
+    expect(screen.getByRole('button', { name: 'Open 25 July' })).toHaveClass('today');
+    expect(screen.getByRole('button', { name: 'Open 24 July' })).not.toHaveClass('today');
+    expect(screen.getByRole('button', { name: 'Open 25 July' })).toBeEnabled();
   });
 });

@@ -16,6 +16,8 @@ const {
   previewHueMock,
   commitHueMock,
   hueRef,
+  setBoundaryMock,
+  boundaryRef,
 } = vi.hoisted(() => ({
   addMock: vi.fn(() => Promise.resolve()),
   updateMock: vi.fn(() => Promise.resolve()),
@@ -31,6 +33,9 @@ const {
   previewHueMock: vi.fn(),
   commitHueMock: vi.fn(),
   hueRef: { current: 250 },
+  setBoundaryMock: vi.fn(() => Promise.resolve()),
+  // The stored 3:00 am default, so the block renders its normal state.
+  boundaryRef: { current: 180 },
 }));
 
 // The sheet reads the shared amounts and calls the mutations; the real
@@ -42,6 +47,13 @@ vi.mock('@/data/quick-fares', () => ({
   removeQuickFare: removeMock,
   MIN_QUICK_FARES: 1,
   MAX_QUICK_FARES: 4,
+}));
+
+// Likewise the shared working-day boundary: the sheet reads it and writes it,
+// and the real module opens a Firestore stream.
+vi.mock('@/data/day-boundary', () => ({
+  useDayBoundary: () => ({ boundaryMinutes: boundaryRef.current, status: 'ready', error: null }),
+  setDayBoundary: setBoundaryMock,
 }));
 
 vi.mock('@/features/auth/useAuth', () => ({
@@ -87,6 +99,7 @@ beforeEach(() => {
   themeRef.current = 'light';
   accentRef.current = 'amber';
   hueRef.current = 250;
+  boundaryRef.current = 180;
 });
 
 describe('SettingsGear', () => {
@@ -379,6 +392,103 @@ describe('SettingsGear', () => {
     if (backdrop === undefined) throw new Error('backdrop close control not found');
     await user.click(backdrop);
     await sheetGone();
+  });
+
+  it('shows the Working day block between Quick fares and Account, at the stored boundary', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    const heading = within(dialog).getByText('Working day');
+
+    // The eyebrow and the value share one live region, so a step announces
+    // "Day starts at 3:00 am" rather than a bare time.
+    const readout = within(dialog).getByRole('status');
+    expect(readout).toHaveTextContent('Day starts at');
+    expect(readout).toHaveTextContent('3:00 am');
+
+    expect(within(dialog).getByText(/count towards the night before/).textContent).toBe(
+      'Fares logged before 3:00 am count towards the night before.',
+    );
+
+    // Below Quick fares and above Account, matching the mockup.
+    const presets = within(dialog).getByRole('group', { name: 'Quick fare presets' });
+    const account = within(dialog).getByText('Account');
+    expect(
+      presets.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      heading.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('steps the boundary by half an hour in each direction', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Start the working day later' }));
+    expect(setBoundaryMock).toHaveBeenCalledWith(210);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Start the working day earlier' }));
+    expect(setBoundaryMock).toHaveBeenCalledWith(150);
+  });
+
+  it('reads as off at midnight, with − disabled', async () => {
+    const user = userEvent.setup();
+    boundaryRef.current = 0;
+    renderGear();
+
+    const dialog = await openSheet(user);
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Midnight');
+    expect(within(dialog).getByText(/each day ends at midnight/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/count towards the night before/)).not.toBeInTheDocument();
+
+    expect(
+      within(dialog).getByRole('button', { name: 'Start the working day earlier' }),
+    ).toBeDisabled();
+    expect(
+      within(dialog).getByRole('button', { name: 'Start the working day later' }),
+    ).toBeEnabled();
+  });
+
+  it('disables + at the 6:00 am ceiling', async () => {
+    const user = userEvent.setup();
+    boundaryRef.current = 360;
+    renderGear();
+
+    const dialog = await openSheet(user);
+    expect(within(dialog).getByRole('status')).toHaveTextContent('6:00 am');
+    expect(
+      within(dialog).getByRole('button', { name: 'Start the working day later' }),
+    ).toBeDisabled();
+    expect(
+      within(dialog).getByRole('button', { name: 'Start the working day earlier' }),
+    ).toBeEnabled();
+  });
+
+  it('hides the decorative day bar from assistive technology', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    // The caption already says this in words; the bar is illustration only.
+    expect(
+      within(dialog).getByText('Counts as today').closest('[aria-hidden="true"]'),
+    ).not.toBeNull();
+  });
+
+  it('surfaces a toast when the boundary write is rejected', async () => {
+    const user = userEvent.setup();
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    setBoundaryMock.mockImplementationOnce(() => Promise.reject(new Error('rules denied')));
+    renderGear();
+
+    const dialog = await openSheet(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Start the working day later' }));
+
+    expect(await screen.findByText('Could not save the working day')).toBeInTheDocument();
+    errorSpy.mockRestore();
   });
 
   it('signs out from the Account section', async () => {

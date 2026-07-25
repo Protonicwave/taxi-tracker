@@ -38,6 +38,12 @@
   --color-red: #da5a44;
   --color-teal: #1f9488;
 
+  /* The night marker, while the app is still counting the night before. A cool
+     blue-violet, deliberately neither the accent nor any meaning colour above,
+     so it survives every accent preset. Darkened from the mockup's #5b6bb5,
+     which reads at only 3.96:1 on the app canvas; this clears 5:1 there. */
+  --color-night: #4d5b9a;
+
   /* Heat ramp — five ordered steps of the amber hue for the Stats calendar,
      binned at the driver's own quartiles (see calendarSelection.ts). */
   --color-heat-1: #faf0d6;
@@ -181,6 +187,10 @@
   --color-green: #3ed98a;
   --color-red: #ff7e66;
   --color-teal: #3bc7b7;
+
+  /* Lifted well clear of the dark canvas — 7.5:1 on the app background and
+     6.5:1 on a panel — while holding the same cool blue-violet. */
+  --color-night: #8f9ce0;
 
   /* Heat ramp — embers brightening out of the dark; the two hottest bins
      carry dark ink instead of white. */
@@ -1617,6 +1627,150 @@
   }
   .pset-add:active {
     background: var(--color-panel-2);
+  }
+
+  /* ---- settings sheet: the Working day block ----
+     The one place the shift-day boundary is chosen: a round − and + either
+     side of the current time, a plain-English caption underneath, and a small
+     day bar showing what the boundary actually means. The night wash is the
+     same `--color-night` the Today header's night marker uses, so the two read
+     as one idea; the right-hand wash is the accent, so a day bar in Ocean or
+     Rose still says "counts as today". */
+  .dayblock {
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 18px;
+    box-shadow: var(--shadow-e1);
+    padding: 14px 15px 15px;
+  }
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .stepper-pm {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1.5px solid var(--color-line);
+    border-radius: 50%;
+    background: var(--color-panel-2);
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--color-ink);
+    cursor: pointer;
+    transition:
+      transform var(--duration-fast) var(--ease-standard),
+      background var(--duration-fast) var(--ease-standard);
+  }
+  .stepper-pm:active {
+    transform: scale(0.92);
+    background: var(--color-panel-3);
+  }
+  .stepper-pm:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .stepper-val {
+    flex: 1;
+    text-align: center;
+  }
+  .stepper-key {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .stepper-time {
+    display: block;
+    font-size: 27px;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: var(--color-ink);
+  }
+  .daycap {
+    margin: 12px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    font-weight: 650;
+    color: var(--color-ink-2);
+  }
+  .daycap b {
+    color: var(--color-ink);
+  }
+  .daycap.is-off {
+    color: var(--color-muted);
+  }
+
+  /* The day bar: one strip of a whole day, split where the boundary falls. */
+  .daybar {
+    margin-top: 13px;
+  }
+  .daybar-bar {
+    position: relative;
+    height: 26px;
+    border-radius: 9px;
+    overflow: hidden;
+    background: var(--color-panel-2);
+    /* The Stats day view's split-bar recess, reused: same shape, same idea,
+       and it already carries a dark-theme value the mockup's literal lacks. */
+    box-shadow: var(--shadow-split);
+  }
+  .daybar-prev {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    background: color-mix(in srgb, var(--color-night) 20%, transparent);
+    border-right: 2px solid var(--color-night);
+    transition: width var(--duration-base) var(--ease-standard);
+  }
+  .daybar-today {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    background: color-mix(in srgb, var(--color-amber) 16%, transparent);
+    transition: width var(--duration-base) var(--ease-standard);
+  }
+  .daybar-marks {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 5px;
+    font-size: 9px;
+    font-weight: 750;
+    color: var(--color-muted);
+  }
+  .daybar-keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 8px;
+    font-size: 10px;
+    font-weight: 750;
+    color: var(--color-ink-2);
+  }
+  .daybar-keys span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .daybar-keys i {
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+  }
+  .daybar-key-night {
+    background: color-mix(in srgb, var(--color-night) 45%, transparent);
+  }
+  .daybar-key-today {
+    background: color-mix(in srgb, var(--color-amber) 40%, transparent);
   }
 
   /* ---- primary Add button ---- */

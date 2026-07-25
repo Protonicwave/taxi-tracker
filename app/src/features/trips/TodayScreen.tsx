@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDayBoundary } from '@/data/day-boundary';
 import { useQuickFares } from '@/data/quick-fares';
 import { addFare, deleteFare, editFare, useTransactions } from '@/data/transactions';
 import { CATEGORY_META } from '@/domain/category';
@@ -6,7 +7,8 @@ import type { FareCategory, PaymentMethod } from '@/domain/transaction';
 import { SettingsGear } from '@/features/settings/SettingsGear';
 import { accentVar } from '@/lib/accent';
 import { cn } from '@/lib/cn';
-import { formatDayMonth, formatWeekday, toISODate } from '@/lib/date';
+import { formatDayMonth, formatWeekday, parseISODate } from '@/lib/date';
+import { useShiftNow } from '@/lib/useShiftNow';
 import { Button } from '@/ui/Button';
 import { Keypad } from '@/ui/Keypad';
 import { Meter } from '@/ui/Meter';
@@ -39,12 +41,22 @@ export function TodayScreen() {
   // render at once with no layout shift when the stored presets land.
   const { amounts: quickFares } = useQuickFares();
 
-  const now = useMemo(() => new Date(), []);
-  const todayISO = useMemo(() => toISODate(now), [now]);
+  // The working day, not the calendar day: past midnight and before the
+  // boundary the screen is still counting — and still logging to — the night
+  // before. The clock is live, so a phone left open across the boundary rolls
+  // over instead of quietly filing fares under the finished shift.
+  const { boundaryMinutes } = useDayBoundary();
+  const { day: shiftDay, night } = useShiftNow(boundaryMinutes);
+  const shiftDayDate = useMemo(() => parseISODate(shiftDay), [shiftDay]);
   const { entries, total, tripCount } = useMemo(
-    () => selectTodayEntries(transactions, todayISO),
-    [transactions, todayISO],
+    () => selectTodayEntries(transactions, shiftDay),
+    [transactions, shiftDay],
   );
+
+  // What the driver's own money is called on screen. If it is going to Friday,
+  // the hero and the trips sheet say Friday; outside the night window nothing
+  // changes and it is plain "Today".
+  const dayLabel = night ? formatWeekday(shiftDayDate) : 'Today';
 
   const [category, setCategory] = useState<FareCategory>('standard_fare');
   const [amount, setAmount] = useState('');
@@ -98,7 +110,7 @@ export function TodayScreen() {
     // Clear only the amount; the method stays put so the next fare inherits it.
     setAmount('');
     persist(
-      addFare({ date: todayISO, amount: value, category, paymentMethod: method }),
+      addFare({ date: shiftDay, amount: value, category, paymentMethod: method }),
       'Could not save trip',
     );
     show('Trip added');
@@ -131,10 +143,30 @@ export function TodayScreen() {
   return (
     <>
       <header className="flex items-center justify-between px-0.5 pt-1 pb-2">
+        {/* The header names the shift day, so the figure on screen and the day
+            it is saved under always agree. In the night window the small line
+            becomes the night marker in the same slot: only the colour, weight
+            and tracking change, and the moon rides inside the existing line
+            box, so it adds no height. Both variants are utilities rather than
+            a component class — a `.night` class would lose to `text-muted`. */}
         <div className="text-[14px] font-[650] text-ink">
-          {formatWeekday(now)}
-          <small className="mt-px block text-[11px] font-semibold tracking-[0.02em] text-muted">
-            {formatDayMonth(now)}
+          {formatWeekday(shiftDayDate)}
+          <small
+            className={cn(
+              'mt-px block text-[11px]',
+              night
+                ? 'font-[750] tracking-[0.01em] text-night'
+                : 'font-semibold tracking-[0.02em] text-muted',
+            )}
+          >
+            {night ? (
+              <>
+                <span aria-hidden="true">🌙 </span>
+                {`night shift · ${formatDayMonth(shiftDayDate)}`}
+              </>
+            ) : (
+              formatDayMonth(shiftDayDate)
+            )}
           </small>
         </div>
         <div className="flex items-center gap-1.5">
@@ -144,7 +176,7 @@ export function TodayScreen() {
       </header>
 
       <Meter
-        label="Today's takings"
+        label={`${dayLabel}’s takings`}
         amount={total}
         tripCount={tripCount}
         loading={status !== 'ready'}
@@ -198,6 +230,7 @@ export function TodayScreen() {
 
       {tripsOpen && (
         <TripsSheet
+          dayLabel={dayLabel}
           entries={entries}
           status={status}
           error={error}

@@ -112,5 +112,12 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: true,
+    // Pin the clock's timezone for every test run, here and in CI. The
+    // working-day rule is calendar arithmetic precisely so it survives the
+    // British Summer Time changeovers, and the tests that prove it are
+    // meaningless anywhere but Europe/London. `src/test/setup.ts` asserts this
+    // actually took, so a run in the wrong zone fails loudly rather than
+    // quietly passing.
+    env: { TZ: 'Europe/London' },
   },
 });

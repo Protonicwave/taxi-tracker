@@ -18,6 +18,12 @@ function prefersReducedMotion(): boolean {
 }
 
 interface TripsSheetProps {
+  /**
+   * What the day behind the hero is called: "Today" normally, or the weekday
+   * ("Friday") while the app is still counting the night before, so the sheet
+   * never says "Today" over a list of Friday's fares.
+   */
+  dayLabel: string;
   /** Today's fares, newest first (as the data layer provides). */
   entries: readonly TodayEntry[];
   /** The live subscription's state, driving the loading/error/empty copy. */
@@ -52,6 +58,7 @@ interface TripsSheetProps {
  * exit animation before the parent unmounts it; reduced motion skips it.
  */
 export function TripsSheet({
+  dayLabel,
   entries,
   status,
   error,
@@ -161,7 +168,7 @@ export function TripsSheet({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Today’s trips"
+        aria-label={`${dayLabel}’s trips`}
         tabIndex={-1}
         className={cn(
           'trips-panel relative mx-auto mb-2.5 flex max-h-[min(560px,calc(100svh-40px))] w-[calc(100%-20px)] max-w-[420px] flex-col rounded-[28px] px-3 pt-3 pb-3.5 outline-none',
@@ -172,7 +179,7 @@ export function TripsSheet({
 
         <div className="flex items-baseline justify-between px-1.5 pb-2">
           <h2 className="text-[11px] font-extrabold tracking-[0.16em] text-ink-2 uppercase">
-            Today
+            {dayLabel}
           </h2>
           {status === 'ready' && (
             <span className="text-[11px] font-bold text-muted">
