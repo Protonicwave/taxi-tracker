@@ -1134,6 +1134,27 @@
     border: 1px solid var(--color-line);
     box-shadow: var(--shadow-e2);
   }
+  /* The readout, read at cradle distance: the pounds hold the container's full
+     44px and its ink, so `.amount-pounds` needs no rules of its own, while the
+     separator becomes a raised middot (a full stop at this size is nearly
+     invisible, which is the whole problem) and the pence drop to 26px and to
+     muted, sitting up on the pounds' cap height like a price tag. The decimal
+     position then reads by size contrast rather than by finding a dot. The
+     raised parts stay inside the pounds' line box, so the console keeps its
+     exact height. */
+  .amount-sep,
+  .amount-pence {
+    font-size: 26px;
+    color: var(--color-muted);
+  }
+  .amount-sep {
+    margin: 0 1px;
+    vertical-align: 0.24em;
+  }
+  .amount-pence {
+    vertical-align: 0.52em;
+    letter-spacing: 0;
+  }
   /* The short underline under the amount; muted and narrow until a real amount is
      entered, then it widens and takes the selected category's accent (set inline). */
   .amount-rule {
@@ -1154,20 +1175,71 @@
     box-shadow: var(--shadow-tray);
   }
   .keypad-key {
+    /* The category accent, handed down from `Keypad`'s container as
+       --keypad-accent. The Settings quick-fare editor renders the pad with no
+       accent at all, so every use of it resolves through this one fallback. */
+    --key-accent: var(--keypad-accent, var(--color-amber));
+    color: var(--color-ink);
     background: radial-gradient(125% 125% at 50% 18%, var(--color-key-a), var(--color-key-b));
     box-shadow:
       inset 0 1px 0 var(--color-key-top),
       var(--shadow-key);
     transition:
       transform var(--duration-fast) var(--ease-standard),
-      box-shadow var(--duration-fast) var(--ease-standard);
+      box-shadow var(--duration-fast) var(--ease-standard),
+      background var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
   }
+  /* The pressed key, read from the cradle: it used to shrink to 0.93 and sink,
+     which put every pixel of the feedback underneath the fingertip that caused
+     it. Now it scales UP, floods with the accent, knocks the glyph out and
+     throws a halo past its own edge — the one ring a finger cannot cover. The
+     halo is a box-shadow, so the key's `overflow: hidden` (which the ripple
+     needs) does not clip it. `is-lit` holds for 190ms so a quick tap is seen;
+     `:active` keeps a held finger lit. */
+  .keypad-key.is-lit,
   .keypad-key:active {
-    transform: scale(0.93);
-    box-shadow: var(--shadow-key-press);
+    transform: scale(1.07);
+    background: var(--key-accent);
+    color: var(--color-heat-ink);
+    box-shadow:
+      0 0 0 6px color-mix(in srgb, var(--key-accent) 28%, transparent),
+      0 6px 16px -4px color-mix(in srgb, var(--key-accent) 55%, transparent);
   }
-  /* Tap ripple: a dot that scales up from the key centre. Colour is set inline to
-     the active category accent; the animation sits under the reduced-motion guard. */
+  /* ⌫ is the one red key. It was a grey glyph on a cap identical to the other
+     eleven, so at cradle distance the only "take that back" control was just
+     the twelfth key. Red ink, a faintly red-tinted cap and a hairline ring make
+     it findable without reading it.
+
+     Pressed, it floods RED and never the category accent: removing is not the
+     category axis, so — exactly as cash/card's meaning-colours do — it must not
+     borrow the accent. Safe here because the console's category control only
+     ever offers amber and teal, so red can never read as a category. */
+  .keypad-key.is-back {
+    color: var(--color-red);
+    background: radial-gradient(
+      125% 125% at 50% 18%,
+      color-mix(in srgb, var(--color-red) 7%, var(--color-key-a)),
+      color-mix(in srgb, var(--color-red) 12%, var(--color-key-b))
+    );
+    box-shadow:
+      inset 0 1px 0 var(--color-key-top),
+      inset 0 0 0 1px color-mix(in srgb, var(--color-red) 22%, transparent),
+      var(--shadow-key);
+  }
+  .keypad-key.is-back .keypad-ripple {
+    background: var(--color-red);
+  }
+  .keypad-key.is-back.is-lit,
+  .keypad-key.is-back:active {
+    background: var(--color-red);
+    color: var(--color-heat-ink);
+    box-shadow:
+      0 0 0 6px color-mix(in srgb, var(--color-red) 28%, transparent),
+      0 6px 16px -4px color-mix(in srgb, var(--color-red) 55%, transparent);
+  }
+  /* Tap ripple: a dot that scales up from the key centre, in the same accent the
+     press floods with; the animation sits under the reduced-motion guard. */
   .keypad-ripple {
     position: absolute;
     inset: 0;
@@ -1175,7 +1247,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--color-amber);
+    background: var(--key-accent);
     opacity: 0.35;
     transform: scale(0);
     pointer-events: none;
