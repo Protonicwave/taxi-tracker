@@ -1,0 +1,1128 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Reading the fare from the cradle</title>
+
+<style>
+/* ============================================================================
+   Tokens — lifted verbatim from app/src/styles/index.css (@theme static, plus
+   the :root[data-theme='dark'] override block). Only the tokens this mockup
+   actually paints are carried over.
+   ========================================================================= */
+:root {
+  --color-bg: #e7e5e0;
+  --color-bg-2: #f3f2ee;
+  --color-panel: #ffffff;
+  --color-panel-2: #f4f3f0;
+  --color-panel-3: #efede8;
+
+  --color-ink: #1e1b16;
+  --color-ink-2: #615d54;
+  --color-muted: #a8a499;
+  --color-line: #eceae4;
+
+  --color-amber: #d99400;
+  --color-amber-bright: #ffc02a;
+  --color-amber-soft: #fbeecb;
+
+  --color-green: #1e9a60;
+  --color-red: #da5a44;
+  --color-teal: #1f9488;
+  --color-heat-ink: #ffffff;
+
+  --color-meter-bg: #16130c;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  --radius-meter: 24px;
+  --radius-console: 22px;
+  --radius-seg: 14px;
+  --radius-btn: 16px;
+
+  --shadow-e1: 0 1px 2px rgba(30, 28, 20, 0.04), 0 2px 8px -3px rgba(30, 28, 20, 0.08);
+  --shadow-e2: 0 2px 4px rgba(30, 28, 20, 0.05), 0 12px 26px -12px rgba(30, 28, 20, 0.16);
+
+  --color-hero-a: #ffffff;
+  --color-hero-b: #fffcf4;
+  --color-hero-line: color-mix(in srgb, var(--color-amber) 16%, var(--color-line));
+  --color-glow-1: rgba(255, 192, 42, 0.24);
+  --color-glow-2: rgba(255, 196, 46, 0.13);
+  --shadow-hero: 0 2px 4px rgba(30, 28, 20, 0.05), 0 18px 36px -16px rgba(217, 148, 0, 0.22);
+
+  --color-key-a: #ffffff;
+  --color-key-b: #f5f3ee;
+  --color-key-top: rgba(255, 255, 255, 0.95);
+  --shadow-key: 0 3px 6px -1px rgba(30, 28, 20, 0.14), 0 1px 2px rgba(30, 28, 20, 0.08);
+  --shadow-key-press: inset 0 2px 6px rgba(30, 28, 20, 0.2);
+  --shadow-tray: inset 0 1px 3px rgba(30, 28, 20, 0.07), inset 0 -1px 0 rgba(255, 255, 255, 0.5);
+
+  --color-seg-active: #ffffff;
+  --color-qf-on-pound: rgba(255, 255, 255, 0.75);
+  --color-add-ink: #241703;
+  --shadow-add: 0 8px 20px -8px rgba(227, 154, 0, 0.7);
+
+  --ease-standard: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+  --duration-fast: 120ms;
+  --duration-base: 220ms;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #0e0b07;
+  --color-bg-2: #1a1610;
+  --color-panel: #1f1b14;
+  --color-panel-2: #16120b;
+  --color-panel-3: #2a2519;
+
+  --color-ink: #f4efe3;
+  --color-ink-2: #bfb5a2;
+  --color-muted: #7e7563;
+  --color-line: #332c20;
+
+  --color-amber: #ffae1f;
+  --color-amber-bright: #ffcb52;
+  --color-amber-soft: #33270d;
+
+  --color-green: #3ed98a;
+  --color-red: #ff7e66;
+  --color-teal: #3bc7b7;
+  --color-heat-ink: #1a1409;
+
+  --shadow-e1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 8px -3px rgba(0, 0, 0, 0.5);
+  --shadow-e2: 0 2px 4px rgba(0, 0, 0, 0.4), 0 12px 26px -12px rgba(0, 0, 0, 0.65);
+
+  --color-hero-a: #2b220f;
+  --color-hero-b: #1c170c;
+  --color-hero-line: color-mix(in srgb, var(--color-amber) 22%, var(--color-line));
+  --color-glow-1: rgba(255, 174, 31, 0.3);
+  --color-glow-2: rgba(255, 203, 82, 0.14);
+  --shadow-hero: 0 2px 4px rgba(0, 0, 0, 0.4), 0 18px 44px -16px rgba(255, 174, 31, 0.2);
+
+  --color-key-a: #302a20;
+  --color-key-b: #221d15;
+  --color-key-top: rgba(255, 255, 255, 0.08);
+  --shadow-key: 0 3px 6px -1px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-key-press: inset 0 2px 6px rgba(0, 0, 0, 0.65);
+  --shadow-tray: inset 0 2px 5px rgba(0, 0, 0, 0.5), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+
+  --color-seg-active: #332d21;
+  --color-qf-on-pound: color-mix(in srgb, var(--color-heat-ink) 60%, transparent);
+  --color-add-ink: #241703;
+}
+
+/* ============================================================================
+   Page chrome (mockup only — not app surface)
+   ========================================================================= */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 28px 20px 80px;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  transition: background var(--duration-base) var(--ease-standard);
+}
+.wrap { max-width: 1180px; margin: 0 auto; }
+
+.head { max-width: 660px; margin: 0 auto 26px; text-align: center; }
+.eyebrow {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-amber);
+  margin-bottom: 10px;
+}
+h1 { font-size: 27px; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.02em; }
+.lede { font-size: 14.5px; line-height: 1.6; color: var(--color-ink-2); margin: 0; }
+.lede b { color: var(--color-ink); }
+code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--color-panel-2);
+  border: 1px solid var(--color-line);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+
+/* ---- the two-column stage: live phone on the left, argument on the right ---- */
+.stage {
+  display: grid;
+  grid-template-columns: 390px minmax(0, 1fr);
+  gap: 30px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .stage { grid-template-columns: minmax(0, 1fr); }
+}
+
+.phone-col { position: sticky; top: 24px; }
+
+/* The scale stage: "in the cradle" shrinks the frame in place to roughly the
+   angular size a mounted phone has at ~60cm, so the argument is testable at a
+   desk. Height is animated alongside so the page doesn't leave a hole. */
+.scaler {
+  transition: height var(--duration-base) var(--ease-standard);
+  height: 724px;
+}
+body[data-dist='far'] .scaler { height: 420px; }
+
+.frame-fit {
+  transform-origin: top center;
+  transition: transform var(--duration-base) var(--ease-standard), filter var(--duration-base) var(--ease-standard);
+}
+body[data-dist='far'] .frame-fit { transform: scale(0.56); }
+body[data-squint='on'] .frame-fit { filter: blur(0.7px); }
+
+/* ---- the app frame ---- */
+.frame {
+  width: 390px;
+  height: 724px;
+  background: var(--color-bg);
+  border-radius: 38px;
+  padding: 14px 13px 13px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--color-line);
+  transition: background var(--duration-base) var(--ease-standard);
+}
+
+/* ---- header row ---- */
+.app-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 2px 8px;
+}
+.app-head .day { font-size: 14px; font-weight: 650; line-height: 1.15; }
+.app-head .date {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--color-muted);
+}
+.head-right { display: flex; align-items: center; gap: 6px; }
+.sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-green); }
+.gear {
+  width: 32px; height: 32px; border: 0; background: transparent;
+  border-radius: 50%; color: var(--color-muted); font-size: 15px; cursor: pointer;
+  display: grid; place-items: center;
+}
+
+/* ---- the takings hero (meter card) ---- */
+.meter-card {
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  border-radius: var(--radius-meter);
+  padding: 16px 22px 14px;
+  text-align: center;
+  background: linear-gradient(165deg, var(--color-hero-a) 0%, var(--color-hero-b) 100%);
+  border: 1px solid var(--color-hero-line);
+  box-shadow: var(--shadow-hero);
+}
+.meter-glow {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 80% at 100% 0%, var(--color-glow-1), transparent 60%),
+    radial-gradient(52% 62% at 6% 104%, var(--color-glow-2), transparent 60%);
+  animation: meter-breathe 5s ease-in-out infinite;
+}
+@keyframes meter-breathe { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+.meter-label {
+  position: relative; display: block;
+  font-size: 11px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase;
+  color: var(--color-amber);
+}
+.meter-digits {
+  position: relative; display: block; margin-top: 8px;
+  font-family: var(--font-mono); font-size: 54px; line-height: 1; font-weight: 700;
+  color: var(--color-amber); letter-spacing: -0.015em;
+}
+.meter-symbol {
+  font-size: 27px; margin-right: 3px;
+  color: color-mix(in srgb, var(--color-amber) 58%, var(--color-muted));
+}
+.meter-strip {
+  position: relative; display: flex; align-items: baseline; justify-content: center;
+  margin-top: 8px; font-size: 11.5px;
+}
+.meter-strip .trips { font-family: var(--font-mono); font-weight: 750; color: var(--color-ink-2); }
+.meter-strip .chev { margin-left: 2px; font-weight: 800; color: var(--color-muted); }
+
+/* ---- the input console ---- */
+.input-console {
+  margin-top: 8px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  border-radius: var(--radius-console);
+  padding: 12px 14px 15px;
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  box-shadow: var(--shadow-e2);
+}
+
+/* segmented category control */
+.seg {
+  display: flex; gap: 6px;
+  border-radius: var(--radius-seg);
+  background: var(--color-panel-2);
+  padding: 5px;
+}
+.seg button {
+  flex: 1; border: 0; border-radius: 10px; padding: 8px;
+  font-family: inherit; font-size: 13.5px; font-weight: 650;
+  background: transparent; color: var(--color-ink-2); cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-standard);
+}
+.seg button[aria-pressed='true'] {
+  background: var(--color-seg-active);
+  color: var(--color-ink);
+  box-shadow: 0 2px 8px -3px rgba(0, 0, 0, 0.25);
+}
+
+/* the amount row: three columns so the readout stays optically centred */
+.amount-row {
+  margin: 10px 0 4px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+
+/* ---- THE READOUT ----------------------------------------------------------
+   `.amount` is today's app, verbatim: one mono string at 44px with a 30px
+   muted £. `.amount.is-split` is the proposal — pounds hold the 44px and the
+   full ink, the separator becomes a raised middot, and the pence drop to 26px
+   and to muted, sitting up on the pounds' cap height like a price tag.
+   Nothing changes size, so the console keeps its exact height.            */
+.amount {
+  grid-column: 2;
+  font-family: var(--font-mono);
+  min-height: 52px;
+  text-align: center;
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.amount.is-empty { color: var(--color-muted); }
+.amount .sym { font-size: 30px; color: var(--color-muted); }
+
+.amount.is-split .pence,
+.amount.is-split .sep { color: var(--color-muted); }
+.amount.is-split .sep {
+  font-size: 26px;
+  margin: 0 1px;
+  vertical-align: 0.24em;
+}
+.amount.is-split .pence {
+  font-size: 26px;
+  vertical-align: 0.52em;
+  letter-spacing: 0;
+}
+.amount.is-split.is-empty .pounds { color: var(--color-muted); }
+
+/* the accent rule under the amount */
+.amount-rule {
+  height: 3px; width: 40px; margin: 0 auto 10px;
+  border-radius: 100px;
+  background: var(--color-line);
+  opacity: 0.9;
+  transition: background var(--duration-base) var(--ease-standard),
+              width var(--duration-base) var(--ease-standard);
+}
+.amount-rule.is-on { width: 64px; background: var(--accent); }
+
+/* cash / card toggle */
+.pay-zone { grid-column: 3; justify-self: end; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pay-seg {
+  display: inline-flex; gap: 3px; padding: 3px;
+  background: var(--color-panel-2); border-radius: 100px;
+  box-shadow: inset 0 1px 2px rgba(30, 28, 20, 0.06);
+}
+.pay-seg button {
+  display: grid; place-items: center;
+  width: 34px; height: 30px; border: 0; border-radius: 100px;
+  background: transparent; font-size: 15px; line-height: 1; cursor: pointer;
+  filter: grayscale(0.45) opacity(0.5);
+  transition: all var(--duration-fast) var(--ease-standard);
+}
+.pay-seg button[aria-pressed='true'] {
+  background: var(--color-panel);
+  box-shadow: var(--shadow-e1);
+  filter: none;
+  outline: 1.5px solid var(--mc);
+  outline-offset: -1.5px;
+}
+.pay-cap {
+  font-size: 9px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--mc);
+}
+
+/* ---- the card-machine tray ---- */
+.console-tray {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-height: 250px;
+  border-radius: 18px;
+  padding: 11px;
+  background: var(--color-panel-2);
+  box-shadow: var(--shadow-tray);
+}
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  gap: 9px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ---- THE KEYS -------------------------------------------------------------
+   Resting state is the app's, verbatim. The pressed state is the change:
+   today `.is-down` shrinks to 0.93 and sinks (every pixel of it hidden under
+   his fingertip); `body[data-keys='lit'] .is-down` scales UP, floods with the
+   category accent and throws a halo past the key edge — the one part a finger
+   cannot cover. The halo is a box-shadow, so `overflow: hidden` (which the
+   real key needs for its ripple) does not clip it.                        */
+.key {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--color-ink);
+  cursor: pointer;
+  background: radial-gradient(125% 125% at 50% 18%, var(--color-key-a), var(--color-key-b));
+  box-shadow: inset 0 1px 0 var(--color-key-top), var(--shadow-key);
+  transition:
+    transform var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+.key.back { color: var(--color-ink-2); font-size: 20px; }
+
+/* today */
+.key.is-down { transform: scale(0.93); box-shadow: var(--shadow-key-press); }
+
+/* proposed */
+body[data-keys='lit'] .key.is-down {
+  transform: scale(1.07);
+  background: var(--accent);
+  color: var(--color-heat-ink);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--accent) 28%, transparent),
+    0 6px 16px -4px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+body[data-keys='lit'] .key.back.is-down { color: var(--color-heat-ink); }
+
+/* ---- THE ⌫ KEY -----------------------------------------------------------
+   The only "take that back" control on the console, and today it is a grey
+   glyph on an identical white cap — at cradle distance it is just the twelfth
+   key. Red ink plus a faint red-tinted cap and a hairline ring makes it
+   findable peripherally, without looking like a danger button.
+
+   It floods RED when pressed, not the category accent: removing isn't the
+   category axis, so — exactly like cash/card's meaning-colour — it must never
+   borrow the accent. Ink on the flooded cap is `--color-heat-ink` (white on
+   light's deep red, dark ink on dark's salmon), the same pairing the lit
+   quick-fare pills use.                                                    */
+body[data-back='red'] .key.back {
+  color: var(--color-red);
+  background: radial-gradient(
+    125% 125% at 50% 18%,
+    color-mix(in srgb, var(--color-red) 7%, var(--color-key-a)),
+    color-mix(in srgb, var(--color-red) 12%, var(--color-key-b))
+  );
+  box-shadow:
+    inset 0 1px 0 var(--color-key-top),
+    inset 0 0 0 1px color-mix(in srgb, var(--color-red) 22%, transparent),
+    var(--shadow-key);
+}
+body[data-back='red'] .key.back .ripple { background: var(--color-red); }
+
+body[data-keys='lit'][data-back='red'] .key.back.is-down {
+  background: var(--color-red);
+  color: var(--color-heat-ink);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--color-red) 28%, transparent),
+    0 6px 16px -4px color-mix(in srgb, var(--color-red) 55%, transparent);
+}
+
+/* the ripple, exactly as shipped */
+.ripple {
+  position: absolute; inset: 0; margin: auto;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent); opacity: 0.35;
+  transform: scale(0); pointer-events: none;
+}
+.ripple.go { animation: ripple var(--duration-base) var(--ease-standard) forwards; }
+@keyframes ripple { to { transform: scale(14); opacity: 0; } }
+
+/* quick fares column */
+.qf-col {
+  display: flex; flex: 0 0 26%; min-width: 0; flex-direction: column; gap: 8px;
+  padding-left: 10px; border-left: 1px solid var(--color-line);
+}
+.qf-chip {
+  flex: 1; min-height: 0; border: 0; border-radius: 100px; padding: 0 4px;
+  font-family: var(--font-mono); font-size: 16px; font-weight: 750;
+  letter-spacing: -0.01em;
+  color: var(--color-amber);
+  background: var(--color-amber-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 22%, transparent);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-standard);
+}
+.qf-chip .p { font-size: 12px; margin-right: 1px; color: color-mix(in srgb, var(--color-amber) 55%, var(--color-muted)); }
+.qf-chip.is-on {
+  background: var(--accent); color: var(--color-heat-ink);
+  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+.qf-chip.is-on .p { color: var(--color-qf-on-pound); }
+
+/* add button */
+.add-btn {
+  width: 100%; margin-top: 10px; border: 0;
+  border-radius: var(--radius-btn); padding: 17px;
+  font-family: inherit; font-size: 17px; font-weight: 750; letter-spacing: 0.01em;
+  background: linear-gradient(180deg, var(--color-amber-bright), var(--color-amber));
+  color: var(--color-add-ink);
+  box-shadow: var(--shadow-add);
+  cursor: pointer;
+  transition: transform 0.07s, filter 0.15s;
+}
+.add-btn:active { transform: translateY(1px) scale(0.995); }
+.add-btn:disabled { filter: grayscale(0.5) opacity(0.5); box-shadow: none; cursor: not-allowed; }
+.add-btn.ok {
+  background: linear-gradient(180deg, #3fbe7c, var(--color-green));
+  color: #ffffff;
+  box-shadow: 0 8px 20px -8px rgba(30, 154, 96, 0.6);
+}
+
+/* ============================================================================
+   Right column — the switches and the argument
+   ========================================================================= */
+.board {
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 20px;
+  padding: 20px 20px 8px;
+  box-shadow: var(--shadow-e1);
+  margin-bottom: 18px;
+}
+.board > h2 {
+  font-size: 16px; margin: 0 0 4px; letter-spacing: -0.01em;
+}
+.board > .sub { font-size: 13px; line-height: 1.55; color: var(--color-ink-2); margin: 0 0 16px; }
+
+.ctrl {
+  display: flex; align-items: flex-start; gap: 14px;
+  padding: 15px 0;
+  border-top: 1px solid var(--color-line);
+}
+.ctrl .txt { flex: 1; min-width: 0; }
+.ctrl h3 { font-size: 13.5px; margin: 0 0 5px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.ctrl p { font-size: 12.5px; line-height: 1.58; color: var(--color-ink-2); margin: 0; }
+.ctrl p + p { margin-top: 7px; }
+.ctrl b { color: var(--color-ink); }
+
+.tag {
+  font-size: 9.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 2.5px 7px; border-radius: 100px;
+  background: var(--color-amber-soft); color: var(--color-amber);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 22%, transparent);
+}
+.tag.free { background: color-mix(in srgb, var(--color-green) 14%, transparent); color: var(--color-green); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-green) 30%, transparent); }
+
+/* the switch */
+.sw {
+  flex-shrink: 0;
+  position: relative;
+  width: 46px; height: 28px;
+  border: 0; border-radius: 100px;
+  background: var(--color-panel-3);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  transition: background var(--duration-base) var(--ease-standard);
+}
+.sw::after {
+  content: '';
+  position: absolute; top: 3px; left: 3px;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform var(--duration-base) var(--ease-spring);
+}
+.sw[aria-pressed='true'] { background: var(--color-amber); }
+.sw[aria-pressed='true']::after { transform: translateX(18px); }
+
+/* the view controls row */
+.viewbar {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin-bottom: 18px;
+}
+.vb {
+  border: 1px solid var(--color-line);
+  background: var(--color-panel);
+  color: var(--color-ink-2);
+  border-radius: 100px;
+  padding: 8px 15px;
+  font-family: inherit; font-size: 12.5px; font-weight: 700;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-standard);
+}
+.vb:hover { color: var(--color-ink); }
+.vb[aria-pressed='true'] {
+  background: var(--color-ink); color: var(--color-bg);
+  border-color: var(--color-ink);
+}
+
+/* the try list */
+.try {
+  background: var(--color-panel-2);
+  border-radius: 14px;
+  padding: 14px 18px 15px;
+  margin-bottom: 4px;
+}
+.try h3 { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-amber); margin: 0 0 9px; }
+.try ol { margin: 0; padding-left: 18px; }
+.try li { font-size: 12.5px; line-height: 1.6; color: var(--color-ink-2); margin-bottom: 6px; }
+.try li:last-child { margin-bottom: 0; }
+.try b { color: var(--color-ink); }
+
+/* ---- the side-by-side readout comparison ---- */
+.compare { display: grid; gap: 10px; margin-bottom: 6px; }
+.crow {
+  display: grid;
+  grid-template-columns: 74px 1fr 1fr;
+  align-items: center;
+  gap: 12px;
+  background: var(--color-panel-2);
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+.crow .what { font-size: 11px; font-weight: 750; color: var(--color-muted); line-height: 1.3; }
+.crow .cell { text-align: center; }
+.chead {
+  display: grid;
+  grid-template-columns: 74px 1fr 1fr;
+  gap: 12px;
+  padding: 0 14px 2px;
+  font-size: 10px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--color-muted);
+}
+.chead span:not(:first-child) { text-align: center; }
+/* the comparison renders the readout at cradle scale, where the argument lives */
+.mini { font-family: var(--font-mono); font-weight: 600; font-size: 25px; color: var(--color-ink); white-space: nowrap; letter-spacing: -0.01em; }
+.mini .sym { font-size: 17px; color: var(--color-muted); }
+.mini.split .sep { font-size: 15px; color: var(--color-muted); vertical-align: 0.24em; margin: 0 1px; }
+.mini.split .pence { font-size: 15px; color: var(--color-muted); vertical-align: 0.52em; }
+
+.foot {
+  max-width: 760px; margin: 34px auto 0;
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 20px;
+  padding: 22px 24px;
+  box-shadow: var(--shadow-e1);
+}
+.foot h2 { font-size: 15px; margin: 0 0 10px; }
+.foot p { font-size: 13px; line-height: 1.62; color: var(--color-ink-2); margin: 0 0 10px; }
+.foot p:last-child { margin-bottom: 0; }
+.foot b { color: var(--color-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+
+<div class="wrap">
+
+  <div class="head">
+    <span class="eyebrow">Today tab · the fare readout &amp; the keys</span>
+    <h1>"I can't tell what I just typed"</h1>
+    <p class="lede">
+      The phone is <b>mounted</b>, so two of the three channels that normally say <i>that landed</i> are gone:
+      he can't feel the haptic, and everything is at half its apparent size. The readout is
+      <b>already 44px</b> — big enough. What isn't legible at that distance is the <b>decimal point</b>,
+      and what he can't see at all is <b>the key under his own fingertip</b> — nor which key undoes it.
+      Three changes, none of them costing a pixel of layout. Press the keys.
+    </p>
+  </div>
+
+  <div class="viewbar">
+    <button class="vb" id="dist" aria-pressed="false">🚗 In the cradle (~60cm)</button>
+    <button class="vb" id="squint" aria-pressed="false">👓 Without his glasses</button>
+    <button class="vb" id="theme" aria-pressed="false">🌙 Dark</button>
+    <button class="vb" id="both" aria-pressed="false">✨ All three changes on</button>
+  </div>
+
+  <div class="stage">
+
+    <!-- ================= the live console ================= -->
+    <div class="phone-col">
+      <div class="scaler">
+        <div class="frame-fit">
+          <div class="frame" id="frame">
+
+            <div class="app-head">
+              <div class="day">Saturday
+                <small class="date">25 July</small>
+              </div>
+              <div class="head-right">
+                <span class="sync-dot"></span>
+                <button class="gear" aria-label="Settings">⚙</button>
+              </div>
+            </div>
+
+            <div class="meter-card">
+              <span class="meter-glow" aria-hidden="true"></span>
+              <span class="meter-label">Today's takings</span>
+              <span class="meter-digits"><span class="meter-symbol">£</span><span id="total">184.50</span></span>
+              <span class="meter-strip">
+                <span class="trips" id="tripcount">14 trips</span>
+                <span class="chev" aria-hidden="true">›</span>
+              </span>
+            </div>
+
+            <section class="input-console" aria-label="Log a fare">
+
+              <div class="seg" role="group" aria-label="Fare category">
+                <button data-cat="standard_fare" aria-pressed="true">Standard Fare</button>
+                <button data-cat="school_run" aria-pressed="false">School Run</button>
+              </div>
+
+              <div class="amount-row">
+                <div class="amount is-empty" id="readout" aria-live="polite"></div>
+                <div class="pay-zone" style="--mc: var(--color-green)">
+                  <div class="pay-seg" role="group" aria-label="Payment method">
+                    <button data-pay="cash" aria-pressed="true" style="--mc: var(--color-green)">💷</button>
+                    <button data-pay="card" aria-pressed="false" style="--mc: var(--color-ink-2)">💳</button>
+                  </div>
+                  <div class="pay-cap" id="paycap">Cash</div>
+                </div>
+              </div>
+              <div class="amount-rule" id="rule"></div>
+
+              <div class="console-tray">
+                <div class="keypad" role="group" aria-label="Amount keypad" id="keypad"></div>
+                <div class="qf-col" role="group" aria-label="Quick fares" id="qf"></div>
+              </div>
+
+              <button class="add-btn" id="add" disabled>Add trip</button>
+            </section>
+
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= the argument ================= -->
+    <div>
+
+      <div class="board">
+        <h2>The three changes</h2>
+        <p class="sub">
+          None adds a pixel of height, a setting, a sound, or anything he has to learn.
+          Together they answer the three halves of the complaint — <i>"is that twelve fifty or a hundred
+          and twenty five?"</i>, <i>"did that press even land?"</i> and <i>"which one undoes it?"</i>
+        </p>
+
+        <div class="ctrl">
+          <span class="txt">
+            <h3>1 · Pounds dominant, pence demoted <span class="tag free">~10 lines</span></h3>
+            <p>
+              <b>£12<span style="color:var(--color-muted)">·</span><span style="color:var(--color-muted);font-size:0.8em;vertical-align:0.35em">50</span></b>
+              — pounds keep the full 44px and the full ink; the pence drop to 26px and to muted, raised
+              like a price tag. The decimal position becomes readable <b>by size contrast</b> instead of by
+              finding a 3px dot at arm's length.
+            </p>
+            <p>
+              It's typography, not motion: nothing to time, nothing to miss if he glances up late,
+              and it works identically in glare, in the dark, and without his glasses.
+              One file — <code>AmountDisplay.tsx</code>.
+            </p>
+          </span>
+          <button class="sw" id="sw-split" aria-pressed="false" aria-label="Toggle pounds-dominant readout"></button>
+        </div>
+
+        <div class="ctrl">
+          <span class="txt">
+            <h3>2 · Light the key up instead of shrinking it <span class="tag free">One CSS block</span></h3>
+            <p>
+              Today <code>.keypad-key:active</code> does <code>scale(0.93)</code> and sinks — and the ripple
+              grows from the key's centre. <b>Every bit of that happens underneath his fingertip.</b>
+              There is literally nothing on screen he can see.
+            </p>
+            <p>
+              Flip it: scale <b>up</b> to 1.07, flood the key with the category accent, knock the digit out,
+              and throw a halo <b>6px past the key edge</b> — the one ring a finger can't cover, and visible
+              peripherally without looking straight at it.
+            </p>
+          </span>
+          <button class="sw" id="sw-keys" aria-pressed="false" aria-label="Toggle lit keys"></button>
+        </div>
+
+        <div class="ctrl">
+          <span class="txt">
+            <h3>3 · Make ⌫ the one red key <span class="tag free">Three lines</span></h3>
+            <p>
+              It's the only <i>take that back</i> control on the console, and today it's a grey glyph on
+              a cap identical to the other eleven — at cradle distance it's <b>just the twelfth key</b>.
+              Red ink, a faint red-tinted cap and a hairline ring make it findable
+              <b>without reading it</b>, which is the whole point.
+            </p>
+            <p>
+              It floods <b>red</b> when pressed, not the category accent — removing isn't the category
+              axis, so like cash/card's meaning-colour it never borrows the accent. Turn on <b>2</b> as
+              well and press it to see that.
+            </p>
+          </span>
+          <button class="sw" id="sw-back" aria-pressed="false" aria-label="Toggle red delete key"></button>
+        </div>
+
+        <div class="try">
+          <h3>Things to try</h3>
+          <ol>
+            <li>Hit <b>In the cradle</b> first — that's the size he actually sees. Now type <code>1 2 5 0</code>.</li>
+            <li>Both switches off, cradle on: press a key and watch for feedback. <b>There isn't any</b> — it all happens under the finger.</li>
+            <li>Turn on <b>2</b> and press again. That's the whole idea.</li>
+            <li>Turn on <b>1</b> and compare <code>1250</code> against <code>12500</code> — the pair below, at cradle size.</li>
+            <li>Turn on <b>3</b> and, still at cradle distance, <b>find the ⌫ without hunting</b>. Then turn it off and try again.</li>
+            <li>Switch to <b>School Run</b>, then press a digit with <b>2</b> on: the halo follows the category accent. Press <b>⌫</b> — it stays red.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="board">
+        <h2>The error that costs money</h2>
+        <p class="sub">
+          Same four digits, tenfold difference, and today the only thing separating them is the smallest
+          mark on the screen. Rendered here at <b>cradle size</b>, which is the only size that matters.
+        </p>
+        <div class="chead"><span>He typed</span><span>Today</span><span>Proposed</span></div>
+        <div class="compare" id="compare"></div>
+        <div class="try" style="margin-top:14px">
+          <h3>Why this is the one to do</h3>
+          <ol>
+            <li>Pennies fill <b>from the right</b>, so a fare's meaning changes on every press — <code>8</code> → <code>0.08</code> → <code>0.80</code> → <code>8.00</code>.</li>
+            <li>That makes <b>miscounting presses</b> the likeliest mistake, and a miscount is exactly a decimal-place error.</li>
+            <li>A pop or a flash confirms a key <b>registered</b>. Only this makes the number <b>right or wrong</b> at a glance.</li>
+          </ol>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="foot">
+    <h2>Where I'd land</h2>
+    <p>
+      <b>Do all three — half a day together, and none of them touches the others.</b> Change 1 is the one
+      that catches money, and it's the smaller diff: <code>AmountDisplay.tsx</code> splits its one string
+      into pounds / separator / pence spans and styles them. Changes 2 and 3 are both just rules in
+      <code>index.css</code> — the current shrink-and-sink is simply backwards for a target the size of a
+      fingertip, and ⌫ being the same grey as its neighbours makes the one recovery key the hardest one
+      to find. I'd send those two whether or not you take change 1.
+    </p>
+    <p>
+      <b>Deliberately not here:</b> speech, preview balloons, an undo strip, pounds-first entry, a
+      distance mode. All defensible, none QOL-sized — and every one of them adds something he'd have
+      to learn or switch off. The console's height, the tray's 250px floor, <code>applyKey</code>,
+      the stored shape and the Firestore rules are all untouched.
+    </p>
+    <p>
+      <b>Two things the mockup can't settle.</b> The pence sit on the pounds' cap height here; on a real
+      device that could read as too small next to the £ sign — it wants his eyes, in the car.
+      And if it turns out he's mis-<i>hitting</i> keys rather than mis-<i>reading</i> the number,
+      the halo will show it, and the answer becomes fewer, bigger keys instead.
+    </p>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---- state, mirroring TodayScreen ---- */
+  var input = '';                     // the pennies digit string, exactly as applyKey holds it
+  var category = 'standard_fare';
+  var okTimer = null;
+  var total = 184.5;
+  var trips = 14;
+
+  var ACCENT = { standard_fare: 'var(--color-amber)', school_run: 'var(--color-teal)' };
+  var QUICK_FARES = [5, 10, 15];
+  var MAX = 7;
+
+  var readout = document.getElementById('readout');
+  var rule = document.getElementById('rule');
+  var addBtn = document.getElementById('add');
+  var frame = document.getElementById('frame');
+
+  /* ---- amount.ts, ported verbatim ---- */
+  function applyKey(current, key) {
+    if (key === 'back') return current.slice(0, -1);
+    var next = (current + (key === '00' ? '00' : key)).replace(/^0+/, '');
+    if (next.length > MAX) return current;
+    return next;
+  }
+  function parseAmount(current) {
+    var pennies = parseInt(current || '0', 10);
+    if (!isFinite(pennies) || pennies <= 0) return null;
+    return pennies / 100;
+  }
+  function formatAmount(current) {
+    var pennies = parseInt(current || '0', 10);
+    return ((isFinite(pennies) ? pennies : 0) / 100).toFixed(2);
+  }
+  function amountToInput(a) { return String(Math.round(a * 100)); }
+
+  /* ---- the readout: one string today, three spans proposed ---- */
+  function renderAmount(el, value, extraClass) {
+    var text = formatAmount(value);
+    var parts = text.split('.');
+    el.innerHTML =
+      '<span class="sym">£</span>' +
+      '<span class="pounds">' + parts[0] + '</span>' +
+      '<span class="sep">.</span>' +
+      '<span class="pence">' + parts[1] + '</span>';
+    el.className = extraClass + (parseAmount(value) === null ? ' is-empty' : '');
+  }
+
+  function paintSplitSeparator() {
+    /* The proposal swaps the full stop for a raised middot — a full stop at 26px
+       is nearly invisible at cradle distance, which is the whole problem. */
+    var split = document.body.getAttribute('data-amount') === 'split';
+    /* Scoped to the live readout only — the comparison strip's "Proposed"
+       column always shows the proposal, whatever the switch says. */
+    Array.prototype.forEach.call(readout.querySelectorAll('.sep'), function (s) {
+      s.textContent = split ? '·' : '.';
+    });
+  }
+
+  function render() {
+    frame.style.setProperty('--accent', ACCENT[category]);
+
+    renderAmount(readout, input, 'amount' + (document.body.getAttribute('data-amount') === 'split' ? ' is-split' : ''));
+
+    var live = parseAmount(input) !== null;
+    rule.className = 'amount-rule' + (live ? ' is-on' : '');
+    addBtn.disabled = !live;
+
+    Array.prototype.forEach.call(document.querySelectorAll('.qf-chip'), function (chip) {
+      var on = chip.getAttribute('data-input') === input && input !== '';
+      chip.className = 'qf-chip' + (on ? ' is-on' : '');
+      chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+
+    paintSplitSeparator();
+  }
+
+  /* ---- the keypad ---- */
+  var KEYS = ['1','2','3','4','5','6','7','8','9','00','0','back'];
+  var keypad = document.getElementById('keypad');
+  KEYS.forEach(function (k) {
+    var b = document.createElement('button');
+    b.className = 'key' + (k === 'back' ? ' back' : '');
+    b.type = 'button';
+    b.setAttribute('aria-label', k === 'back' ? 'Delete last digit' : k === '00' ? 'Double zero' : k);
+    b.innerHTML = '<span class="ripple" aria-hidden="true"></span>' + (k === 'back' ? '⌫' : k);
+    b.addEventListener('pointerdown', function () { press(b, k); });
+    keypad.appendChild(b);
+  });
+
+  /* The real key uses :active. Held here for 190ms instead, so a quick tap is
+     actually visible — which is the point being demonstrated. */
+  function press(btn, key) {
+    input = applyKey(input, key);
+    render();
+
+    btn.classList.add('is-down');
+    setTimeout(function () { btn.classList.remove('is-down'); }, 190);
+
+    if (!reduce) {
+      var old = btn.querySelector('.ripple');
+      var fresh = old.cloneNode(false);
+      old.replaceWith(fresh);
+      void fresh.offsetWidth;
+      fresh.classList.add('go');
+    }
+    if (navigator.vibrate) navigator.vibrate(7);   /* dead in a cradle — the point */
+  }
+
+  /* ---- quick fares ---- */
+  var qf = document.getElementById('qf');
+  QUICK_FARES.forEach(function (amount) {
+    var value = amountToInput(amount);
+    var label = (parseInt(value, 10) % 100 === 0) ? String(parseInt(value, 10) / 100) : formatAmount(value);
+    var b = document.createElement('button');
+    b.className = 'qf-chip';
+    b.type = 'button';
+    b.setAttribute('data-input', value);
+    b.setAttribute('aria-label', 'Set amount to £' + formatAmount(value));
+    b.innerHTML = '<span class="p" aria-hidden="true">£</span>' + label;
+    b.addEventListener('click', function () { input = value; render(); });
+    qf.appendChild(b);
+  });
+
+  /* ---- add ---- */
+  addBtn.addEventListener('click', function () {
+    var value = parseAmount(input);
+    if (value === null) return;
+    total += value;
+    trips += 1;
+    document.getElementById('total').textContent = total.toFixed(2);
+    document.getElementById('tripcount').textContent = trips + ' trips';
+    input = '';
+    render();
+    addBtn.classList.add('ok');
+    addBtn.textContent = '✓ Added';
+    clearTimeout(okTimer);
+    okTimer = setTimeout(function () {
+      addBtn.classList.remove('ok');
+      addBtn.textContent = 'Add trip';
+    }, 900);
+  });
+
+  /* ---- category + payment ---- */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-cat]'), function (b) {
+    b.addEventListener('click', function () {
+      category = b.getAttribute('data-cat');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-cat]'), function (o) {
+        o.setAttribute('aria-pressed', o === b ? 'true' : 'false');
+      });
+      document.getElementById('qf').style.setProperty('--qf-accent', ACCENT[category]);
+      render();
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-pay]'), function (b) {
+    b.addEventListener('click', function () {
+      var cash = b.getAttribute('data-pay') === 'cash';
+      Array.prototype.forEach.call(document.querySelectorAll('[data-pay]'), function (o) {
+        o.setAttribute('aria-pressed', o === b ? 'true' : 'false');
+      });
+      var cap = document.getElementById('paycap');
+      cap.textContent = cash ? 'Cash' : 'Card';
+      var colour = cash ? 'var(--color-green)' : 'var(--color-ink-2)';
+      cap.parentElement.style.setProperty('--mc', colour);
+    });
+  });
+
+  /* ---- the comparison strip ---- */
+  var CASES = [
+    { keys: '1250', note: 'four presses' },
+    { keys: '12500', note: 'one press too many' },
+    { keys: '800', note: 'a plain £8' }
+  ];
+  var compare = document.getElementById('compare');
+  CASES.forEach(function (c) {
+    var row = document.createElement('div');
+    row.className = 'crow';
+    var text = formatAmount(c.keys);
+    var parts = text.split('.');
+    row.innerHTML =
+      '<span class="what"><code style="font-size:11px">' + c.keys + '</code><br>' + c.note + '</span>' +
+      '<span class="cell"><span class="mini">' +
+        '<span class="sym">£</span>' + parts[0] + '.' + parts[1] +
+      '</span></span>' +
+      '<span class="cell"><span class="mini split">' +
+        '<span class="sym">£</span><span class="pounds">' + parts[0] + '</span>' +
+        '<span class="sep">·</span><span class="pence">' + parts[1] + '</span>' +
+      '</span></span>';
+    compare.appendChild(row);
+  });
+
+  /* ---- switches ---- */
+  function toggle(btn, read, write) {
+    btn.addEventListener('click', function () {
+      var on = !read();
+      write(on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      render();
+      syncBoth();
+    });
+  }
+  var swSplit = document.getElementById('sw-split');
+  var swKeys = document.getElementById('sw-keys');
+  var swBack = document.getElementById('sw-back');
+
+  function splitOn() { return document.body.getAttribute('data-amount') === 'split'; }
+  function keysOn() { return document.body.getAttribute('data-keys') === 'lit'; }
+  function backOn() { return document.body.getAttribute('data-back') === 'red'; }
+
+  toggle(swSplit, splitOn, function (on) {
+    document.body.setAttribute('data-amount', on ? 'split' : 'plain');
+  });
+  toggle(swKeys, keysOn, function (on) {
+    document.body.setAttribute('data-keys', on ? 'lit' : 'sunk');
+  });
+  toggle(swBack, backOn, function (on) {
+    document.body.setAttribute('data-back', on ? 'red' : 'plain');
+  });
+
+  /* ---- view controls ---- */
+  function vb(id, attr, onValue, offValue) {
+    var b = document.getElementById(id);
+    b.addEventListener('click', function () {
+      var on = document.body.getAttribute(attr) === onValue;
+      document.body.setAttribute(attr, on ? offValue : onValue);
+      b.setAttribute('aria-pressed', on ? 'false' : 'true');
+    });
+  }
+  vb('dist', 'data-dist', 'far', 'near');
+  vb('squint', 'data-squint', 'on', 'off');
+
+  var themeBtn = document.getElementById('theme');
+  themeBtn.addEventListener('click', function () {
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    if (dark) document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', 'dark');
+    themeBtn.setAttribute('aria-pressed', dark ? 'false' : 'true');
+    themeBtn.textContent = dark ? '🌙 Dark' : '☀️ Light';
+  });
+
+  var bothBtn = document.getElementById('both');
+  bothBtn.addEventListener('click', function () {
+    var on = !(splitOn() && keysOn() && backOn());
+    document.body.setAttribute('data-amount', on ? 'split' : 'plain');
+    document.body.setAttribute('data-keys', on ? 'lit' : 'sunk');
+    document.body.setAttribute('data-back', on ? 'red' : 'plain');
+    swSplit.setAttribute('aria-pressed', on ? 'true' : 'false');
+    swKeys.setAttribute('aria-pressed', on ? 'true' : 'false');
+    swBack.setAttribute('aria-pressed', on ? 'true' : 'false');
+    render();
+    syncBoth();
+  });
+  function syncBoth() {
+    bothBtn.setAttribute('aria-pressed', (splitOn() && keysOn() && backOn()) ? 'true' : 'false');
+  }
+
+  /* ---- boot ---- */
+  document.body.setAttribute('data-amount', 'plain');
+  document.body.setAttribute('data-keys', 'sunk');
+  document.body.setAttribute('data-back', 'plain');
+  document.body.setAttribute('data-dist', 'near');
+  document.body.setAttribute('data-squint', 'off');
+  document.getElementById('qf').style.setProperty('--qf-accent', ACCENT[category]);
+  render();
+})();
+</script>
