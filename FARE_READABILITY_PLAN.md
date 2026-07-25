@@ -93,12 +93,57 @@ if you are new to the project.
 | 1 | The readout: pounds dominant, pence demoted | DONE |
 | 2 | The keys: lit on press, and ⌫ in red | DONE |
 | 3 | Verify against the mockup | DONE |
-| 4 | Commit and PR | → CURRENT |
+| 4 | Commit and PR | DONE |
 
-**Last updated:** 2026-07-25 (Phase 3 complete).
+**All phases complete.** PR: https://github.com/Protonicwave/taxi-tracker/pull/22
+
+**Last updated:** 2026-07-25 (Phase 4 complete; plan finished).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+**Phase 4 — commit and PR (2026-07-25).**
+
+- **PR #22:** https://github.com/Protonicwave/taxi-tracker/pull/22 — "Make the typed fare and the keys
+  easier to read at a distance", base `main`, head `feat/fare-readability`.
+- **The branch situation had moved, as the plan warned it might.** PR #21 (cash/card) was merged at
+  2026-07-24T20:18Z, and `origin/main` was then two merges ahead of the old working branch. The tree
+  at `feat/payment-method`'s tip was byte-identical to `origin/main` (`git diff --name-only` between
+  them was empty), so `feat/fare-readability` was branched straight off `origin/main` and the
+  uncommitted work carried across untouched. No cherry-picking or clean-diff gymnastics were needed,
+  unlike `CASH_CARD_PLAN.md` Phase 5.
+- **The PR diff is exactly eight files**, and the three source files match Phase 3's recorded numbers
+  to the line: `AmountDisplay.tsx` +16/-3, `index.css` +78/-6, `Keypad.tsx` +45/-4, plus
+  `AmountDisplay.test.tsx` +83, `Keypad.test.tsx` +136, `fare-distance-mockup.html` +1128,
+  `fare-confidence-mockup.html` +1364, and this plan +659.
+- **Mockups: the user chose to commit both `fare-distance-mockup.html` and
+  `fare-confidence-mockup.html`** (the source of truth plus the brainstorm the design was narrowed
+  down from, so the reasoning for what was dropped stays in the repo). `docs/sound-effects-mockup.html`
+  was deliberately left untracked.
+- **Nothing unrelated got in.** Every file on the plan's forbidden list is still untracked or
+  unstaged: `daily_logs.csv`, `daily_log.csv`, the four `migration/*` scripts plus its `package.json`
+  and `package-lock.json`, `run.bat`, `run-prod.bat`, and all nine loose images. `app/.env` and
+  `migration/serviceAccountKey.json` confirmed still ignored via `git check-ignore` (`.gitignore:3`
+  and `.gitignore:2`). A grep of the staged diff for key/secret/password patterns hit only this plan's
+  own prose about not committing secrets.
+- **`prettier --write` was not run on `Keypad.tsx`**, per Phase 2's warning. The diff stayed at
+  +45/-4 with no unrelated churn.
+- **All four checks green before committing**, from `app/`: `tsc -b`, `eslint . --max-warnings 0`,
+  `vitest run` (22 files / 230 tests), `vite build` (clean, PWA precache 20 entries). Same numbers as
+  Phase 3, so nothing drifted between the two sessions.
+- **CI green on the PR:** both `build_and_preview` (54s) and `Deploy Preview` (12s) passed.
+- **Still outstanding for the user, none of it blocking:**
+  - Merge PR #22, then an on-device pass in the cradle on the driver's phone.
+  - The two design questions from Phase 3 remain genuinely unanswered: do the raised pence read as too
+    small next to the `£` at real distance, and is he mis-**reading** the number or mis-**hitting**
+    keys. The second decides whether the next follow-up is fewer and bigger targets rather than more
+    feedback.
+  - The one thing to eyeball on a **large** phone: at the 440px canvas cap the lit halo reaches about
+    0.15px past the 9px gap into a neighbouring key (see Phase 3's arithmetic). Break-even is a canvas
+    of roughly 423px, and the approved mockup frame is 390px, so this is below the width that was
+    signed off.
+  - `--shadow-key-press` is now an unused token in both theme blocks; a one-line cleanup for some
+    other time.
 
 **Phase 3 — verification (2026-07-25).**
 
