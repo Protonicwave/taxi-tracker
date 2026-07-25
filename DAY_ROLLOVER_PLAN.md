@@ -98,15 +98,61 @@ background if you are new to the project.
 | 3 | The Working day block in Settings | DONE |
 | 4 | Stats and the calendar read the same day | DONE |
 | 5 | Verify against the mockup and deploy rules | DONE (3 user checks outstanding) |
-| 6 | Commit and PR | → CURRENT — **do not start until the three user checks below are reported back** |
+| 6 | Commit and PR | DONE — PR #23, CI green |
 
-**Last updated:** 2026-07-25 (Phase 5 done: everything machine-checkable is verified and the new
-rules are live and proven to enforce, ruleset `efd4ca61-b0ca-40fa-b923-f6eef58d1b4c`. Three checks
-that need human eyes or a real device are listed under **Outstanding for the user** below. Phase 6
-commits the change, so it must wait for those: committing first would be committing unverified work.)
+**All phases complete.** PR: https://github.com/Protonicwave/taxi-tracker/pull/23
+
+**Last updated:** 2026-07-25 (Phase 6 done: committed on `feat/day-rollover`, PR #23 open against
+`main`, both CI checks green. The user chose to commit ahead of the three device checks from Phase 5,
+which are **still outstanding** and are now merge gates rather than commit gates — see below.)
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+#### Phase 6 — Commit and PR (done 2026-07-25)
+
+**PR: https://github.com/Protonicwave/taxi-tracker/pull/23** — "Count late night work on the night it
+was earned", `feat/day-rollover` → `main`, one commit `70744da`, **24 files, +3367 / −51**. Both CI
+checks green: `build_and_preview` (51s) and `Deploy Preview` (12s).
+
+**The gate was lifted by the user, not met.** Phase 5 listed three checks needing human eyes or a
+real device and said Phase 6 must wait for them. The user was reminded of exactly that and chose to
+commit anyway. **All three are still outstanding and are now merge gates rather than commit gates:**
+the visual pass against the mockup in both themes and all six accents, the offline pass, and the
+night window on a real phone clock at 00:30 over the LAN. Nothing in this phase verified any of them.
+If any fails, it is a fix on this branch before merge, not a revert.
+
+**Base.** PR #22 was already merged and `origin/main` (`d39da85`) was the merge commit of it, so the
+old `feat/fare-readability` branch was content-identical to main (both the two-dot and three-dot
+diffs were empty). `feat/day-rollover` was branched from `origin/main` directly, which is why the PR
+shows only this change.
+
+**The staging discipline that mattered.** `daily_logs.csv` and `migration/package.json` are
+**tracked and modified** in the working tree, so `git add -A` or `git commit -a` would have swept them
+in. Every path was staged explicitly instead, and `git status` was re-read afterwards to confirm both
+were left unstaged. All the untracked noise (`daily_log.csv`, the four `migration/*.mjs` scripts,
+`migration/package-lock.json`, `run.bat`, `run-prod.bat`, `docs/sound-effects-mockup.html`, the eight
+loose PNGs and `icon.jpeg`) was simply never added. `git check-ignore` re-confirmed `app/.env` and
+`migration/serviceAccountKey.json` are still ignored, and the staged diff was grepped for
+secret-shaped strings — every hit was prose in this plan document.
+
+**All four checks were re-run green immediately before committing**, from inside `app/`: `tsc -b`,
+`eslint . --max-warnings 0`, `vitest run` (**302 tests in 26 files**, matching Phases 4 and 5), and
+`vite build`.
+
+**Worth knowing about CI:** the workflow only runs `npm run build`, so the green tick proves the
+build and nothing more. **The 302 tests did not run in CI** — Phase 1 recorded this and it is still
+true. The `TZ: 'Europe/London'` pin in `app/vite.config.ts` is correct for whenever the suite is
+added to CI, but do not read a green PR as the suite having passed on the runner.
+
+**Prose rules were followed:** commit message and PR description are UK English, plain, and contain
+zero em-dashes. The PR body is Phase 6's prepared text verbatim. The commit carries the repo's
+standard co-author trailer, copied from `104f4ef`.
+
+**Not done here, deliberately:** merging the PR, and deploying the app itself. The hosting deploy was
+never in this plan's scope, so **the live hosted app still does not have this feature** — only the
+Firestore rules change shipped, in Phase 5. The driver will not see the working day until the PR is
+merged and the app is deployed.
 
 #### Phase 5 — Verify against the mockup and deploy rules (done 2026-07-25)
 
