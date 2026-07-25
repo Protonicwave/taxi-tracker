@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { setDayBoundary, useDayBoundary } from '@/data/day-boundary';
 import {
   addQuickFare,
   MAX_QUICK_FARES,
@@ -10,6 +11,12 @@ import {
 import { useAuth } from '@/features/auth/useAuth';
 import { amountToInput, applyKey, formatAmount, parseAmount } from '@/features/trips/amount';
 import { cn } from '@/lib/cn';
+import {
+  DAY_BOUNDARY_MAX_MINUTES,
+  DAY_BOUNDARY_MIN_MINUTES,
+  DAY_BOUNDARY_STEP_MINUTES,
+  formatDayBoundary,
+} from '@/lib/date';
 import {
   type AccentPreference,
   type ThemePreference,
@@ -80,6 +87,12 @@ function prefersReducedMotion(): boolean {
 /** The editor drilled into: one existing preset by position, or a new one. */
 type EditorTarget = { kind: 'edit'; index: number } | { kind: 'new' };
 
+/** A whole day, for placing the boundary along the decorative day bar. */
+const MINUTES_IN_DAY = 1440;
+
+/** The day bar's hour marks, evenly spaced across that day. */
+const DAY_BAR_MARKS = ['12 am', '6 am', '12 pm', '6 pm', '12 am'] as const;
+
 interface SettingsSheetProps {
   /** Dismiss the sheet without further action. */
   onClose: () => void;
@@ -101,6 +114,7 @@ interface SettingsSheetProps {
  */
 export function SettingsSheet({ onClose }: SettingsSheetProps) {
   const { amounts } = useQuickFares();
+  const { boundaryMinutes } = useDayBoundary();
   const { user, signOut } = useAuth();
   const show = useShowToast();
   const [themePreference, setThemePreference] = useThemePreference();
@@ -237,6 +251,24 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
     persist(removeQuickFare(amounts, editor.index), 'Could not remove quick fare');
     backToList();
   };
+
+  /**
+   * Move the working-day boundary one half hour. Written fire-and-forget like
+   * the presets: the shared subscription is what moves the value on screen (and
+   * the Today tab with it, on every device), so only a rejection is news. The
+   * bounds come from `lib/date`, the same constants the schema and the rules
+   * mirror, and the buttons are disabled at them, so this never sends a value
+   * the data layer would refuse.
+   */
+  const stepBoundary = (delta: number) => {
+    const next = boundaryMinutes + delta;
+    if (next < DAY_BOUNDARY_MIN_MINUTES || next > DAY_BOUNDARY_MAX_MINUTES) return;
+    persist(setDayBoundary(next), 'Could not save the working day');
+  };
+
+  const boundaryIsOff = boundaryMinutes <= DAY_BOUNDARY_MIN_MINUTES;
+  /** How far across a whole day the boundary falls, as a percentage. */
+  const boundaryPercent = (boundaryMinutes / MINUTES_IN_DAY) * 100;
 
   return (
     <div
@@ -385,6 +417,72 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
                   +
                 </button>
               )}
+            </div>
+
+            <p className="mx-0.5 mt-3.5 mb-[11px] text-[11px] font-extrabold tracking-[0.16em] text-ink-2 uppercase">
+              Working day
+            </p>
+            <div className="dayblock">
+              <div className="stepper">
+                <button
+                  type="button"
+                  aria-label="Start the working day earlier"
+                  disabled={boundaryMinutes <= DAY_BOUNDARY_MIN_MINUTES}
+                  onClick={() => stepBoundary(-DAY_BOUNDARY_STEP_MINUTES)}
+                  className="stepper-pm"
+                >
+                  −
+                </button>
+                {/* One live region over the eyebrow and the value, so a step
+                    announces the whole thing: "Day starts at 3:00 am". */}
+                <span role="status" className="stepper-val">
+                  <span className="stepper-key">Day starts at</span>
+                  <span className="stepper-time mono">{formatDayBoundary(boundaryMinutes)}</span>
+                </span>
+                <button
+                  type="button"
+                  aria-label="Start the working day later"
+                  disabled={boundaryMinutes >= DAY_BOUNDARY_MAX_MINUTES}
+                  onClick={() => stepBoundary(DAY_BOUNDARY_STEP_MINUTES)}
+                  className="stepper-pm"
+                >
+                  +
+                </button>
+              </div>
+
+              <p className={cn('daycap', boundaryIsOff && 'is-off')}>
+                {boundaryIsOff ? (
+                  'Off — each day ends at midnight, like a calendar. Work past 12 counts for the next day.'
+                ) : (
+                  <>
+                    Fares logged before <b>{formatDayBoundary(boundaryMinutes)}</b> count towards
+                    the night before.
+                  </>
+                )}
+              </p>
+
+              {/* Decorative: the caption above already says this in words. */}
+              <div aria-hidden="true" className="daybar">
+                <div className="daybar-bar">
+                  <div className="daybar-prev" style={{ width: `${boundaryPercent}%` }} />
+                  <div className="daybar-today" style={{ width: `${100 - boundaryPercent}%` }} />
+                </div>
+                <div className="daybar-marks">
+                  {DAY_BAR_MARKS.map((mark, index) => (
+                    <span key={index}>{mark}</span>
+                  ))}
+                </div>
+                <div className="daybar-keys">
+                  <span>
+                    <i className="daybar-key-night" />
+                    Counts as the night before
+                  </span>
+                  <span>
+                    <i className="daybar-key-today" />
+                    Counts as today
+                  </span>
+                </div>
+              </div>
             </div>
 
             <div className="mt-[18px] border-t border-line pt-3.5">

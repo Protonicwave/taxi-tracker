@@ -1,18 +1,20 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TransactionsState } from '@/data/transactions';
 import type { Transaction } from '@/domain/transaction';
 import { toISODate } from '@/lib/date';
 import { ToastProvider } from '@/ui/ToastProvider';
 
-const { addFareMock, editFareMock, deleteFareMock, stateRef, quickFaresRef } = vi.hoisted(() => ({
-  addFareMock: vi.fn(() => Promise.resolve()),
-  editFareMock: vi.fn(() => Promise.resolve()),
-  deleteFareMock: vi.fn(() => Promise.resolve()),
-  stateRef: { current: undefined as unknown as TransactionsState },
-  quickFaresRef: { current: [5, 10, 15] as readonly number[] },
-}));
+const { addFareMock, editFareMock, deleteFareMock, stateRef, quickFaresRef, boundaryRef } =
+  vi.hoisted(() => ({
+    addFareMock: vi.fn(() => Promise.resolve()),
+    editFareMock: vi.fn(() => Promise.resolve()),
+    deleteFareMock: vi.fn(() => Promise.resolve()),
+    stateRef: { current: undefined as unknown as TransactionsState },
+    quickFaresRef: { current: [5, 10, 15] as readonly number[] },
+    boundaryRef: { current: 0 },
+  }));
 
 vi.mock('@/data/transactions', () => ({
   useTransactions: () => stateRef.current,
@@ -24,6 +26,15 @@ vi.mock('@/data/transactions', () => ({
 // The screen only reads the preset amounts; the provider needs Firestore.
 vi.mock('@/data/quick-fares', () => ({
   useQuickFares: () => ({ amounts: quickFaresRef.current, status: 'ready', error: null }),
+}));
+
+// Likewise the working-day boundary. It defaults to 0 (midnight) here, which
+// is both the feature's off switch and what keeps the cases below independent
+// of the real time the suite happens to run at — including between midnight
+// and 3am, when the 180 default would name yesterday. The shift-day cases at
+// the foot of the file set it explicitly against a controlled clock.
+vi.mock('@/data/day-boundary', () => ({
+  useDayBoundary: () => ({ boundaryMinutes: boundaryRef.current, status: 'ready', error: null }),
 }));
 
 // The settings gear needs the auth context, which is irrelevant to this screen.
@@ -102,6 +113,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   stubLocalStorage();
   quickFaresRef.current = [5, 10, 15];
+  boundaryRef.current = 0;
   setState({
     transactions: [
       tx({ id: 'b', amount: 12.5 }),
@@ -517,5 +529,168 @@ describe('TodayScreen', () => {
       </ToastProvider>,
     );
     expect(screen.getByText(/no trips yet/i)).toBeInTheDocument();
+  });
+});
+
+/**
+ * The working day. Friday 24 July 2026 is the night being worked and Saturday
+ * the 25th is the calendar day its small hours fall in, matching the mockup's
+ * scenario. The clock is controlled throughout, so these hold whatever time the
+ * suite actually runs at.
+ */
+describe('TodayScreen — the shift day', () => {
+  const FRIDAY = '2026-07-24';
+  const SATURDAY = '2026-07-25';
+  const AT_THREE = 180;
+
+  /** Move the system clock to a local time on Saturday 25 July 2026. */
+  function setClock(hours: number, minutes: number): void {
+    vi.setSystemTime(new Date(2026, 6, 25, hours, minutes));
+  }
+
+  /** The takings hero, whatever day it is currently naming. */
+  const hero = () => screen.getByRole('button', { name: /.s takings/i });
+
+  /**
+   * The hero animates a changed total over 420ms of rAF, which the fake clock
+   * also drives — step past it so the figure has settled before it is read.
+   */
+  function settleHero(): void {
+    act(() => void vi.advanceTimersByTime(1000));
+  }
+
+  beforeEach(() => {
+    // `shouldAdvanceTime` keeps the fake clock ticking along with the real one,
+    // which is what lets userEvent's own delays resolve; the pinned start time
+    // is what the assertions actually depend on.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    boundaryRef.current = AT_THREE;
+    // The night's takings, filed under the night that earned them.
+    setState({
+      transactions: [
+        tx({ id: 'b', amount: 12.5, date: FRIDAY }),
+        tx({ id: 'a', amount: 8, date: FRIDAY, category: 'school_run' }),
+      ],
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps counting the night before, and says which night it is', async () => {
+    const user = userEvent.setup();
+    setClock(0, 40);
+    renderScreen();
+
+    // The header names the shift day, not the calendar day.
+    expect(screen.getByText('Friday')).toBeInTheDocument();
+    const marker = screen.getByText('night shift · 24 July');
+    expect(marker).toHaveClass('text-night');
+
+    // The hero still holds the night's money, under that night's name.
+    expect(hero()).toHaveAccessibleName(/friday.s takings/i);
+    expect(screen.getByText('20.50')).toBeInTheDocument();
+    expect(screen.getByText('2 trips')).toBeInTheDocument();
+
+    // ...and so does the sheet behind it.
+    await user.click(hero());
+    const dialog = screen.getByRole('dialog', { name: 'Friday’s trips' });
+    expect(within(dialog).getByRole('heading', { name: 'Friday' })).toBeInTheDocument();
+  });
+
+  it('stamps a fare added in the night window with the night that earned it', async () => {
+    const user = userEvent.setup();
+    setClock(0, 40);
+    renderScreen();
+
+    await user.click(screen.getByRole('button', { name: '5' }));
+    await user.click(screen.getByRole('button', { name: '0' }));
+    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+
+    expect(addFareMock).toHaveBeenCalledWith({
+      date: FRIDAY,
+      amount: 0.5,
+      category: 'standard_fare',
+      paymentMethod: 'cash',
+    });
+  });
+
+  it('rolls over to the new day once the boundary has passed', async () => {
+    const user = userEvent.setup();
+    setClock(3, 10);
+    renderScreen();
+
+    expect(screen.getByText('Saturday')).toBeInTheDocument();
+    expect(screen.getByText('25 July')).toBeInTheDocument();
+    expect(screen.queryByText(/night shift/)).not.toBeInTheDocument();
+    expect(hero()).toHaveAccessibleName(/today.s takings/i);
+
+    await user.click(screen.getByRole('button', { name: '5' }));
+    await user.click(screen.getByRole('button', { name: '0' }));
+    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+    expect(addFareMock).toHaveBeenCalledWith({
+      date: SATURDAY,
+      amount: 0.5,
+      category: 'standard_fare',
+      paymentMethod: 'cash',
+    });
+  });
+
+  it('rolls over live, without the screen being reopened', () => {
+    setClock(2, 59);
+    renderScreen();
+    expect(screen.getByText('Friday')).toBeInTheDocument();
+    expect(screen.getByText('20.50')).toBeInTheDocument();
+
+    // The frozen `new Date()` this replaced would have sat on Friday all night.
+    act(() => void vi.advanceTimersByTime(60_000));
+    settleHero();
+
+    expect(screen.getByText('Saturday')).toBeInTheDocument();
+    expect(screen.queryByText(/night shift/)).not.toBeInTheDocument();
+    expect(hero()).toHaveAccessibleName(/today.s takings/i);
+    // A genuinely new day starting empty: plain £0.00, no error state.
+    expect(screen.getByText('0.00')).toBeInTheDocument();
+    expect(screen.getByText('0 trips')).toBeInTheDocument();
+  });
+
+  it('re-reads the clock when the app returns to the foreground', () => {
+    setClock(2, 59);
+    renderScreen();
+    expect(screen.getByText('Friday')).toBeInTheDocument();
+
+    // Asleep in a pocket across the boundary, so the timeout never ran.
+    setClock(7, 0);
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(screen.getByText('Saturday')).toBeInTheDocument();
+  });
+
+  it('behaves exactly as a calendar day with the boundary at midnight', async () => {
+    const user = userEvent.setup();
+    boundaryRef.current = 0;
+    setClock(0, 40);
+    renderScreen();
+
+    // Same instant as the night-window case, and none of it applies.
+    expect(screen.getByText('Saturday')).toBeInTheDocument();
+    expect(screen.getByText('25 July')).toBeInTheDocument();
+    expect(screen.queryByText(/night shift/)).not.toBeInTheDocument();
+    expect(hero()).toHaveAccessibleName(/today.s takings/i);
+    // Friday's fares are the previous day's now, so the day starts empty.
+    expect(screen.getByText('0.00')).toBeInTheDocument();
+
+    await user.click(hero());
+    expect(screen.getByRole('dialog', { name: 'Today’s trips' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '5' }));
+    await user.click(screen.getByRole('button', { name: '0' }));
+    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+    expect(addFareMock).toHaveBeenCalledWith({
+      date: SATURDAY,
+      amount: 0.5,
+      category: 'standard_fare',
+      paymentMethod: 'cash',
+    });
   });
 });

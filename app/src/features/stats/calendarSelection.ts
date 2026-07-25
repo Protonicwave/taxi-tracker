@@ -1,6 +1,6 @@
 import { FARE_CATEGORIES } from '@/domain/category';
 import type { FareCategory, Transaction } from '@/domain/transaction';
-import { parseISODate, toISODate } from '@/lib/date';
+import { parseISODate } from '@/lib/date';
 
 /**
  * Pure selectors for the calendar Stats tab: per-day fare aggregation, the
@@ -257,11 +257,15 @@ interface DayAccumulator {
  * Only fare income counts (income in a fare category), and only rows with
  * amount > 0 — the legacy zero-amount day-off markers are dropped, as is
  * anything dated after `today` (the calendar never shows future takings).
+ *
+ * `today` is required and has no default on purpose. It is the caller's
+ * *working* day, which depends on the shared boundary setting — something a
+ * pure selector cannot reach. A `toISODate(new Date())` default would be a
+ * second, boundary-blind source of "what day is it now", and it would be
+ * silent: the calendar would simply disagree with Today for the small hours.
+ * The one home for that question is `shiftDate` in `lib/date`.
  */
-export function computeCalendar(
-  transactions: readonly Transaction[],
-  today: string = toISODate(new Date()),
-): CalendarData {
+export function computeCalendar(transactions: readonly Transaction[], today: string): CalendarData {
   const accumulators = new Map<string, DayAccumulator>();
   for (const transaction of transactions) {
     if (transaction.type !== 'income') continue;

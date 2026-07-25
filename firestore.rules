@@ -54,6 +54,23 @@ service cloud.firestore {
       allow create, update: if isAllowedUser() && isValidQuickFares();
     }
 
+    // The shared working-day boundary: minutes past midnight at which the
+    // working day ends, so fares logged after midnight count towards the night
+    // before. Whole half hours from midnight (the feature off) to 6:00 am.
+    function isValidDayBoundary() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['boundaryMinutes'])
+          && data.boundaryMinutes is int
+          && data.boundaryMinutes >= 0
+          && data.boundaryMinutes <= 360
+          && data.boundaryMinutes % 30 == 0;
+    }
+
+    match /settings/day {
+      allow read: if isAllowedUser();
+      allow create, update: if isAllowedUser() && isValidDayBoundary();
+    }
+
     // Everything else denied by default.
     match /{document=**} {
       allow read, write: if false;

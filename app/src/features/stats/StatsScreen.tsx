@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import { useDayBoundary } from '@/data/day-boundary';
 import { useTransactions } from '@/data/transactions';
 import { SettingsGear } from '@/features/settings/SettingsGear';
 import { SyncIndicator } from '@/features/trips/SyncIndicator';
-import { toISODate } from '@/lib/date';
+import { useShiftNow } from '@/lib/useShiftNow';
 import { StatsCalendar } from './StatsCalendar';
 
 /**
@@ -15,8 +15,17 @@ import { StatsCalendar } from './StatsCalendar';
 export function StatsScreen() {
   const { transactions, status, fromCache, pendingWrites, error } = useTransactions();
 
-  // A stable "today" so the calendar and its memoisation don't drift per render.
-  const today = useMemo(() => toISODate(new Date()), []);
+  // The working day, not the calendar day — the same rule and the same live
+  // clock the Today tab logs by, so the two tabs can never disagree about which
+  // day is "today". Past midnight and before the boundary that is the night
+  // still being worked: it keeps the calendar's ring, and the calendar date
+  // that has technically begun reads as future until the boundary passes.
+  //
+  // A plain string, equal render to render until a crossing actually moves it,
+  // so the calendar's memoisation holds exactly as it did on the old frozen
+  // `useMemo`.
+  const { boundaryMinutes } = useDayBoundary();
+  const { day: today } = useShiftNow(boundaryMinutes);
 
   return (
     <>
