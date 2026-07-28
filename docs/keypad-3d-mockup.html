@@ -1,0 +1,619 @@
+<title>3D keypad — make it come off the screen</title>
+<style>
+  /* ============================================================
+     Taxi Tracker — "the number should jump out, like a 3D movie".
+     Round 2: the pop is dialled way up. Five live pads, plus a
+     POP slider so he can pick the intensity himself instead of us
+     guessing at it.
+
+       A  Shipped today   — the baseline, so the gap is honest
+       B  Launch          — real perspective, big Z travel, overshoot
+       C  Rack focus      — B, and the whole rest of the pad recedes
+                            and goes out of focus behind it
+       D  Anaglyph        — C plus the red/cyan fringe of an actual
+                            3D screening
+       E  Shockwave       — the key flies out and physically shoves
+                            its neighbours aside
+
+     What actually makes something read as OFF the screen is not size.
+     It is four cues stacked: real perspective (not a scale trick),
+     a cast shadow that grows and slides as the object leaves the
+     surface, an overshoot so it launches rather than eases, and —
+     the cinema one — everything behind it dropping out of focus.
+     C is the first variant with all four.
+
+     Every variant still keeps the flood and the halo from the
+     readability pass: the one ring his fingertip cannot cover.
+
+     Colours, shadows and easings lifted verbatim from
+     app/src/styles/index.css (light + dark blocks).
+     ============================================================ */
+
+  :root{
+    color-scheme: light;
+    --bg:#E7E5E0; --bg-2:#F3F2EE;
+    --panel:#FFFFFF; --panel-2:#F4F3F0; --panel-3:#EFEDE8;
+    --line:#ECEAE4;
+    --ink:#1E1B16; --ink-2:#615D54; --muted:#A8A499;
+    --amber:#D99400; --teal:#1F9488; --green:#1E9A60; --red:#DA5A44;
+    --heat-ink:#FFFFFF;
+
+    /* shipped keypad tokens */
+    --key-a:#FFFFFF; --key-b:#F5F3EE;
+    --key-top:rgba(255,255,255,.95);
+    --shadow-key:0 3px 6px -1px rgba(30,28,20,.14), 0 1px 2px rgba(30,28,20,.08);
+    --shadow-tray:inset 0 1px 3px rgba(30,28,20,.07), inset 0 -1px 0 rgba(255,255,255,.5);
+
+    /* PROPOSED additions — a sphere needs a shaded rim, a gloss, and a
+       cast shadow for when it is no longer touching the tray. */
+    --key-c:#E5E0D3;
+    --gloss:rgba(255,255,255,.92);
+    --gloss-hi:rgba(255,255,255,1);
+    --rim:rgba(30,28,20,.18);
+    --cast:rgba(30,28,20,.42);
+
+    --e1:0 1px 2px rgba(30,28,20,.04), 0 2px 8px -3px rgba(30,28,20,.08);
+    --e2:0 2px 4px rgba(30,28,20,.05), 0 12px 26px -12px rgba(30,28,20,.16);
+    --fast:120ms; --base:220ms;
+    --ease:cubic-bezier(.22,.61,.36,1);
+    /* the launch: overshoots past its target and settles back */
+    --spring:cubic-bezier(.34,1.56,.5,1);
+
+    --acc:var(--amber);
+    --key-size:60px; --key-fs:22px; --gap:9px; --pad:11px;
+
+    /* THE DIAL. 1 = the round-1 mockup. Everything below scales off it. */
+    --pop:2.4;
+  }
+
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --bg:#0E0B07; --bg-2:#1A1610;
+    --panel:#1F1B14; --panel-2:#16120B; --panel-3:#2A2519;
+    --line:#332C20;
+    --ink:#F4EFE3; --ink-2:#BFB5A2; --muted:#7E7563;
+    --amber:#FFAE1F; --teal:#3BC7B7; --green:#3ED98A; --red:#FF7E66;
+    --heat-ink:#1A1409;
+
+    --key-a:#302A20; --key-b:#221D15;
+    --key-top:rgba(255,255,255,.08);
+    --shadow-key:0 3px 6px -1px rgba(0,0,0,.5), 0 1px 2px rgba(0,0,0,.35);
+    --shadow-tray:inset 0 2px 5px rgba(0,0,0,.5), inset 0 -1px 0 rgba(255,255,255,.04);
+
+    --key-c:#15110B;
+    --gloss:rgba(255,255,255,.14);
+    --gloss-hi:rgba(255,255,255,.28);
+    --rim:rgba(0,0,0,.6);
+    --cast:rgba(0,0,0,.78);
+
+    --e1:0 1px 2px rgba(0,0,0,.35), 0 2px 8px -3px rgba(0,0,0,.5);
+    --e2:0 2px 4px rgba(0,0,0,.4), 0 12px 26px -12px rgba(0,0,0,.65);
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(130% 80% at 50% -8%, var(--bg-2), var(--bg) 62%);
+    color:var(--ink); min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+    padding:34px 18px 80px;
+    transition:background var(--base) var(--ease), color var(--base) var(--ease);
+  }
+
+  /* ---------- intro ---------- */
+  .intro{max-width:640px;margin:0 auto;text-align:center}
+  .badge{display:inline-flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--amber);font-weight:800;background:color-mix(in srgb,var(--amber) 14%,transparent);padding:6px 13px;border-radius:100px}
+  .intro h1{font-size:26px;margin:15px 0 7px;letter-spacing:-.02em;text-wrap:balance;font-weight:750}
+  .intro p{margin:0 auto;max-width:580px;color:var(--ink-2);font-size:13.5px;line-height:1.65}
+  .intro p b{color:var(--ink)}
+
+  /* ---------- controls ---------- */
+  .bar{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin:24px auto 0;align-items:center}
+  .grp{display:inline-flex;gap:3px;background:var(--panel-2);border:1px solid var(--line);border-radius:100px;padding:3px}
+  .grp button{border:0;background:transparent;font:inherit;font-size:12px;font-weight:750;color:var(--ink-2);
+    padding:7px 14px;border-radius:100px;cursor:pointer;transition:all var(--fast) var(--ease)}
+  .grp button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:var(--e1)}
+  .go{border:0;background:var(--acc);color:var(--heat-ink);font:inherit;font-size:12px;font-weight:780;
+    padding:9px 18px;border-radius:100px;cursor:pointer;box-shadow:0 8px 18px -8px color-mix(in srgb,var(--acc) 70%,transparent)}
+
+  /* the dial */
+  .dial{display:flex;align-items:center;gap:12px;justify-content:center;margin:18px auto 0;
+    background:var(--panel);border:1px solid var(--line);border-radius:100px;padding:10px 20px;
+    box-shadow:var(--e1);width:max-content;max-width:100%;flex-wrap:wrap}
+  .dial label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:var(--muted)}
+  .dial input[type=range]{width:230px;accent-color:var(--acc)}
+  .dial output{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;font-weight:750;
+    color:var(--acc);min-width:52px;text-align:right}
+  .hint{text-align:center;font-size:12px;color:var(--muted);margin:14px 0 0;font-weight:650}
+
+  /* "cradle view": the phone is an arm's length away in the mount, so the pad
+     covers a far smaller angle. Shrinking it is a fairer test of whether the
+     depth still reads than a laptop close-up. */
+  body.cradle{--key-size:34px; --key-fs:13px; --gap:5px; --pad:7px}
+  body.cradle .tray{filter:blur(.4px)}
+  body.cradle .card{padding:14px}
+
+  /* ---------- grid of variants ---------- */
+  .stage{display:grid;grid-template-columns:repeat(auto-fit,minmax(272px,1fr));gap:20px;
+    max-width:1240px;margin:30px auto 0;align-items:start}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:var(--e2)}
+  .card header{display:flex;gap:11px;align-items:flex-start;margin-bottom:14px}
+  .tag{flex:0 0 auto;width:26px;height:26px;border-radius:9px;display:grid;place-items:center;
+    font-size:12.5px;font-weight:800;background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)}
+  .card h2{margin:0;font-size:15px;font-weight:760;letter-spacing:-.01em}
+  .card .sub{margin:2px 0 0;font-size:11.5px;color:var(--muted);font-weight:650}
+  .shipped .tag{background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--ink-2)}
+
+  .notes{list-style:none;margin:15px 0 0;padding:0;display:flex;flex-direction:column;gap:7px}
+  .notes li{font-size:12px;line-height:1.5;color:var(--ink-2);padding-left:18px;position:relative}
+  .notes li::before{position:absolute;left:0;top:0;font-weight:800}
+  .notes .pro::before{content:"+";color:var(--green)}
+  .notes .con::before{content:"−";color:var(--red)}
+  .notes b{color:var(--ink)}
+
+  /* ============================================================
+     THE KEYPAD — shared skeleton
+     ============================================================ */
+  .tray{
+    background:var(--panel-2);
+    border-radius:18px;
+    padding:var(--pad);
+    box-shadow:var(--shadow-tray);
+    /* NOT overflow:hidden — the popped key has to be allowed to leave. */
+    transition:filter var(--base) var(--ease), background var(--base) var(--ease);
+  }
+  /* Real perspective on the tray, so translateZ genuinely brings a key towards
+     the eye — and keys away from the centre swing outward as they come, which
+     is the parallax a plain scale() can never fake. */
+  .pop3d .tray{perspective:560px;perspective-origin:50% 50%}
+  .pop3d .grid{transform-style:preserve-3d}
+
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:var(--gap);
+    justify-items:center;
+  }
+  .k{
+    position:relative;
+    width:var(--key-size); height:var(--key-size);
+    display:grid; place-items:center;
+    border:0; border-radius:50%;
+    font-family:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+    font-variant-numeric:tabular-nums;
+    font-size:var(--key-fs); font-weight:650;
+    color:var(--ink);
+    cursor:pointer;
+    /* digits flood with the live category accent; ⌫ overrides to red. */
+    --flood:var(--acc);
+    transform-style:preserve-3d;
+    transition:
+      transform 260ms var(--spring),
+      box-shadow 260ms var(--ease),
+      filter 260ms var(--ease),
+      background var(--fast) var(--ease),
+      color var(--fast) var(--ease);
+  }
+  .k.bk{--flood:var(--red); color:var(--red); font-size:calc(var(--key-fs) - 2px)}
+
+  /* The digit gets its own extra scale on top of the key's. He said the NUMBER
+     should jump out, so the glyph outruns the cap it is sitting on. */
+  .d{display:block;transition:transform 260ms var(--spring);will-change:transform}
+  .k.lit .d{transform:scale(calc(1 + var(--pop) * .07))}
+
+  /* tap ripple — unchanged from the app, carried into every variant */
+  .rip{position:absolute;inset:0;margin:auto;width:8px;height:8px;border-radius:50%;
+    background:var(--flood);opacity:.35;transform:scale(0);pointer-events:none}
+  .rip.gogo{animation:rip var(--base) var(--ease) forwards}
+  @keyframes rip{to{transform:scale(14);opacity:0}}
+
+  /* ============================================================
+     REST — the dome, shared by every variant except A.
+     Four cues or it reads as a disc with a gradient on it:
+       1. a gloss blob where the light is
+       2. a body gradient: lit crown → mid → shaded rim
+       3. an inner shadow at the BOTTOM edge — the terminator, where the
+          sphere curls away from you
+       4. an outer drop shadow grounding the ball on the tray
+     The crown is mixed toward white so one expression domes correctly in
+     both themes (light --key-a is already white; dark lifts to ~#5F5A53).
+     ============================================================ */
+  .dome .k{
+    background:
+      radial-gradient(42% 34% at 50% 14%, var(--gloss), transparent 72%),
+      radial-gradient(118% 118% at 50% 4%,
+        color-mix(in srgb,var(--key-a) 80%,white) 10%,
+        var(--key-b) 60%,
+        var(--key-c) 100%);
+    box-shadow:
+      inset 0 1.5px 0 var(--key-top),
+      inset 0 -5px 8px -4px var(--rim),
+      var(--shadow-key);
+  }
+  .dome .k.bk{
+    background:
+      radial-gradient(42% 34% at 50% 14%, var(--gloss), transparent 72%),
+      radial-gradient(118% 118% at 50% 4%,
+        color-mix(in srgb,var(--red) 7%, color-mix(in srgb,var(--key-a) 80%,white)) 10%,
+        color-mix(in srgb,var(--red) 11%,var(--key-b)) 60%,
+        color-mix(in srgb,var(--red) 15%,var(--key-c)) 100%);
+    box-shadow:
+      inset 0 1.5px 0 var(--key-top),
+      inset 0 0 0 1px color-mix(in srgb,var(--red) 22%,transparent),
+      inset 0 -5px 8px -4px var(--rim),
+      var(--shadow-key);
+  }
+
+  /* ============================================================
+     A — SHIPPED TODAY. Flat cap, grow 7%, flood, halo. Here only so the
+     gap between "what he has" and "what he is asking for" is honest.
+     ============================================================ */
+  .v-a .k{
+    background:radial-gradient(125% 125% at 50% 18%, var(--key-a), var(--key-b));
+    box-shadow:inset 0 1px 0 var(--key-top), var(--shadow-key);
+    transition:transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease),
+               background var(--fast) var(--ease), color var(--fast) var(--ease);
+  }
+  .v-a .k.bk{
+    background:radial-gradient(125% 125% at 50% 18%,
+      color-mix(in srgb,var(--red) 7%,var(--key-a)),
+      color-mix(in srgb,var(--red) 12%,var(--key-b)));
+    box-shadow:
+      inset 0 1px 0 var(--key-top),
+      inset 0 0 0 1px color-mix(in srgb,var(--red) 22%,transparent),
+      var(--shadow-key);
+  }
+  .v-a .k.lit{
+    transform:scale(1.07);
+    background:var(--flood); color:var(--heat-ink);
+    box-shadow:
+      0 0 0 6px color-mix(in srgb,var(--flood) 28%,transparent),
+      0 6px 16px -4px color-mix(in srgb,var(--flood) 55%,transparent);
+    z-index:2;
+  }
+  .v-a .k.lit .d{transform:none}
+
+  /* ============================================================
+     THE LAUNCH — B, C, D and E all share this. Everything scales off
+     --pop, so the slider moves all five at once.
+
+       · translateZ on a real perspective: it does not just get bigger,
+         it gets NEARER, and off-centre keys swing outward as they come
+       · translateY lifts it clear of its own row
+       · the cast shadow grows, softens and slides DOWN as it leaves the
+         tray — this is the cue that says "no longer touching", and it is
+         the one people miss
+       · spring easing so it launches and overshoots rather than easing in
+       · it keeps its gloss while flooded, so it stays a coloured SPHERE
+         and not a flat coloured disc
+     ============================================================ */
+  .pop3d .k.lit{
+    transform:
+      translateZ(calc(var(--pop) * 30px))
+      translateY(calc(var(--pop) * -4px))
+      scale(calc(1 + var(--pop) * .05));
+    color:var(--heat-ink);
+    background:
+      radial-gradient(42% 34% at 50% 14%, rgba(255,255,255,.6), transparent 72%),
+      radial-gradient(118% 118% at 50% 4%,
+        color-mix(in srgb,var(--flood) 72%,white) 10%,
+        var(--flood) 60%,
+        color-mix(in srgb,var(--flood) 74%,black) 100%);
+    box-shadow:
+      0 0 0 calc(var(--pop) * 4px) color-mix(in srgb,var(--flood) 26%,transparent),
+      0 calc(var(--pop) * 9px) calc(var(--pop) * 16px) calc(var(--pop) * -5px)
+        color-mix(in srgb,var(--flood) 55%,transparent),
+      0 calc(var(--pop) * 13px) calc(var(--pop) * 19px) calc(var(--pop) * -6px) var(--cast);
+    z-index:5;
+  }
+
+  /* ============================================================
+     C, D, E — RACK FOCUS. The cinema trick, and the single biggest
+     reason something reads as being off the screen: it is not that the
+     subject got bigger, it is that everything behind it went soft and
+     dim. The tray also darkens, so the popped key is lit and the room
+     is not.
+     ============================================================ */
+  .focus .grid.busy .k:not(.lit){
+    filter:blur(calc(var(--pop) * .55px)) brightness(.88) saturate(.85);
+    transform:scale(calc(1 - var(--pop) * .012)) translateZ(calc(var(--pop) * -6px));
+  }
+  .focus .tray.busy{background:color-mix(in srgb,var(--panel-2) 88%, var(--cast))}
+
+  /* ============================================================
+     D — ANAGLYPH. What a 3D screening literally looks like: the left-eye
+     and right-eye images separated, red one way, cyan the other. The
+     fringe widens with the pop, so depth is legible even in a still.
+     Novelty, but it is the most on-the-nose reading of the brief.
+     ============================================================ */
+  .v-d .k.lit{
+    filter:
+      drop-shadow(calc(var(--pop) * -1.6px) 0 0 rgba(255,26,72,.5))
+      drop-shadow(calc(var(--pop) * 1.6px) 0 0 rgba(0,214,255,.5));
+  }
+
+  /* ============================================================
+     E — SHOCKWAVE. The popped key does not just leave — it displaces.
+     Its immediate neighbours are physically shoved away from it, so the
+     pad behaves like a surface something burst out of.
+     Direction is set per-key from JS, as --dx / --dy.
+     ============================================================ */
+  .v-e .grid.busy .k.push{
+    transform:
+      translate(calc(var(--dx) * var(--pop) * 3.5px), calc(var(--dy) * var(--pop) * 3.5px))
+      scale(calc(1 - var(--pop) * .02));
+  }
+
+  /* ---------- verdict ---------- */
+  .verdict{max-width:780px;margin:38px auto 0;background:var(--panel);border:1px solid var(--line);
+    border-radius:20px;padding:22px 24px;box-shadow:var(--e1)}
+  .verdict h3{margin:0 0 10px;font-size:14px;font-weight:780;letter-spacing:-.01em}
+  .verdict p{margin:0 0 11px;font-size:13px;line-height:1.65;color:var(--ink-2)}
+  .verdict p:last-child{margin-bottom:0}
+  .verdict b{color:var(--ink)}
+  .verdict ol{margin:0;padding-left:19px;font-size:13px;line-height:1.65;color:var(--ink-2)}
+  .verdict li{margin-bottom:7px}
+  .rule{height:1px;background:var(--line);margin:16px 0}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important}
+  }
+</style>
+
+<div class="intro">
+  <span class="badge">Brainstorm · not built</span>
+  <h1>Off the screen, not just bigger</h1>
+  <p>
+    Round two, with the pop dialled up. Size alone never reads as 3D — what sells it is
+    <b>real perspective</b>, a <b>cast shadow that slides as the key leaves the tray</b>, an
+    <b>overshoot</b> so it launches instead of easing, and the cinema one: <b>everything behind it
+    going soft and dim</b>. C is the first variant with all four. Press the keys, then drag the dial.
+  </p>
+</div>
+
+<div class="dial">
+  <label for="pop">Pop</label>
+  <input id="pop" type="range" min="60" max="450" value="240" step="10">
+  <output id="popout">2.4×</output>
+  <button class="go" data-demo>▶ Type £12.50</button>
+</div>
+
+<div class="bar">
+  <div class="grp" role="group" aria-label="Theme">
+    <button data-theme-btn="light" aria-pressed="true">Light</button>
+    <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+  </div>
+  <div class="grp" role="group" aria-label="Category accent">
+    <button data-acc="amber" aria-pressed="true">Amber</button>
+    <button data-acc="teal" aria-pressed="false">School run</button>
+  </div>
+  <div class="grp" role="group" aria-label="Viewing distance">
+    <button data-dist="near" aria-pressed="true">In hand</button>
+    <button data-dist="cradle" aria-pressed="false">Cradle view</button>
+  </div>
+</div>
+<p class="hint">Hit <b>Type £12.50</b> to watch a fare go in at real speed — that is where an over-tuned pop falls apart, not on single taps.</p>
+
+<div class="stage">
+
+  <article class="card shipped v-a">
+    <header>
+      <span class="tag">A</span>
+      <div><h2>Shipped today</h2><p class="sub">The baseline — flat throughout</p></div>
+    </header>
+    <div class="tray"><div class="grid" data-pad></div></div>
+    <ul class="notes">
+      <li class="pro">Proven at cradle distance, and the cheapest thing on screen to paint.</li>
+      <li class="con">Grows <b>7%</b>. Next to the others it barely moves — this is the gap he is pointing at.</li>
+    </ul>
+  </article>
+
+  <article class="card dome pop3d v-b">
+    <header>
+      <span class="tag">B</span>
+      <div><h2>Launch</h2><p class="sub">Perspective + Z travel + overshoot</p></div>
+    </header>
+    <div class="tray"><div class="grid" data-pad></div></div>
+    <ul class="notes">
+      <li class="pro">Genuinely <b>nearer</b>, not just larger — off-centre keys swing outward as they come, which is parallax a scale can't fake.</li>
+      <li class="pro">The cast shadow sliding down under it is what says <b>"not touching the tray any more"</b>.</li>
+      <li class="con">The pad behind it stays fully lit and sharp, so the key competes with eleven others instead of owning the screen.</li>
+    </ul>
+  </article>
+
+  <article class="card dome pop3d focus v-c">
+    <header>
+      <span class="tag">C</span>
+      <div><h2>Rack focus</h2><p class="sub">B, and the rest of the pad recedes</p></div>
+    </header>
+    <div class="tray"><div class="grid" data-pad></div></div>
+    <ul class="notes">
+      <li class="pro">The one that actually reads as <b>coming out of the screen</b> — the other eleven keys blur, dim and fall back, so there is real distance between planes.</li>
+      <li class="pro">Best survivor of the cradle shrink: depth of field reads at any size, fine detail does not.</li>
+      <li class="con">A blur on eleven keys, 190ms at a time, is the <b>most expensive frame</b> here. Prime suspect if his phone stutters.</li>
+    </ul>
+  </article>
+
+  <article class="card dome pop3d focus v-d">
+    <header>
+      <span class="tag">D</span>
+      <div><h2>Anaglyph</h2><p class="sub">Actual 3D-movie red/cyan fringe</p></div>
+    </header>
+    <div class="tray"><div class="grid" data-pad></div></div>
+    <ul class="notes">
+      <li class="pro">The literal answer to "like a 3D movie" — the fringe is left-eye/right-eye separation, and it reads as depth even in a screenshot.</li>
+      <li class="con">Red fringing on a keypad whose <b>⌫ is the one red control</b>. That is the readability rule this app already made once.</li>
+      <li class="con">Fun for ten seconds, then it is a smeared key he taps four hundred times a week.</li>
+    </ul>
+  </article>
+
+  <article class="card dome pop3d focus v-e">
+    <header>
+      <span class="tag">E</span>
+      <div><h2>Shockwave</h2><p class="sub">The neighbours get shoved aside</p></div>
+    </header>
+    <div class="tray"><div class="grid" data-pad></div></div>
+    <ul class="notes">
+      <li class="pro">The pad reads as a <b>surface something burst out of</b> — displacement makes the pop feel like it has mass.</li>
+      <li class="con">The keys move. <b>Every key he is about to press has just shifted</b> — for a man typing four digits without looking, that is a real aiming cost.</li>
+      <li class="con">Hit <b>Type £12.50</b> on this one. Fast entry turns it into a wobbling grid.</li>
+    </ul>
+  </article>
+
+</div>
+
+<div class="verdict">
+  <h3>Where I'd land</h3>
+  <p>
+    <b>C, at a pop somewhere around 2–2.5.</b> It is the only one with all four depth cues, and the
+    rack focus is doing most of the work — dropping the other eleven keys out of focus buys more
+    apparent depth than any amount of extra scale, and it costs nothing in aim because nothing moves.
+    <b>B is the same thing minus the focus pull</b>, so if the blur turns out to be too expensive on
+    his phone, that is the retreat.
+  </p>
+  <p>
+    <b>D</b> is worth showing him for ten seconds, because "like a 3D movie" may have been literal —
+    but I would not ship a red fringe onto a pad whose delete key is the one red control.
+    <b>E</b> is the one I would rule out: it moves the targets, and he types without looking.
+  </p>
+  <div class="rule"></div>
+  <h3>Before building anything</h3>
+  <ol>
+    <li><b>Let him set the dial himself.</b> Hand him the phone with this page open — "pop" is exactly the kind of thing that is pointless to argue about and takes him four seconds to answer.</li>
+    <li>Judge it on <b>Type £12.50</b>, not single taps. At typing speed the 190ms hold and the 260ms spring overlap, so two or three keys are in the air at once. That is the real behaviour, and it is where an over-tuned pop starts to look like a fault rather than a feature.</li>
+    <li>On <b>his own phone in the mount</b>. The cradle toggle is a simulation, not evidence.</li>
+    <li>Watch for stutter: C blurs eleven keys per press. If it drops frames, kill the blur first (→ B) before touching the pop.</li>
+    <li>The overshoot spring means the key travels <i>past</i> its target — check it never collides with the fare readout above the tray at high pop.</li>
+    <li>Reduced-motion users get no animation at all, so the flood and halo must still carry the whole message on their own. They do today; keep it that way.</li>
+  </ol>
+</div>
+
+<script>
+  var KEYS = [
+    {k:"1"},{k:"2"},{k:"3"},
+    {k:"4"},{k:"5"},{k:"6"},
+    {k:"7"},{k:"8"},{k:"9"},
+    {k:"00",label:"00",aria:"Double zero"},
+    {k:"0"},
+    {k:"back",label:"⌫",aria:"Delete last digit",bk:true}
+  ];
+
+  /* Matches LIT_MS in app/src/ui/Keypad.tsx: :active alone lasts only as long as
+     the finger is down, so a quick press would flash for a few dozen ms and he'd
+     miss it from the cradle. */
+  var LIT_MS = 190;
+
+  document.querySelectorAll("[data-pad]").forEach(function(pad){
+    KEYS.forEach(function(def, i){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "k" + (def.bk ? " bk" : "");
+      b.setAttribute("aria-label", def.aria || def.k);
+      b.dataset.key = def.k;
+      b.dataset.col = i % 3;
+      b.dataset.row = Math.floor(i / 3);
+
+      var rip = document.createElement("span");
+      rip.className = "rip";
+      rip.setAttribute("aria-hidden","true");
+      b.appendChild(rip);
+
+      var d = document.createElement("span");
+      d.className = "d";
+      d.textContent = def.label || def.k;
+      b.appendChild(d);
+
+      b.addEventListener("click", function(){ press(b); });
+      pad.appendChild(b);
+    });
+  });
+
+  function press(b){
+    var grid = b.parentNode;
+    var tray = grid.parentNode;
+    var rip  = b.querySelector(".rip");
+
+    /* restart both the transition and the ripple on a repeat press of the same key */
+    b.classList.remove("lit");
+    void b.offsetWidth;
+    b.classList.add("lit");
+    rip.classList.remove("gogo");
+    void rip.offsetWidth;
+    rip.classList.add("gogo");
+
+    /* `busy` is what arms the rack focus and the shockwave — both are about the
+       OTHER keys, so they need a hook on the container, not on the pressed key. */
+    grid.classList.add("busy");
+    tray.classList.add("busy");
+
+    /* shockwave: push each neighbour directly away from the pressed key */
+    var col = +b.dataset.col, row = +b.dataset.row;
+    grid.querySelectorAll(".k").forEach(function(o){
+      if (o === b) return;
+      var dc = +o.dataset.col - col, dr = +o.dataset.row - row;
+      if (Math.abs(dc) <= 1 && Math.abs(dr) <= 1){
+        var len = Math.hypot(dc, dr) || 1;
+        o.style.setProperty("--dx", (dc / len).toFixed(3));
+        o.style.setProperty("--dy", (dr / len).toFixed(3));
+        o.classList.add("push");
+      }
+    });
+
+    clearTimeout(b._t);
+    b._t = setTimeout(function(){
+      b.classList.remove("lit");
+      /* only stand the pad back up once NO key is still in the air — during fast
+         entry the next press lands before this one has landed. */
+      if (!grid.querySelector(".k.lit")){
+        grid.classList.remove("busy");
+        tray.classList.remove("busy");
+        grid.querySelectorAll(".push").forEach(function(o){ o.classList.remove("push"); });
+      }
+    }, LIT_MS);
+
+    if (navigator.vibrate) navigator.vibrate(7);
+  }
+
+  /* ---- the dial ---- */
+  var slider = document.getElementById("pop");
+  var out = document.getElementById("popout");
+  function setPop(){
+    var v = slider.value / 100;
+    document.documentElement.style.setProperty("--pop", v);
+    out.textContent = v.toFixed(1) + "×";
+  }
+  slider.addEventListener("input", setPop);
+  setPop();
+
+  /* ---- demo: a real fare typed at real speed ---- */
+  var SEQ = ["1","2","5","0"];
+  document.querySelectorAll("[data-demo]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      document.querySelectorAll("[data-pad]").forEach(function(pad){
+        SEQ.forEach(function(k, i){
+          setTimeout(function(){
+            var b = pad.querySelector('[data-key="' + k + '"]');
+            if (b) press(b);
+          }, i * 170);
+        });
+      });
+    });
+  });
+
+  /* ---- toggles ---- */
+  function group(attr, apply){
+    document.querySelectorAll("[" + attr + "]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        document.querySelectorAll("[" + attr + "]").forEach(function(o){
+          o.setAttribute("aria-pressed", String(o === btn));
+        });
+        apply(btn.getAttribute(attr));
+      });
+    });
+  }
+  group("data-theme-btn", function(v){ document.documentElement.setAttribute("data-theme", v); });
+  group("data-acc", function(v){ document.documentElement.style.setProperty("--acc", "var(--" + v + ")"); });
+  group("data-dist", function(v){ document.body.classList.toggle("cradle", v === "cradle"); });
+</script>

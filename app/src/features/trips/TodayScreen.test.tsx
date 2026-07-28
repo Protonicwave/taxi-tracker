@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TransactionsState } from '@/data/transactions';
@@ -280,6 +280,24 @@ describe('TodayScreen', () => {
       category: 'standard_fare',
       paymentMethod: 'cash',
     });
+  });
+
+  // The rack focus dims the keypad and the quick fares together while a key is
+  // in the air, and the chips are a sibling of the pad rather than a child of
+  // it — so the flag has to come out of the pad and land on the tray above
+  // both. Real timers and `fireEvent`: `userEvent` deadlocks against a fake
+  // clock here, and the hold is only 190ms.
+  it('arms the rack focus on the tray the keypad and the chips share', async () => {
+    const { container } = renderScreen();
+
+    const tray = container.querySelector('.console-tray');
+    expect(tray).not.toBeNull();
+    expect(tray).not.toHaveClass('is-busy');
+
+    fireEvent.click(screen.getByRole('button', { name: '5' }));
+    expect(tray).toHaveClass('is-busy');
+
+    await waitFor(() => expect(tray).not.toHaveClass('is-busy'));
   });
 
   it('re-tints the chips with the active category accent', async () => {
