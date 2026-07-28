@@ -1,7 +1,25 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useCallback, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Keypad } from './Keypad';
+import { cn } from '@/lib/cn';
+import { Keypad, type KeypadKey } from './Keypad';
+
+/**
+ * Counting `cn` calls is how "did the pad rebuild" is observed below, and it is
+ * the second attempt: React's own Profiler fires on a memo bail-out as well as
+ * on a render — with an `actualDuration` of a few microseconds rather than zero
+ * — so it cannot tell the two apart without timing, which is no basis for a
+ * test. Every Keypad render calls `cn` once for the group and once per key, so
+ * any call at all means the keys were rebuilt. It calls through, so nothing else
+ * in this file is affected.
+ */
+vi.mock('@/lib/cn', async (importOriginal) => {
+  // `typeof cn` is erased, so this is not a runtime reference to a binding the
+  // hoisted factory would reach before it exists.
+  const actual = await importOriginal<{ cn: typeof cn }>();
+  return { cn: vi.fn(actual.cn) };
+});
 
 /** The rendered key buttons, by accessible name. */
 function key(name: string) {
@@ -13,6 +31,10 @@ function pad() {
 }
 
 describe('Keypad', () => {
+  // `userEvent.click` drives the whole sequence a finger does — pointerdown,
+  // pointerup, then the click the browser makes out of them — so this is also
+  // the guard against the press firing twice now that it starts on the way
+  // down and the click it produces still reaches the button.
   it('fires onKey exactly once per press, with the pressed key', async () => {
     const onKey = vi.fn();
     const user = userEvent.setup();
@@ -23,6 +45,54 @@ describe('Keypad', () => {
     await user.click(key('Delete last digit'));
 
     expect(onKey.mock.calls).toEqual([['7'], ['00'], ['back']]);
+  });
+
+  describe('the press', () => {
+    it('fires as the finger lands, with no click needed', () => {
+      const onKey = vi.fn();
+      render(<Keypad onKey={onKey} />);
+
+      fireEvent.pointerDown(key('7'));
+
+      expect(onKey.mock.calls).toEqual([['7']]);
+      expect(key('7')).toHaveClass('is-lit');
+    });
+
+    it('commits to the key the finger landed on, like a card machine', () => {
+      const onKey = vi.fn();
+      render(<Keypad onKey={onKey} />);
+
+      // Down on 7, up on a neighbour: the browser fires its click on the common
+      // ancestor rather than on either key, so nothing more reaches a button.
+      fireEvent.pointerDown(key('7'));
+      fireEvent.click(pad(), { detail: 1 });
+
+      expect(onKey.mock.calls).toEqual([['7']]);
+    });
+
+    it('ignores a right-click, which is not a press', () => {
+      const onKey = vi.fn();
+      render(<Keypad onKey={onKey} />);
+
+      // jsdom has no PointerEvent, so `fireEvent.pointerDown` yields a bare
+      // Event with no `button` on it and cannot express this. A MouseEvent by
+      // that name can, and React reads `button` off the native event either way.
+      fireEvent(key('7'), new MouseEvent('pointerdown', { bubbles: true, button: 2 }));
+
+      expect(onKey).not.toHaveBeenCalled();
+    });
+
+    it('still fires from the keyboard, once, with no pointer involved', async () => {
+      const onKey = vi.fn();
+      const user = userEvent.setup();
+      render(<Keypad onKey={onKey} />);
+
+      await user.tab(); // the keys are still reachable, and 1 is the first
+      await user.keyboard('{Enter}');
+      await user.keyboard(' ');
+
+      expect(onKey.mock.calls).toEqual([['1'], ['1']]);
+    });
   });
 
   describe('the red ⌫', () => {
@@ -100,40 +170,45 @@ describe('Keypad', () => {
     it('holds the lit state well past the press, then clears it', () => {
       render(<Keypad onKey={vi.fn()} />);
 
-      fireEvent.click(key('4'));
+      fireEvent.pointerDown(key('4'));
       expect(key('4')).toHaveClass('is-lit');
 
-      // Still lit a good while after the finger has come up — the whole point.
-      wait(150);
+      // Still lit a good while after the press — the whole point, since the
+      // finger is long gone by then and a quick tap would otherwise be over
+      // before he looked up. Shorter than it was, because the hold now only has
+      // to see the key to the top of its 110ms rise; the 200ms return carries
+      // the rest of what he sees.
+      wait(100);
       expect(key('4')).toHaveClass('is-lit');
 
-      wait(60);
+      wait(20);
       expect(key('4')).not.toHaveClass('is-lit');
     });
 
     it('lights one key at a time as presses follow each other', () => {
       render(<Keypad onKey={vi.fn()} />);
 
-      fireEvent.click(key('1'));
+      fireEvent.pointerDown(key('1'));
       wait(100);
-      fireEvent.click(key('2'));
+      fireEvent.pointerDown(key('2'));
 
       expect(key('1')).not.toHaveClass('is-lit');
       expect(key('2')).toHaveClass('is-lit');
 
       // The second press restarted the hold rather than inheriting what was
-      // left of the first one.
-      wait(150);
+      // left of the first one: 200ms in, the first key's hold is long expired
+      // and the second is still lit.
+      wait(100);
       expect(key('2')).toHaveClass('is-lit');
     });
 
     it('lights ⌫ like any other key, keeping its own red hook', () => {
       render(<Keypad onKey={vi.fn()} />);
 
-      fireEvent.click(key('Delete last digit'));
+      fireEvent.pointerDown(key('Delete last digit'));
       expect(key('Delete last digit')).toHaveClass('is-back', 'is-lit');
 
-      wait(210);
+      wait(120);
       expect(key('Delete last digit')).toHaveClass('is-back');
       expect(key('Delete last digit')).not.toHaveClass('is-lit');
     });
@@ -141,46 +216,110 @@ describe('Keypad', () => {
     it('reports the pad busy while a key is up, so the tray can fall away behind it', () => {
       const onBusyChange = vi.fn();
       render(<Keypad onKey={vi.fn()} onBusyChange={onBusyChange} />);
-      expect(onBusyChange).toHaveBeenLastCalledWith(false);
+      // Nothing on mount: it reports changes, and an unarmed tray is what the
+      // parent has just drawn anyway. It used to say so, as an artifact of
+      // reporting from an effect rather than from the press.
+      expect(onBusyChange).not.toHaveBeenCalled();
 
-      fireEvent.click(key('4'));
+      fireEvent.pointerDown(key('4'));
       expect(onBusyChange).toHaveBeenLastCalledWith(true);
 
       // It lets go with the hold, not with the finger.
-      wait(150);
+      wait(100);
       expect(onBusyChange).toHaveBeenLastCalledWith(true);
-      wait(60);
+      wait(20);
       expect(onBusyChange).toHaveBeenLastCalledWith(false);
     });
 
     it('stays busy right through a fare typed at speed, so the pad cannot strobe', () => {
       const onBusyChange = vi.fn();
       render(<Keypad onKey={vi.fn()} onBusyChange={onBusyChange} />);
-      onBusyChange.mockClear(); // drop the report from mount
 
-      // £12.50 at speed: every press lands before the last has settled.
-      fireEvent.click(key('1'));
+      // £12.50 at speed: every press lands before the last has settled. The
+      // window that "at speed" means is now the hold itself, 110ms, where it
+      // used to be 190 — a digit typed slower than that drops the flag and
+      // takes it back, which is the trade the shorter hold bought.
+      fireEvent.pointerDown(key('1'));
       wait(100);
-      fireEvent.click(key('2'));
+      fireEvent.pointerDown(key('2'));
       wait(100);
-      fireEvent.click(key('5'));
+      fireEvent.pointerDown(key('5'));
       wait(100);
-      fireEvent.click(key('0'));
+      fireEvent.pointerDown(key('0'));
 
       // One rise and nothing else — never a drop back between the digits.
       expect(onBusyChange.mock.calls).toEqual([[true]]);
 
-      wait(210);
+      wait(120);
       expect(onBusyChange).toHaveBeenLastCalledWith(false);
     });
 
     it('leaves no timer behind when the pad unmounts mid-press', () => {
       const { unmount } = render(<Keypad onKey={vi.fn()} compact />);
 
-      fireEvent.click(key('9'));
+      fireEvent.pointerDown(key('9'));
       unmount();
 
       expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('hands the busy flag back if the pad unmounts mid-press', () => {
+      const onBusyChange = vi.fn();
+      const { unmount } = render(<Keypad onKey={vi.fn()} onBusyChange={onBusyChange} />);
+
+      fireEvent.pointerDown(key('9'));
+      unmount();
+
+      // The tray is the parent's and survives this component, so leaving without
+      // saying so would strand it dimmed.
+      expect(onBusyChange).toHaveBeenLastCalledWith(false);
+    });
+  });
+
+  // `is-lit` is written straight onto the element rather than rendered, which is
+  // what takes twelve keys out of the frame of every tap. These cover the two
+  // things that has to be true for: that React leaves the class alone, and that
+  // the amount changing does not rebuild the pad at all.
+  describe('the lit key outside React', () => {
+    it('survives a re-render that reconciles every key', () => {
+      const { rerender } = render(<Keypad onKey={vi.fn()} accent="var(--color-amber)" />);
+
+      fireEvent.pointerDown(key('7'));
+      expect(key('7')).toHaveClass('is-lit');
+
+      // A real prop change mid-press — the driver switches category with a key
+      // still up. Every key reconciles; none of their class strings differ, so
+      // React must not write the attribute and must not take the light off.
+      vi.mocked(cn).mockClear();
+      rerender(<Keypad onKey={vi.fn()} accent="var(--color-teal)" />);
+
+      // Doubles as the control for the test below: this is what a rebuild looks
+      // like through the same counter.
+      expect(cn).toHaveBeenCalled();
+      expect(key('7')).toHaveClass('is-lit');
+    });
+
+    it('is not rebuilt when the amount changes under it', () => {
+      function Console() {
+        const [amount, setAmount] = useState('');
+        // Stable, exactly as `TodayScreen` keeps it: the pad's output does not
+        // depend on the amount, so it has no business re-rendering with it.
+        const onKey = useCallback((k: KeypadKey) => setAmount((current) => current + k), []);
+        return (
+          <>
+            <output>{amount}</output>
+            <Keypad onKey={onKey} />
+          </>
+        );
+      }
+
+      render(<Console />);
+      vi.mocked(cn).mockClear(); // drop the mount
+
+      fireEvent.pointerDown(key('7'));
+
+      expect(screen.getByRole('status')).toHaveTextContent('7'); // the console did
+      expect(cn).not.toHaveBeenCalled(); //                         the pad did not
     });
   });
 });

@@ -166,10 +166,22 @@
   --duration-slow: 420ms;
   /* The keypad launch: a harder overshoot than --ease-spring, so a pressed key
      reads as thrown off the tray rather than eased up off it. Kept as its own
-     pair because retuning the launch must not disturb every other spring in the
-     app. */
+     set because retuning the launch must not disturb every other spring in the
+     app.
+
+     The rise and the fall are NOT symmetrical, and that asymmetry is the point.
+     Up is short and keeps the overshoot: that is what makes the key read as
+     thrown rather than eased, and it has to be over before the thumb is. Down is
+     longer but runs on --ease-standard with no overshoot, so the key settles
+     back into the tray instead of springing down through it.
+
+     It used to be one 260ms duration in both directions on --ease-launch, which
+     left the key springing about for roughly 450ms after the finger had gone —
+     the "floaty" half of what the driver was feeling. Now it is 310ms from lift
+     to still, and none of it is a bounce he has to wait out. (2026-07-28) */
   --ease-launch: cubic-bezier(0.34, 1.56, 0.5, 1);
-  --duration-launch: 260ms;
+  --duration-launch-up: 110ms;
+  --duration-launch-down: 200ms;
 }
 
 /*
@@ -1261,6 +1273,22 @@
        order to get wrong. */
     --key-flood: var(--key-accent);
     color: var(--color-ink);
+    /* THE DOWN-STROKE, and this is not decoration. iOS Safari does not reliably
+       apply `:active` to a touch unless the element reads as tappable to it: a
+       directly bound touch handler, or `cursor: pointer`. React binds at the
+       root and this rule set neither, so the launch below almost certainly had
+       NO down-stroke on the phone at all — the whole press waited for `is-lit`,
+       which landed on the click, i.e. after the thumb had already lifted.
+       `.qf-chip` next door has always had it. (2026-07-28) */
+    cursor: pointer;
+    /* Drops the tap hesitation Safari otherwise keeps in case the tap turns out
+       to be the first half of a double-tap zoom. Panning is unaffected; the pad
+       does not scroll anyway. */
+    touch-action: manipulation;
+    /* Safari's own grey box, painted over the key on tap. The press is a 3D
+       launch and a colour flood — a rectangle laid on top of that is noise, and
+       on the round cap it does not even follow the edge. */
+    -webkit-tap-highlight-color: transparent;
     /* Its own vanishing point, at its own centre: transform-origin is the
        default 50% 50%, so the key rises square out of the pad towards the eye
        with no sideways drift, whichever cell it lives in. */
@@ -1285,19 +1313,28 @@
       inset 0 1.5px 0 var(--color-key-top),
       inset 0 -5px 8px -4px var(--color-key-rim),
       var(--shadow-key);
-    /* PERF: only transform, opacity and colour are animated, and of those only
-       the first two matter — they are the pair the compositor moves without
-       repainting a pixel. `background`, `box-shadow` and `filter` are
-       deliberately absent: interpolating two multi-stop gradients and three
-       blurred shadows across twelve elements sixty times a second is what made
-       the first draft of this stutter. Both cues are still in the design,
-       carried by the pre-painted flood layer below.
+    /* PERF: only transform and colour are animated, and only the first of those
+       matters — transform is the property the compositor moves without
+       repainting a pixel. (`opacity` was here for the rack focus dim, which the
+       tray scrim now carries on its own; a key's own opacity never changes, so
+       the entry was left describing nothing. 2026-07-28.) `background`,
+       `box-shadow` and `filter` are deliberately absent: interpolating two
+       multi-stop gradients and three blurred shadows across twelve elements
+       sixty times a second is what made the first draft of this stutter. Both
+       cues are still in the design, carried by the pre-painted flood layer
+       below.
 
        Deliberately NO `will-change` and NO `backface-visibility` — see the note
-       on the flood layer. Do not add them back "for smoothness". */
+       on the flood layer. Do not add them back "for smoothness".
+
+       THE RETURN lives here, on the resting state, because a transition is read
+       off the state being moved TO: coming back down is a move to this rule.
+       Longer than the rise and on --ease-standard, so the key sinks home without
+       the overshoot bouncing it through the tray. The rise is on the lit rule
+       below, and the two must not be swapped — a slow rise and a snapped return
+       is worse than the symmetrical launch this replaced. */
     transition:
-      transform var(--duration-launch) var(--ease-launch),
-      opacity var(--duration-base) var(--ease-standard),
+      transform var(--duration-launch-down) var(--ease-standard),
       color var(--duration-fast) var(--ease-standard);
   }
   /* The flooded sphere — the one pressed layer.
@@ -1383,7 +1420,7 @@
 
      Then translateZ (nearer, not merely bigger), a lift clear of its own row,
      and a little scale. The launch spring overshoots and settles, so the key is
-     thrown rather than eased. `is-lit` holds it for 190ms so a quick tap is
+     thrown rather than eased. `is-lit` holds it for LIT_MS so a quick tap is
      seen; `:active` keeps a held finger lit.
 
      There is no ring, no glow and no cast shadow: the key floods, launches, and
@@ -1402,6 +1439,15 @@
       translateY(calc(var(--keypad-pop) * -4px)) scale(calc(1 + var(--keypad-pop) * 0.05));
     color: var(--color-heat-ink);
     z-index: 5;
+    /* THE ATTACK. Short, and it keeps --ease-launch: the key is thrown off the
+       tray while the thumb is still on it, rather than easing up after it. The
+       whole list is restated rather than only the transform, because the
+       shorthand replaces the base rule's list outright and dropping the colour
+       would silently snap the ink knocking out. Only the transform timing
+       differs; colour is the base value verbatim. */
+    transition:
+      transform var(--duration-launch-up) var(--ease-launch),
+      color var(--duration-fast) var(--ease-standard);
   }
   .keypad-key.is-lit::after,
   .keypad-key:active::after {
@@ -1414,11 +1460,15 @@
     position: relative;
     z-index: 2;
     display: block;
-    transition: transform var(--duration-launch) var(--ease-launch);
+    /* Split the same way as the cap, and for the same reason — the glyph rides
+       the cap, so a return of its own length would leave the number still
+       shrinking after the key had settled. */
+    transition: transform var(--duration-launch-down) var(--ease-standard);
   }
   .keypad-key.is-lit .keypad-digit,
   .keypad-key:active .keypad-digit {
     transform: scale(calc(1 + var(--keypad-pop) * 0.07));
+    transition: transform var(--duration-launch-up) var(--ease-launch);
   }
   /* The two compact pads (the trip editor and the Settings quick-fare editor)
      mount inside `.edit-pad-exp-in`, which clips — that clip is what makes the
@@ -1447,8 +1497,42 @@
     border-radius: 18px;
     padding: 11px;
   }
-  /* The tray goes dark behind a key that is up — the ground the pad sits on
-     falling into shadow as the ball leaves it.
+  /* ---- rack focus: the tray falls away behind the popped key ----
+     The cinema trick, minus its namesake: the subject does not merely get
+     bigger, the ground behind it goes dark and drops out of attention. It buys
+     more apparent depth than any amount of extra scale, and it costs nothing in
+     aim, because NOTHING MOVES. No key and no chip changes where it sits. That
+     is why this treatment was chosen over the one that shoves the neighbours
+     aside: he types four digits without looking, and a target that shifts under
+     his thumb costs him the fare.
+
+     ONE ELEMENT CARRIES ALL OF IT NOW, and that is the point (2026-07-28). The
+     dim used to be fifteen more transitions on top of this one: eleven keys and
+     four chips, each fading its own opacity and receding on its own transform,
+     in both directions, inside the frame of the tap. Eighteen elements moved per
+     press; three do now — the pressed key, its digit and this scrim. The scrim
+     was already here, already fading on `is-busy`, already one element with one
+     property; it was only ever carrying part of the dim. It carries the whole of
+     it at 0.22, where it carried a share of it at 0.12. Do not put the per-key
+     rules back: the tray going dark behind the key and the other keys going dark
+     themselves are the same cue to the eye, and one of them costs a fifth of the
+     other. (Those rules had already lost their `filter: blur()` on this same
+     phone, for this same reason. Do not put that back either.)
+
+     The keys' `translateZ(-6px)` recede went with them. At pop 4.5 it was a 1.3%
+     scale and six pixels of depth on a 70px key, seen through a perspective it
+     was not the subject of — sub-pixel on screen, and nothing visible was lost.
+
+     Armed by `is-busy` on the tray the pad and the chips share, because this is
+     entirely about what is BEHIND the pressed key, and the chips are a sibling
+     of the keypad rather than a child of it. Held while any key is up and lifted
+     once none is, so a fare typed at speed does not strobe the tray between
+     digits.
+
+     Console only, by construction: `.console-tray` is a class the two compact
+     pads never carry, so none of this reaches inside the edit sheet's clipping
+     fold. Fair on design grounds too — those sheets are opened deliberately and
+     read close up, so there is nothing for a rack focus to buy there.
 
      PERF: a fixed-colour overlay that fades its OPACITY only. Animating the
      tray's own `background` instead would repaint the largest box in the
@@ -1479,7 +1563,13 @@
     will-change: opacity;
   }
   .console-tray.is-busy::before {
-    opacity: 0.12;
+    /* 0.12 when eleven keys and four chips were dimming themselves as well;
+       0.22 now that this is the only thing dimming. Deeper than it looks in the
+       source: the fade is --duration-base and `is-lit` is released after
+       LIT_MS, so a quick tap lands part way up the curve rather than at 0.22.
+       That is exactly what the mockup's FIX pane does, which is what it was
+       matched against. */
+    opacity: 0.22;
   }
 
   /* ---- quick-fare column: one-tap presets beside the digit grid ----
@@ -1516,25 +1606,28 @@
     background: var(--color-amber-soft);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 22%, transparent);
     cursor: pointer;
-    /* PERF: the same rule as the keys — `filter` is absent, and since the rack
-       focus below is now opacity and transform only, a keypress costs the chips
-       no raster at all. `background`, `box-shadow` and `color` do still
-       transition, but only on a pick, which is one element reacting to one
-       tap. */
+    /* PERF: a keypress now costs the chips nothing at all — they no longer dim
+       or recede with it, and `filter` was never here. What is left transitions
+       only on a pick, which is one element reacting to one tap.
+
+       The `opacity` entry went with the rack focus (2026-07-28): it was added
+       for that dim and nothing else ever fades a chip, so it was left describing
+       a state the chip can no longer be in.
+
+       No `will-change`, and it was here until 2026-07-28. The audit before this
+       one kept it on the grounds that the chips receded on every keypress, which
+       was the "animated often" case the hint exists for. That is no longer true:
+       all a chip animates now is its own `:active` press-scale, so the hint had
+       become a permanently retained texture on each of four elements in exchange
+       for a transition that fires when the chip itself is tapped. That is the
+       same permanent-hint-on-a-rarely-animated-element case that took it off
+       `.swipe-surface`, and the pad is uniform again — nothing in this tray is
+       pinned. */
     transition:
       transform var(--duration-fast) var(--ease-standard),
-      opacity var(--duration-base) var(--ease-standard),
       box-shadow var(--duration-fast) var(--ease-standard),
       background var(--duration-fast) var(--ease-standard),
       color var(--duration-fast) var(--ease-standard);
-    /* Audited 2026-07-28 and KEPT, and it is the marginal one. Four chips, and
-       they do recede on every keypress, which is the "animated often" case the
-       hint is for — but the keys beside them make the same move and lost theirs
-       in Phase 1, so this is the one place the tray is inconsistent. It was left
-       because four is not twelve and the chips carry no launch, so nothing here
-       can stretch a pinned texture the way the keys did. If the device pass
-       wants the tray uniform, this is the safe next thing to take. */
-    will-change: transform;
   }
   .qf-chip:active {
     transform: scale(0.94);
@@ -1555,73 +1648,10 @@
     color: var(--color-qf-on-pound);
   }
 
-  /* ---- rack focus: the pad falls away behind the popped key ----
-     The cinema trick, minus its namesake: the subject does not merely get
-     bigger, everything behind it goes dim and slightly further away. It buys
-     more apparent depth than any amount of extra scale.
-
-     NOTHING MOVES. No key and no chip changes where it sits — only its opacity
-     and its distance from the eye. That is the whole reason this treatment was
-     chosen over the one that shoves the neighbours aside: he types four digits
-     without looking, and a target that shifts under his thumb costs him the
-     fare.
-
-     Armed by `is-busy` on the tray the pad and the chips share, because this is
-     entirely about the OTHER keys, and the chips are a sibling of the keypad
-     rather than a child of it. It is held while any key is up and only lifts
-     once none is, so a fare typed at speed does not strobe the pad between
-     digits.
-
-     THE BLUR IS GONE, DELIBERATELY, 2026-07-28. It was not lost in a refactor;
-     do not put it back. `filter: blur()` used to sit on both rules below,
-     stepping on and off with `is-busy`, and it cost a fresh raster plus a GPU
-     blur pass on ELEVEN keys and FOUR chips inside the frame of the tap. On the
-     driver's iPhone X — an A11 with 3GB, a 2017 part — that was the single most
-     expensive thing the keypad did, and he reported the pad dropping frames in
-     normal use. `KEYPAD_3D_PLAN.md` → Performance rules predicted this exact
-     failure and named this exact retreat in advance ("drop the blur, keep the
-     dim"); that plan's Phase 4 then declined to take it on the strength of
-     ~60fps in DESKTOP Chrome, which was never capable of measuring the phone.
-     The device pass overruled it.
-
-     Readability settled the argument independently. At pop 4.5 the blur was
-     2.475px on a key ~54pt across, and he types the four digits by feel and
-     then GLANCES DOWN to confirm — the glance was landing on a pad whose other
-     eleven digits were illegible. The dim and the recede say "not this one"
-     just as plainly and stay readable while they say it.
-
-     `saturate(0.85)` went with the blur rather than surviving alone: same
-     `filter` property, same raster pass, so keeping it would have kept the
-     whole cost for the slightest of the cues.
-
-     What is left is compositor-only — `opacity` and `transform`, the pair the
-     GPU moves without repainting a pixel. Both still ease, off the transition
-     lists on the key and the chip, and the eye reads the ramp off those.
-
-     Console only, by construction: the selector is anchored on `.console-tray`,
-     which the two compact pads never sit inside. They are opened deliberately
-     and read close up, so there is nothing for a rack focus to buy there, and
-     nothing of it can reach inside the edit sheet's clipping fold.
-
-     `:not(:active)` as well as `:not(.is-lit)`, on both: a finger going down on
-     the next key while the last one is still in the air is `:active` but not
-     yet `is-lit` — `is-lit` only lands on release. Without the guard these
-     rules out-specify the launch and the key would sink away under the very
-     thumb pressing it. The mockup has no `:active` treatment at all, so it
-     never had to answer this. */
-  .console-tray.is-busy .keypad-key:not(.is-lit):not(:active) {
-    opacity: 0.84;
-    /* perspective() first here too: the recede has to fall back square on each
-       key's own centre, not lean towards the middle of the pad. */
-    transform: perspective(560px) translateZ(calc(var(--keypad-pop) * -6px))
-      scale(calc(1 - var(--keypad-pop) * 0.012));
-  }
-  /* The chips go the same way, more gently — they are flat to begin with and
-     they are not what he is aiming at. */
-  .console-tray.is-busy .qf-chip:not(:active) {
-    opacity: 0.86;
-    transform: scale(calc(1 - var(--keypad-pop) * 0.01));
-  }
+  /* The rack focus used to continue here, with a rule dimming and receding the
+     other eleven keys and another doing the same to the four chips. Both were
+     deleted on 2026-07-28 and the whole dim moved onto the tray scrim — see the
+     note above `.console-tray::before`, which is where this design now lives. */
 
   /* ---- settings gear: the one visible way into the Settings sheet ---- */
   /* A 32px round ghost button where the ⋮ menu used to sit; pressing it gives
@@ -2548,12 +2578,15 @@
     transition: none !important;
   }
 
-  /* The keypad launch is motion, so it goes. With transitions killed above it
-     would otherwise snap the key 4.5 pops out of the pad in a single frame,
-     which is the jolt this setting exists to prevent. The flood stays, and under
-     this setting it carries the whole press on its own; the 190ms hold stays
-     too, being dwell rather than motion. Unlayered, so it beats the launch rules
-     in `@layer components`. */
+  /* The keypad launch is motion, so it goes — both halves of it, the attack and
+     the return alike. With transitions killed above it would otherwise snap the
+     key 4.5 pops out of the pad in a single frame, which is the jolt this
+     setting exists to prevent. The flood stays, and under this setting it
+     carries the whole press on its own; the LIT_MS hold stays too, being dwell
+     rather than motion. Unlayered, so it beats the launch rules in
+     `@layer components` — including the transition the lit rule now carries of
+     its own, which the blanket `transition: none !important` above kills for the
+     same reason it kills the base one. */
   .keypad-key.is-lit,
   .keypad-key:active,
   .keypad-key.is-lit .keypad-digit,
@@ -2562,18 +2595,13 @@
   }
 
   /* Rack focus goes with it: the pad stays level and fully lit, and the flood
-     carries the press on its own, exactly as it did before any of this. Only
-     `transform` and `opacity` need resetting now. There used to be a `filter:
-     none` here as well, because the blur was never in a transition and so the
-     blanket guard above could not touch it — it would have clamped on and off
-     in a single frame, which is the one thing this setting exists to prevent.
-     That blur is gone from the layered rule (2026-07-28), so the reset has
-     nothing left to reset. */
-  .console-tray.is-busy .keypad-key:not(.is-lit):not(:active),
-  .console-tray.is-busy .qf-chip:not(:active) {
-    transform: none;
-    opacity: 1;
-  }
+     carries the press on its own, exactly as it did before any of this.
+
+     One rule does all of it now. There used to be a second, resetting the dim
+     and the recede on the other eleven keys and the four chips — those rules
+     were deleted on 2026-07-28 when the scrim took over the whole dim, so their
+     reset went with them, as did the `filter: none` that had been holding the
+     blur off before that. Nothing but the scrim is left to hold down. */
   .console-tray.is-busy::before {
     opacity: 0;
   }

@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  memo,
+  useEffect,
+  useRef,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { cn } from '@/lib/cn';
 
 export type KeypadKey =
@@ -37,9 +44,17 @@ const KEYS: readonly KeyDef[] = [
  * How long a key stays lit after a tap. `:active` alone lasts only as long as
  * the finger is down, so a quick press would light the cap for a few dozen
  * milliseconds and the driver — reading from the cradle, not from his hand —
- * would miss it entirely. Lifted from the mockup.
+ * would miss it entirely.
+ *
+ * It matches `--duration-launch-up` on purpose: the hold's job is to see the
+ * key all the way UP, and once it is there it has nothing left to add. At 190
+ * it also held the key at the top of a 260ms launch, so a tap ran about 450ms
+ * and most of that was the pad still moving after the thumb had gone. Note the
+ * key is not gone the instant this expires — the 200ms return is still on
+ * screen after it, so a press reads for ~310ms from lift. Kept in step with
+ * `docs/keypad-latency-mockup.html`. (2026-07-28)
  */
-const LIT_MS = 190;
+const LIT_MS = 110;
 
 /** True when the user has asked the OS to reduce motion. Guarded for SSR/jsdom. */
 function prefersReducedMotion(): boolean {
@@ -47,6 +62,29 @@ function prefersReducedMotion(): boolean {
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+/**
+ * A click with no pointer behind it: the keyboard's Enter and Space, and
+ * VoiceOver activating the button, which WebKit delivers as a simulated click
+ * and no pointer events at all. Those are now the only clicks that still have
+ * to fire a press, because a real tap has already fired one on the way down.
+ *
+ * It takes BOTH signals to call a click synthetic, because being wrong in the
+ * other direction enters every digit twice and no desktop check would show it.
+ * `detail` is the click count, which is 0 when no pointer counted; `pointerType`
+ * is empty or absent on a simulated click and 'touch', 'mouse' or 'pen' on a
+ * real one. Safari has dispatched click as a PointerEvent since 13, so the
+ * second signal is live on the driver's phone even if the first is not.
+ */
+function isSyntheticClick(event: ReactMouseEvent<HTMLButtonElement>): boolean {
+  const { pointerType } = event.nativeEvent as PointerEvent;
+  return (
+    event.detail === 0 &&
+    pointerType !== 'touch' &&
+    pointerType !== 'mouse' &&
+    pointerType !== 'pen'
   );
 }
 
@@ -66,6 +104,12 @@ interface KeypadProps {
    * out of focus behind it. The quick fares are a *sibling* of this component,
    * not a child, so the flag cannot stay in here — it has to reach the tray they
    * share. The console passes this; the two compact pads do not.
+   *
+   * Called only when the answer CHANGES, straight out of the press and the hold
+   * timer. It is not a render signal and the parent must not make it one: put
+   * the result on the tray element by hand, the way `TodayScreen` does. There is
+   * deliberately no report on mount — the tray renders unarmed, so it was only
+   * ever telling the parent what it had just drawn.
    */
   onBusyChange?: (busy: boolean) => void;
 }
@@ -80,48 +124,135 @@ interface KeypadProps {
  * edit sheets.
  *
  * The phone lives in a cradle, so a press has to read at arm's length: the key
- * launches off the tray towards the eye and floods with the accent, and does
+ * launches off the tray towards the eye the moment the thumb lands on it — not
+ * when it lifts, see `pressOnPointerDown` — and floods with the accent, and does
  * nothing else — it used to throw a halo past its own edge too, and that came
  * off deliberately on 2026-07-28. ⌫ is the one red key, so the only way to take
  * a mispress back is findable without reading.
- * All of it is styled from `index.css` off the `is-lit`, `is-back` and
- * `is-compact` hooks below, plus the `is-busy` flag this reports upward so the
- * rest of the tray can drop out of focus behind the key that is up.
+ *
+ * All of it is styled from `index.css` off the `is-back` and `is-compact` hooks
+ * in the JSX below, the `is-lit` hook the press writes on by hand, and the
+ * `is-busy` flag this reports upward so the rest of the tray can drop out of
+ * focus behind the key that is up.
+ *
+ * `memo`, and it is load-bearing rather than decoration: the amount lives in the
+ * parent and changes on every digit, so without it all twelve keys reconcile
+ * inside the frame of each tap for a component whose output does not depend on
+ * the amount at all. It only holds while the console keeps `onKey` and
+ * `onBusyChange` stable, which is why they are `useCallback`ed there.
  */
-export function Keypad({ onKey, accent, compact = false, onBusyChange }: KeypadProps) {
-  // The key currently lit. Held for LIT_MS after the press so a quick tap is
-  // actually seen; a finger left down stays lit through `:active` in the
-  // stylesheet.
-  const [lit, setLit] = useState<KeypadKey | null>(null);
+export const Keypad = memo(function Keypad({
+  onKey,
+  accent,
+  compact = false,
+  onBusyChange,
+}: KeypadProps) {
+  /**
+   * THE LIT KEY AND THE BUSY FLAG ARE NOT REACT STATE, deliberately (2026-07-28).
+   * They used to be, and between them a single digit cost three to four renders:
+   * `setLit` rebuilt all twelve keys, and the busy flag went up through
+   * `onBusyChange` into the console's own state and rebuilt the entire Today
+   * screen, twice — all of it landing on top of the press animation it was
+   * describing. None of it is data. It is which key is glowing, which the DOM
+   * can hold on its own, so it does.
+   *
+   * WHY THIS IS SAFE AGAINST REACT, and read this before making a key's
+   * `className` depend on anything: React only writes `className` when the
+   * string it computed differs from the last one. Every key's string is fixed at
+   * mount (it reads only `def` and `compact`), so React never touches the
+   * attribute again and the class added here survives. Make that string vary per
+   * render and React will silently wipe the lit key mid-press.
+   */
+  const litEl = useRef<HTMLButtonElement | null>(null);
   const litTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const busy = useRef(false);
+
+  // Held in a ref so the hold timer cannot report to a reporter the parent has
+  // since replaced.
+  const report = useRef(onBusyChange);
+  useEffect(() => {
+    report.current = onBusyChange;
+  }, [onBusyChange]);
+
+  /** Armed while a key is up, released once none is. Reported on change only. */
+  const setBusy = (next: boolean) => {
+    if (busy.current === next) return;
+    busy.current = next;
+    report.current?.(next);
+  };
 
   useEffect(
+    // Refs only, so the cleanup needs no deps and cannot go stale.
     () => () => {
       if (litTimer.current !== null) clearTimeout(litTimer.current);
+      // The tray the flag lands on is the parent's and outlives this component,
+      // so an unmount mid-press has to hand it back or it stays dimmed.
+      if (busy.current) {
+        busy.current = false;
+        report.current?.(false);
+      }
     },
     [],
   );
 
-  // Armed while a key is up, released once none is. Derived from `lit` rather
-  // than tracked separately, which is what keeps it steady through fast entry:
-  // a press on the next key replaces `lit` and restarts the one timer, so the
-  // flag never drops out and back in between the digits of a fare.
-  const busy = lit !== null;
-  useEffect(() => {
-    onBusyChange?.(busy);
-  }, [busy, onBusyChange]);
+  /** Take the light off whichever key has it, and stand the tray back up. */
+  const release = () => {
+    litEl.current?.classList.remove('is-lit');
+    litEl.current = null;
+    setBusy(false);
+  };
 
-  const press = (key: KeypadKey) => {
-    onKey(key);
-    setLit(key);
+  const press = (key: KeypadKey, element: HTMLButtonElement) => {
+    // Light first, then report the digit. Nothing measurable rides on the order
+    // — both land in the same task, so the browser paints them together — but a
+    // pad whose feedback cannot be held up by whatever the parent does with the
+    // press is the right way round for a thing that is meant to feel immediate.
+    if (litEl.current !== null && litEl.current !== element) {
+      litEl.current.classList.remove('is-lit');
+    }
+    element.classList.add('is-lit');
+    litEl.current = element;
+    setBusy(true);
+
+    // One timer, restarted rather than stacked. That is what holds the flag
+    // steady through fast entry: a press on the next key before this one expires
+    // cancels the pending release, so the tray never drops out and back in
+    // between the digits of a fare. Slower than the hold and it does let go
+    // between digits, which is a per-press cue behaving as one.
     if (litTimer.current !== null) clearTimeout(litTimer.current);
     litTimer.current = setTimeout(() => {
       litTimer.current = null;
-      setLit(null);
+      release();
     }, LIT_MS);
+
+    onKey(key);
+
     if (!prefersReducedMotion() && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate(7);
     }
+  };
+
+  /**
+   * The press fires on the way DOWN, which is what a card machine does and what
+   * this pad is meant to be. It is deliberate that the key which takes the
+   * press is the key the thumb LANDED on: lifting on a neighbour neither
+   * cancels it nor enters a second digit, so a thumb that slides while it
+   * presses still enters what it aimed at.
+   *
+   * It used to fire on `click`, which cost the whole gap between touchdown and
+   * touchend before anything happened at all — fixed dead time, and the reason
+   * even a fast phone felt it.
+   */
+  const pressOnPointerDown = (event: ReactPointerEvent<HTMLButtonElement>, key: KeypadKey) => {
+    // Primary contact only, so a right-click cannot type a digit. `> 0` rather
+    // than `!== 0` deliberately: jsdom has no PointerEvent, so `fireEvent` gives
+    // the tests a bare Event with no `button` on it at all, and a strict check
+    // would turn every test press into a no-op while the phone carried on
+    // working.
+    if (event.button > 0) return;
+    // `currentTarget` is the key the listener is on, read while the event is
+    // still being dispatched — which is the only place it is valid.
+    press(key, event.currentTarget);
   };
 
   return (
@@ -141,7 +272,13 @@ export function Keypad({ onKey, accent, compact = false, onBusyChange }: KeypadP
           key={def.key}
           type="button"
           aria-label={def.ariaLabel}
-          onClick={() => press(def.key)}
+          onPointerDown={(event) => pressOnPointerDown(event, def.key)}
+          // Keyboard and VoiceOver only. A tap has already pressed on the way
+          // down and its click arrives here afterwards, so this has to let that
+          // one through untouched or every digit is entered twice.
+          onClick={(event) => {
+            if (isSyntheticClick(event)) press(def.key, event.currentTarget);
+          }}
           // No `overflow-hidden`: nothing inside the key needs clipping now
           // that the tap ripple is gone, and a clip would only cost a rounded
           // clip layer per key. It also has to stay off if the halo layer is
@@ -153,8 +290,9 @@ export function Keypad({ onKey, accent, compact = false, onBusyChange }: KeypadP
             // Ink lives in the stylesheet, not in a utility: the lit and red
             // treatments have to be able to override it, and Tailwind's
             // utilities layer would always beat a component class.
+            // `is-lit` is NOT here on purpose — the press writes it straight
+            // onto the element. See the note at the top of the component.
             def.isBack && 'is-back',
-            lit === def.key && 'is-lit',
             // The two compact pads sit inside the edit sheet's clipping reveal
             // fold, so they take a gentler pop; the stylesheet turns the token
             // down off this hook. The tray class cannot serve as it, because
@@ -177,4 +315,4 @@ export function Keypad({ onKey, accent, compact = false, onBusyChange }: KeypadP
       ))}
     </div>
   );
-}
+});
