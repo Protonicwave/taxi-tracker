@@ -43,13 +43,167 @@ non-negotiables** and **Performance rules** still bind here in full.
 | 2 | Fast attack, soft return | DONE |
 | 3 | One scrim instead of fifteen transitions | DONE |
 | 4 | Stop re-rendering the console on every digit | DONE |
-| 5 | The device pass (MERGE GATE) | → CURRENT |
-| 6 | Commit and PR | TODO |
+| 5 | The device pass (MERGE GATE) | DONE — GATE MET |
+| 6 | Commit and PR | DONE |
 
-**Last updated:** 2026-07-28 (Phase 4 done).
+**PR: https://github.com/Protonicwave/taxi-tracker/pull/26** — out of draft, CI green, **device gate
+met on both phones**. **THIS PLAN IS COMPLETE.** Nothing is open. What is left is the user's to do:
+merge it.
+
+**Last updated:** 2026-07-28 (Phase 6 done, plan complete).
 
 ### Hand-off notes
 _(Each session appends here on completion, newest at the top.)_
+
+**Phase 6, 2026-07-28. Commit and PR. DONE. THE PLAN IS COMPLETE.**
+
+Phase 5 had already done most of this phase's list, because it had to push to get a build onto the
+phones at all. This phase did the remainder and nothing else. **The four source changes were not
+touched — no code was written in Phase 6.** Everything here is git and paperwork.
+
+- **PR #26 is out of draft and its body has been rewritten.** The old body opened with "Draft, open
+  for the device pass. Do not merge until the questions below are answered on both phones", and its
+  "What this does not establish" section said nothing had run on either iPhone. **Both were true when
+  written and both are now false**, which is precisely the kind of stale instruction that gets a PR
+  merged for the wrong reason or left unmerged for no reason. The body now carries the seven answers
+  from Phase 5 as a table, attributed by device, and says plainly that the gate is met. The
+  "measured in desktop Chrome, not on a phone" caveat is **kept**, because it is still true of the
+  numbers; what changed is that it is no longer the last word.
+- **Two commits, both markdown, no source files.** `319e49f` for the previous plan's document (see
+  below) and this one for this document.
+- **All four checks run from `app/` immediately before the push**, as the golden rules require.
+  Lint clean, build clean, **314 tests pass in 26 files**, matching Phases 4 and 5. `format:check`
+  flags the same **16 pre-existing files** it flags on `main`, `Keypad.tsx` among them; Phase 5
+  verified that one against `git show origin/main:app/src/ui/Keypad.tsx` rather than taking it on
+  trust, and nothing has been added to it since. Nothing new is unformatted.
+- **No secret scan was needed on this phase's own diff and one was done anyway.** Both commits are
+  markdown. `app/.env` and `migration/serviceAccountKey.json` re-confirmed ignored by
+  `git check-ignore -v`. The device-pass diff was grepped for key, token, password, credential,
+  bearer, `AIza` and private-key patterns: every hit is prose, either the word "keypad", or a CSS
+  custom property called a token, or that plan's own security instructions.
+- **The working tree is unchanged otherwise, and deliberately so.** Still uncommitted and still out:
+  `daily_logs.csv`, `migration/package.json`, the four migration scripts, `migration/package-lock.json`,
+  the two batch files, `daily_log.csv`, `docs/sound-effects-mockup.html` and the ten screenshots.
+  None of them are ours.
+
+**The loose end, and the judgment call I made on it.** `KEYPAD_3D_DEVICE_PASS_PLAN.md` had been
+sitting modified in the working tree since before this plan started. Its content is the Phase 4
+hand-off notes and status flip for PR #25 — **the record of a device gate that was met on the iPhone
+X and then never committed.** This plan's instruction was to deal with it "separately and
+deliberately" and not to bundle it in "without saying so".
+
+**What I did: committed it on this branch, in its own commit (`319e49f`), touching no other file, and
+said so in the PR body.** The alternative was a second PR for a documentation-only remnant of an
+already-merged plan, which is more ceremony than the change is worth. Leaving it uncommitted for a
+fourth plan to inherit was the worst of the three.
+
+**I also flipped that plan's own Phase 5 row from `→ CURRENT` to `DONE` and added a note recording
+why.** Committing the file as it stood would have put a stale "current phase" marker for a finished,
+merged plan onto `main`. That is housekeeping on a completed plan, not a change to it: no design
+decision, no code, no re-opening of anything.
+
+**Raised, not actioned.** PR #25's body still carries its **⚠️ Before merging** section telling the
+reader not to merge, on a PR that is merged and whose gate is met. Editing the body of someone else's
+merged PR is outside this plan. It is now written into that plan's own status block so it is findable.
+
+**Also raised, not actioned, and all of it inherited.** The `actions/checkout@v4` and
+`actions/setup-node@v4` Node 20 deprecation warnings on the CI preview job are on `main` already.
+The 16 pre-existing prettier deviations in `app/` are on `main` already. The line numbers quoted
+throughout this document's **diagnosis** section are stale and have been since Phase 2 — grep, do not
+trust them. The preview channel from Phase 5 expires **Tue 4 August 2026**; after that any push to
+the branch mints a fresh one.
+
+**What is left, and it is the user's, not a session's: merge PR #26.** The gate that governs that
+merge is met and recorded.
+
+**Phase 5, 2026-07-28. The device pass. DONE. THE GATE IS MET on both phones.**
+
+Tested by the user on the driver's own iPhone X and iPhone 13 Pro, against the preview build below.
+Every one of the seven questions is answered and every answer is a pass. **This is the gate PR #24
+skipped, and it is now closed properly rather than by assertion.**
+
+- **Branch.** `feat/keypad-device-pass` was the branch PR #25 already merged from, so reusing it
+  would have muddled two plans. `origin/main` was fetched first as Phase 6 instructs and turned out
+  to be one merge commit ahead with an **identical tree**, so `feat/keypad-latency` was cut from the
+  up-to-date `origin/main` and the working tree carried across untouched.
+- **One commit, 3b23c5b, seven files.** The five source files this plan touched, plus this document
+  and `docs/keypad-latency-mockup.html`. Deliberately left out and still sitting in the working tree:
+  `KEYPAD_3D_DEVICE_PASS_PLAN.md` (the previous plan's loose end, Phase 6 deals with it separately),
+  `daily_logs.csv`, `migration/package.json`, the four migration scripts, the two batch files,
+  `daily_log.csv`, `docs/sound-effects-mockup.html` and the ten screenshots.
+- **`app/.env` and `migration/serviceAccountKey.json` confirmed ignored** by `git check-ignore`. The
+  staged diff was grepped for key, token, password, credential, bearer, `AIza` and private-key
+  patterns: every hit is a CSS motion token or this plan's own text. Nothing sensitive.
+- **Draft PR #26**, https://github.com/Protonicwave/taxi-tracker/pull/26. Draft on purpose: the
+  preview channel fires on `pull_request`, which draft PRs raise, so this buys the build without
+  implying it is ready to merge.
+- **Preview URL, live and reachable from the phones:**
+  https://taxi-tracker-70f05--pr26-feat-keypad-latency-zbyjrx5a.web.app
+  **It expires Tue 4 August 2026, 15:08 GMT.** If the device pass slips past that, push any commit to
+  the branch to mint a fresh channel.
+- **All four checks green from `app/` immediately before the push, zero warnings. 314 tests pass**,
+  matching Phase 4's count. `prettier --check` flags `Keypad.tsx` only, and that was **verified
+  pre-existing rather than taken on trust**: `git show origin/main:app/src/ui/Keypad.tsx` fails the
+  same check, on the same two spots (the `KeypadKey` union and the `navigator.vibrate` condition).
+  Nothing this plan added is unformatted.
+- **The CI preview job is green** (run 30371835775, deployed in 12s). Its one annotation is the
+  repo-wide Node 20 deprecation notice on `actions/checkout` and `actions/setup-node`, which is on
+  `main` already and is not ours. **Raised, not actioned.**
+
+**The answers. Nothing is OPEN.**
+
+| # | Question | iPhone X (arbiter) | iPhone 13 Pro | How answered |
+|--:|---|---|---|---|
+| 1 | Does the key light while his thumb is still down? | **Yes** | **Yes** | asked separately |
+| 2 | Does the 13 Pro feel instant? | n/a | **Yes** | global verdict |
+| 3 | Is the iPhone X acceptable in normal use? | **Yes** | n/a | global verdict |
+| 4 | Does the key still read as popping, or flat? | **Still pops** | **Still pops** | asked separately |
+| 5 | With only the scrim, can he tell which key he pressed? | **Yes, clearly** | **Yes, clearly** | asked separately |
+| 6 | Does anything else on Today feel worse? | **No** | **No** | global verdict |
+| 7 | Typing a four-digit fare at his speed, does it shimmer? | **No, steady** | **No, steady** | asked separately |
+
+**Read the last column, because it is the honest bit.** The user's first reply was a single global
+verdict, "tested on both phones, it's perfect for both" — which is precisely the thing this phase was
+written to refuse, since that is how three of PR #24's answers went missing. It was **not** recorded as
+seven passes. Rows 2, 3 and 6 are the three questions that verdict genuinely does answer, because they
+ask about overall feel and nothing else; they are marked as such rather than dressed up. Rows 1, 4, 5
+and 7 ask about specific observables that "perfect" does not entail — a pad can feel fast while the
+key still waits for the lift, or while the tray pulses mid-fare — so those four were **put back
+individually and answered individually.**
+
+**Question 1 is the one that mattered and it came back yes on both phones.** The whole diagnosis rested
+on a guess, written down in "What we know and what we are guessing", that iOS was never applying
+`:active` to the keys and that all the down-stroke feedback was therefore missing. **That guess is now
+confirmed on the driver's own hardware.** Phase 1 is the change that fixed it, and the guess can be
+promoted to known.
+
+**Question 7 was not in the original six.** Phase 3 measured the busy flag dropping between digits
+typed more than 110ms apart and asked for it to go to the driver as its own question. Answered no
+shimmer at his own typing speed, so the pulsation Phases 2 and 3 both flagged is a measurement
+artefact at the speeds a human actually types a fare, not something he sees. **That thread is now
+closed**; no busy-hold change is needed and `LIT_MS` stays at 110.
+
+**Nothing needed retuning.** The three remedies the phase pre-authorised — lengthen the attack, deepen
+the scrim, lower `--keypad-pop` — were all left unused. `--keypad-pop` is still 4.5 and the scrim is
+still 0.22.
+
+**What Phase 6 inherits, so it does not redo this.** Phase 5 had to push and open a PR to get a build
+onto the phone at all, so some of Phase 6's list is already done. **Already done:** the branch cut
+from an up-to-date `origin/main`, commit 3b23c5b with the correct seven files and nothing extra, the
+secret scan, the ignore check, all four checks green before the push, and PR #26 opened against `main`
+with CI green. **Still Phase 6's:** take PR #26 **out of draft**, since it is still marked draft and
+the body still says "open for the device pass" and lists the gate as unmet — that body now needs the
+seven answers above and needs to say plainly that the gate is met; commit this document's Phase 5
+update; add the `MEMORY.md` pointer line; and deal with `KEYPAD_3D_DEVICE_PASS_PLAN.md`, which is
+**still sitting modified in the working tree, still not staged, and still not ours** — separately and
+deliberately, as this plan has said since the start.
+
+**Raised, not actioned.** The preview channel
+(https://taxi-tracker-70f05--pr26-feat-keypad-latency-zbyjrx5a.web.app) **expires Tue 4 August 2026**.
+It has served its purpose, so this only matters if someone wants to hold the build again before then;
+after that, any push to the branch mints a fresh one. Also the CI preview job carries a repo-wide
+`actions/checkout@v4` and `actions/setup-node@v4` Node 20 deprecation warning; it is on `main` already
+and is nothing to do with this plan.
 
 **Phase 4, 2026-07-28. Stop re-rendering the console on every digit. Done, measured in Chrome
 against the old mechanism side by side, not on a phone.**
