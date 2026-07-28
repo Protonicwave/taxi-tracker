@@ -73,7 +73,14 @@ describe('AmountDisplay', () => {
     expect(empty.querySelector('[aria-live]')).toHaveClass('min-h-[52px]');
 
     const { container: typed } = render(<AmountDisplay value="1250" />);
-    expect(typed.querySelector('[aria-live]')).toHaveClass('text-ink');
+    expect(typed.querySelector('[aria-live]')).toHaveClass('amount-live');
+
+    // The £ must be coloured by the stylesheet, not by a utility: a `text-muted`
+    // left here would out-specify `.amount-live .amount-sym` and quietly keep the
+    // symbol grey in every accent.
+    const symbol = typed.querySelector('.amount-sym');
+    expect(symbol?.textContent).toBe('£');
+    expect(symbol).not.toHaveClass('text-muted');
   });
 
   it('passes its className through to the readout', () => {

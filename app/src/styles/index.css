@@ -1222,7 +1222,7 @@
     box-shadow: var(--shadow-e2);
   }
   /* The readout, read at cradle distance: the pounds hold the container's full
-     44px and its ink, so `.amount-pounds` needs no rules of its own, while the
+     44px and its colour, so `.amount-pounds` needs no rules of its own, while the
      separator becomes a raised middot (a full stop at this size is nearly
      invisible, which is the whole problem) and the pence drop to 26px and to
      muted, sitting up on the pounds' cap height like a price tag. The decimal
@@ -1241,6 +1241,28 @@
   .amount-pence {
     vertical-align: 0.52em;
     letter-spacing: 0;
+  }
+  /* A readout with a real amount in it takes the driver's accent, so the fare he
+     is typing belongs with the takings total sitting above it. These are not new
+     colours: they are the hero's own two recipes, `.meter-digits` for the figure
+     and `.meter-symbol` for the small parts, one size down. Please leave them
+     spelt this way rather than "tidying" them into a token of their own — reading
+     `--color-amber` directly is what makes one rule serve all six accents and the
+     Custom hue, since every accent block overrides that token.
+     `.amount-sym` carries the £ so the stylesheet, not a `text-muted` utility,
+     owns its colour; a utility would out-specify these rules and the accent would
+     silently never arrive. An empty readout is left alone: it stays muted, which
+     is what says "nothing entered yet". */
+  .amount-live {
+    color: var(--color-amber);
+  }
+  .amount-sym {
+    color: var(--color-muted);
+  }
+  .amount-live .amount-sym,
+  .amount-live .amount-sep,
+  .amount-live .amount-pence {
+    color: color-mix(in srgb, var(--color-amber) 58%, var(--color-muted));
   }
   /* The short underline under the amount; muted and narrow until a real amount is
      entered, then it widens and takes the selected category's accent (set inline). */
