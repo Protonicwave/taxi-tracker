@@ -48,13 +48,40 @@ describe('Keypad', () => {
 
       expect(pad().style.getPropertyValue('--keypad-accent')).toBe('');
     });
+  });
 
-    it('no longer paints the ripple inline, so the red ⌫ ripple can win', () => {
+  // CSS cannot be asserted in jsdom, so these cover the DOM contract the
+  // stylesheet's 3D press hangs off: the hooks and the elements it needs to
+  // exist. The look itself is verified against the mockup by eye.
+  describe('the 3D press', () => {
+    it('wraps the glyph so it can carry its own scale, above both press layers', () => {
+      render(<Keypad onKey={vi.fn()} />);
+
+      const glyph = key('7').querySelector('.keypad-digit');
+      expect(glyph).not.toBeNull();
+      expect(glyph).toHaveTextContent('7');
+    });
+
+    it('marks the compact keys, so the pop can be turned down inside the clipping fold', () => {
+      const { unmount } = render(<Keypad onKey={vi.fn()} compact />);
+      expect(key('5')).toHaveClass('is-compact');
+      unmount();
+
+      // Full size is the console pad, which nothing clips: it takes the full pop.
+      render(<Keypad onKey={vi.fn()} />);
+      expect(key('5')).not.toHaveClass('is-compact');
+    });
+
+    it('no longer clips the key, so the halo layer can reach past its edge', () => {
+      render(<Keypad onKey={vi.fn()} />);
+
+      expect(key('7')).not.toHaveClass('overflow-hidden');
+    });
+
+    it('has no ripple left to clip', () => {
       const { container } = render(<Keypad onKey={vi.fn()} accent="var(--color-teal)" />);
 
-      for (const ripple of container.querySelectorAll('.keypad-ripple')) {
-        expect((ripple as HTMLElement).style.background).toBe('');
-      }
+      expect(container.querySelector('.keypad-ripple')).toBeNull();
     });
   });
 
@@ -111,6 +138,42 @@ describe('Keypad', () => {
       expect(key('Delete last digit')).not.toHaveClass('is-lit');
     });
 
+    it('reports the pad busy while a key is up, so the tray can fall away behind it', () => {
+      const onBusyChange = vi.fn();
+      render(<Keypad onKey={vi.fn()} onBusyChange={onBusyChange} />);
+      expect(onBusyChange).toHaveBeenLastCalledWith(false);
+
+      fireEvent.click(key('4'));
+      expect(onBusyChange).toHaveBeenLastCalledWith(true);
+
+      // It lets go with the hold, not with the finger.
+      wait(150);
+      expect(onBusyChange).toHaveBeenLastCalledWith(true);
+      wait(60);
+      expect(onBusyChange).toHaveBeenLastCalledWith(false);
+    });
+
+    it('stays busy right through a fare typed at speed, so the pad cannot strobe', () => {
+      const onBusyChange = vi.fn();
+      render(<Keypad onKey={vi.fn()} onBusyChange={onBusyChange} />);
+      onBusyChange.mockClear(); // drop the report from mount
+
+      // £12.50 at speed: every press lands before the last has settled.
+      fireEvent.click(key('1'));
+      wait(100);
+      fireEvent.click(key('2'));
+      wait(100);
+      fireEvent.click(key('5'));
+      wait(100);
+      fireEvent.click(key('0'));
+
+      // One rise and nothing else — never a drop back between the digits.
+      expect(onBusyChange.mock.calls).toEqual([[true]]);
+
+      wait(210);
+      expect(onBusyChange).toHaveBeenLastCalledWith(false);
+    });
+
     it('leaves no timer behind when the pad unmounts mid-press', () => {
       const { unmount } = render(<Keypad onKey={vi.fn()} compact />);
 
@@ -119,18 +182,5 @@ describe('Keypad', () => {
 
       expect(vi.getTimerCount()).toBe(0);
     });
-  });
-
-  it('still replays the ripple on a repeat press of the same key', async () => {
-    const user = userEvent.setup();
-    const { container } = render(<Keypad onKey={vi.fn()} />);
-
-    await user.click(key('3'));
-    const first = container.querySelector('.keypad-ripple.is-rippling');
-    expect(first).not.toBeNull();
-
-    await user.click(key('3'));
-    // The nonce remounts the span, so it is a different node each press.
-    expect(container.querySelector('.keypad-ripple.is-rippling')).not.toBe(first);
   });
 });

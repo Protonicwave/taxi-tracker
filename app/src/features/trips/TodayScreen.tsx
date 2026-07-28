@@ -64,6 +64,11 @@ export function TodayScreen() {
   // written back on every change, so a normal day needs no taps. Add clears
   // the amount but never the method.
   const [method, setMethodState] = useState<PaymentMethod>(readLastMethod);
+  // True while a key is still in the air. The pad reports it up here because
+  // the rack focus is about everything the pressed key is *not*: the other
+  // keys, and the quick fares, which are a sibling of the keypad rather than a
+  // child of it. The flag therefore lives on the tray they share.
+  const [padBusy, setPadBusy] = useState(false);
   // The day's trip list lives behind the hero, in a bottom sheet.
   const [tripsOpen, setTripsOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -209,8 +214,12 @@ export function TodayScreen() {
         <AmountRule value={amount} category={category} />
 
         {/* The card-machine: digit grid and quick-fare column on one recessed tray. */}
-        <div className="keypad-tray console-tray">
-          <Keypad onKey={(key) => setAmount((current) => applyKey(current, key))} accent={accent} />
+        <div className={cn('keypad-tray console-tray', padBusy && 'is-busy')}>
+          <Keypad
+            onKey={(key) => setAmount((current) => applyKey(current, key))}
+            accent={accent}
+            onBusyChange={setPadBusy}
+          />
           <QuickFares
             amounts={quickFares}
             value={amount}

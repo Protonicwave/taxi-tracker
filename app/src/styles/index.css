@@ -101,13 +101,31 @@
   --color-glow-1: rgba(255, 192, 42, 0.24);
   --color-glow-2: rgba(255, 196, 46, 0.13);
   --shadow-hero: 0 2px 4px rgba(30, 28, 20, 0.05), 0 18px 36px -16px rgba(217, 148, 0, 0.22);
-  /* Keypad keys (cap gradient, top rim light, drop, pressed sink) and the
-     recessed tray they sit in. */
+  /* Keypad keys and the recessed tray they sit in. The key is a dome, not a
+     disc: its body gradient runs a lit crown through a mid tone to the shaded
+     rim (a → b → c), with the gloss blob where the light is and the rim colour
+     as an inset at the BOTTOM edge — the terminator, where the sphere curls
+     away from the eye. The crown itself is not a token: it is `a` mixed toward
+     white, so one expression domes correctly in both themes (light's `a` is
+     already white; dark's lifts). */
   --color-key-a: #ffffff;
   --color-key-b: #f5f3ee;
+  --color-key-c: #e5e0d3;
   --color-key-top: rgba(255, 255, 255, 0.95);
+  --color-key-gloss: rgba(255, 255, 255, 0.92);
+  --color-key-rim: rgba(30, 28, 20, 0.18);
+  /* The shadow a key casts once it lifts off the tray. */
+  --color-key-cast: rgba(30, 28, 20, 0.42);
   --shadow-key: 0 3px 6px -1px rgba(30, 28, 20, 0.14), 0 1px 2px rgba(30, 28, 20, 0.08);
   --shadow-key-press: inset 0 2px 6px rgba(30, 28, 20, 0.2);
+  /* How far a pressed key comes off the tray. Unitless: every distance in the
+     press scales off it, so re-tuning the whole effect is this one number.
+     1 would be a subtle lift; 4.5 is the signed-off cradle-distance value. */
+  --keypad-pop: 4.5;
+  /* The specular blob on a key while it is flooded. No dark variant, unlike
+     --color-key-gloss: it sits on a saturated accent fill rather than on the
+     surface, so it is the same white in both themes. */
+  --color-key-gloss-lit: rgba(255, 255, 255, 0.6);
   --shadow-tray: inset 0 1px 3px rgba(30, 28, 20, 0.07), inset 0 -1px 0 rgba(255, 255, 255, 0.5);
   /* The segmented control's lifted active pill (light: the panel white; dark
      lifts lighter than the panel instead). */
@@ -146,6 +164,12 @@
   --duration-fast: 120ms;
   --duration-base: 220ms;
   --duration-slow: 420ms;
+  /* The keypad launch: a harder overshoot than --ease-spring, so a pressed key
+     reads as thrown off the tray rather than eased up off it. Kept as its own
+     pair because retuning the launch must not disturb every other spring in the
+     app. */
+  --ease-launch: cubic-bezier(0.34, 1.56, 0.5, 1);
+  --duration-launch: 260ms;
 }
 
 /*
@@ -216,7 +240,14 @@
   --shadow-hero: 0 2px 4px rgba(0, 0, 0, 0.4), 0 18px 44px -16px rgba(255, 174, 31, 0.2);
   --color-key-a: #302a20;
   --color-key-b: #221d15;
+  --color-key-c: #15110b;
   --color-key-top: rgba(255, 255, 255, 0.08);
+  /* A dark key is lit by the same room, just far more weakly: the gloss drops
+     to a hint and the terminator goes to near-black, which is what keeps the
+     dome from flattening into a grey disc on the dark canvas. */
+  --color-key-gloss: rgba(255, 255, 255, 0.14);
+  --color-key-rim: rgba(0, 0, 0, 0.6);
+  --color-key-cast: rgba(0, 0, 0, 0.78);
   --shadow-key: 0 3px 6px -1px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-key-press: inset 0 2px 6px rgba(0, 0, 0, 0.65);
   --shadow-tray: inset 0 2px 5px rgba(0, 0, 0, 0.5), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
@@ -1189,32 +1220,103 @@
        --keypad-accent. The Settings quick-fare editor renders the pad with no
        accent at all, so every use of it resolves through this one fallback. */
     --key-accent: var(--keypad-accent, var(--color-amber));
+    /* What a press floods with: the accent for the digits, red for ⌫, which
+       overrides it below. Because the difference lives in a custom property,
+       ONE lit rule serves all twelve keys — there is no longer a `.is-back
+       .is-lit` rule that has to out-specify the accent one, and so no source
+       order to get wrong. */
+    --key-flood: var(--key-accent);
     color: var(--color-ink);
-    background: radial-gradient(125% 125% at 50% 18%, var(--color-key-a), var(--color-key-b));
+    /* Its own vanishing point, at its own centre: transform-origin is the
+       default 50% 50%, so the key rises square out of the pad towards the eye
+       with no sideways drift, whichever cell it lives in. */
+    transform-origin: 50% 50%;
+    /* The key at rest is a dome, not a flat disc with a gradient laid on it. It
+       needs all four cues or it reads flat: a gloss blob where the light is; a
+       body gradient running lit crown → mid → shaded rim; an inner shadow at
+       the BOTTOM edge (the terminator, where the sphere curls away from you);
+       and the outer drop that grounds the ball on the tray. The crown is
+       `--color-key-a` mixed toward white, which domes in both themes from this
+       single declaration — light's key-a is already white, dark's lifts to a
+       lit greige. `white` here is a mixing primitive, not a design colour. */
+    background:
+      radial-gradient(42% 34% at 50% 14%, var(--color-key-gloss), transparent 72%),
+      radial-gradient(
+        118% 118% at 50% 4%,
+        color-mix(in srgb, var(--color-key-a) 80%, white) 10%,
+        var(--color-key-b) 60%,
+        var(--color-key-c) 100%
+      );
     box-shadow:
-      inset 0 1px 0 var(--color-key-top),
+      inset 0 1.5px 0 var(--color-key-top),
+      inset 0 -5px 8px -4px var(--color-key-rim),
       var(--shadow-key);
+    /* PERF: only transform, opacity and colour are animated, and of those only
+       the first two matter — they are the pair the compositor moves without
+       repainting a pixel. `background`, `box-shadow` and `filter` are
+       deliberately absent: interpolating two multi-stop gradients and three
+       blurred shadows across twelve elements sixty times a second is what made
+       the first draft of this stutter. Both cues are still in the design,
+       carried by the two pre-painted layers below. */
     transition:
-      transform var(--duration-fast) var(--ease-standard),
-      box-shadow var(--duration-fast) var(--ease-standard),
-      background var(--duration-fast) var(--ease-standard),
+      transform var(--duration-launch) var(--ease-launch),
+      opacity var(--duration-base) var(--ease-standard),
       color var(--duration-fast) var(--ease-standard);
+    will-change: transform;
+    backface-visibility: hidden;
   }
-  /* The pressed key, read from the cradle: it used to shrink to 0.93 and sink,
-     which put every pixel of the feedback underneath the fingertip that caused
-     it. Now it scales UP, floods with the accent, knocks the glyph out and
-     throws a halo past its own edge — the one ring a finger cannot cover. The
-     halo is a box-shadow, so the key's `overflow: hidden` (which the ripple
-     needs) does not clip it. `is-lit` holds for 190ms so a quick tap is seen;
-     `:active` keeps a held finger lit. */
-  .keypad-key.is-lit,
-  .keypad-key:active {
-    transform: scale(1.07);
-    background: var(--key-accent);
-    color: var(--color-heat-ink);
+  /* Layer 1 — the halo and the cast shadow.
+     The halo is the ring a fingertip cannot cover, and the cast shadow is the
+     cue that says "not touching the tray any more" — the one usually left out.
+
+     PERF: painted ONCE at a fixed size, then only scaled and faded. That is why
+     none of its shadows carry a calc() on the pop token: the pop arrives as a
+     transform, so re-tuning it never repaints twelve shadow layers. Scaling the
+     layer up and sliding it down as it fades in IS the "shadow grows and slides
+     as the ball leaves the tray" cue, for none of the per-frame paint. */
+  .keypad-key::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: 50%;
+    pointer-events: none;
     box-shadow:
-      0 0 0 6px color-mix(in srgb, var(--key-accent) 28%, transparent),
-      0 6px 16px -4px color-mix(in srgb, var(--key-accent) 55%, transparent);
+      0 0 0 5px color-mix(in srgb, var(--key-flood) 26%, transparent),
+      0 10px 18px -6px color-mix(in srgb, var(--key-flood) 55%, transparent),
+      0 14px 21px -7px var(--color-key-cast);
+    opacity: 0;
+    transform: scale(0.8);
+    transition:
+      opacity var(--duration-base) var(--ease-standard),
+      transform var(--duration-launch) var(--ease-launch);
+    will-change: opacity, transform;
+  }
+  /* Layer 2 — the flooded sphere.
+     PERF: painted once and cross-faded on OPACITY over the resting dome
+     underneath, rather than transitioning `background` between two multi-stop
+     gradients. The dome beneath is never repainted at all. It keeps a gloss of
+     its own, so a pressed key stays a coloured SPHERE and not a flat disc. */
+  .keypad-key::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: 50%;
+    pointer-events: none;
+    background:
+      radial-gradient(42% 34% at 50% 14%, var(--color-key-gloss-lit), transparent 72%),
+      radial-gradient(
+        118% 118% at 50% 4%,
+        color-mix(in srgb, var(--key-flood) 72%, white) 10%,
+        var(--key-flood) 60%,
+        color-mix(in srgb, var(--key-flood) 74%, black) 100%
+      );
+    opacity: 0;
+    /* Quicker than the launch on purpose: the colour has to have arrived while
+       the key is still on its way up, not once it has settled. */
+    transition: opacity 140ms var(--ease-standard);
+    will-change: opacity;
   }
   /* ⌫ is the one red key. It was a grey glyph on a cap identical to the other
      eleven, so at cradle distance the only "take that back" control was just
@@ -1226,50 +1328,86 @@
      borrow the accent. Safe here because the console's category control only
      ever offers amber and teal, so red can never read as a category. */
   .keypad-key.is-back {
+    --key-flood: var(--color-red);
     color: var(--color-red);
-    background: radial-gradient(
-      125% 125% at 50% 18%,
-      color-mix(in srgb, var(--color-red) 7%, var(--color-key-a)),
-      color-mix(in srgb, var(--color-red) 12%, var(--color-key-b))
-    );
+    /* The same dome as the other eleven, with red mixed through all three body
+       stops — the crown included, so the tint reaches the lit top of the ball
+       rather than only its shaded underside. */
+    background:
+      radial-gradient(42% 34% at 50% 14%, var(--color-key-gloss), transparent 72%),
+      radial-gradient(
+        118% 118% at 50% 4%,
+        color-mix(in srgb, var(--color-red) 7%, color-mix(in srgb, var(--color-key-a) 80%, white))
+          10%,
+        color-mix(in srgb, var(--color-red) 11%, var(--color-key-b)) 60%,
+        color-mix(in srgb, var(--color-red) 15%, var(--color-key-c)) 100%
+      );
     box-shadow:
-      inset 0 1px 0 var(--color-key-top),
+      inset 0 1.5px 0 var(--color-key-top),
       inset 0 0 0 1px color-mix(in srgb, var(--color-red) 22%, transparent),
+      inset 0 -5px 8px -4px var(--color-key-rim),
       var(--shadow-key);
   }
-  .keypad-key.is-back .keypad-ripple {
-    background: var(--color-red);
-  }
-  .keypad-key.is-back.is-lit,
-  .keypad-key.is-back:active {
-    background: var(--color-red);
+
+  /* ---- THE LAUNCH ----
+     The pressed key, read from the cradle. It used to shrink and sink, which put
+     every pixel of the feedback underneath the fingertip that caused it; then it
+     scaled up 7%, which reads as a zoom rather than as depth. Now it comes off
+     the tray at the eye.
+
+     `perspective()` FIRST in the transform list — it has to be, the functions
+     apply right to left — so the key's own centre is the vanishing point and it
+     rises straight out at you. A `perspective` on the TRAY instead gives all
+     twelve keys one shared vanishing point at the tray's centre, so the 1 and
+     the ⌫ in the corners swing out sideways while only the 5 comes at you. That
+     was tried, and rejected.
+
+     Then translateZ (nearer, not merely bigger), a lift clear of its own row,
+     and a little scale. The launch spring overshoots and settles, so the key is
+     thrown rather than eased. `is-lit` holds it for 190ms so a quick tap is
+     seen; `:active` keeps a held finger lit.
+
+     PERF: the whole launch is ONE transform, plus the two opacity fades on the
+     layers. Nothing here repaints — the key's own background and box-shadow are
+     never touched from press to release. */
+  .keypad-key.is-lit,
+  .keypad-key:active {
+    transform: perspective(560px) translateZ(calc(var(--keypad-pop) * 30px))
+      translateY(calc(var(--keypad-pop) * -4px)) scale(calc(1 + var(--keypad-pop) * 0.05));
     color: var(--color-heat-ink);
-    box-shadow:
-      0 0 0 6px color-mix(in srgb, var(--color-red) 28%, transparent),
-      0 6px 16px -4px color-mix(in srgb, var(--color-red) 55%, transparent);
+    z-index: 5;
   }
-  /* Tap ripple: a dot that scales up from the key centre, in the same accent the
-     press floods with; the animation sits under the reduced-motion guard. */
-  .keypad-ripple {
-    position: absolute;
-    inset: 0;
-    margin: auto;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--key-accent);
-    opacity: 0.35;
-    transform: scale(0);
-    pointer-events: none;
+  .keypad-key.is-lit::before,
+  .keypad-key:active::before {
+    opacity: 1;
+    transform: scale(calc(1 + var(--keypad-pop) * 0.1))
+      translateY(calc(var(--keypad-pop) * 2.5px));
   }
-  .keypad-ripple.is-rippling {
-    animation: keypad-ripple var(--duration-base) var(--ease-standard) forwards;
+  .keypad-key.is-lit::after,
+  .keypad-key:active::after {
+    opacity: 1;
   }
-  @keyframes keypad-ripple {
-    to {
-      transform: scale(14);
-      opacity: 0;
-    }
+  /* He asked for the NUMBER to jump out, so the glyph carries its own scale on
+     top of the cap's and outruns the button it sits on. It also has to sit above
+     both pressed layers. */
+  .keypad-digit {
+    position: relative;
+    z-index: 2;
+    display: block;
+    transition: transform var(--duration-launch) var(--ease-launch);
+  }
+  .keypad-key.is-lit .keypad-digit,
+  .keypad-key:active .keypad-digit {
+    transform: scale(calc(1 + var(--keypad-pop) * 0.07));
+  }
+  /* The two compact pads (the trip editor and the Settings quick-fare editor)
+     mount inside `.edit-pad-exp-in`, which clips — that clip is what makes the
+     0fr → 1fr reveal animate, so it cannot come off. At the full pop a compact
+     key would be sliced at the fold, so it takes a gentle lift instead. Fair on
+     design grounds too: the cradle problem is the console. These two sheets are
+     opened deliberately and read close up. */
+  .keypad-key.is-compact {
+    --keypad-pop: 1;
   }
 
   /* ---- card-machine tray: the digit grid and the quick fares on one recess ----
@@ -1278,12 +1416,45 @@
      preset pills as their own column behind a hairline on the right. The tray
      soaks up remaining console height, keeping the keys near-circular. */
   .console-tray {
+    /* Anchors the scrim below. Deliberately no `z-index`: with `auto` this is
+       not a stacking context, so the launched key's z-index still resolves at
+       the root and it stays above everything in the console. */
+    position: relative;
     display: flex;
     flex: 1;
     gap: 10px;
     min-height: 250px;
     border-radius: 18px;
     padding: 11px;
+  }
+  /* The tray goes dark behind a key that is up — the ground the pad sits on
+     falling into shadow as the ball leaves it.
+
+     PERF: a fixed-colour overlay that fades its OPACITY only. Animating the
+     tray's own `background` instead would repaint the largest box in the
+     console on every frame, for an identical result.
+
+     `::before` and not `::after`, and the difference matters: the scrim has to
+     paint BEHIND the keys, and because every key carries `position: relative`
+     it shares a paint layer with them, where tree order breaks the tie. As the
+     first child it loses that tie and sits behind, which is the whole job. The
+     mockup instead lifts the digit grid above an `::after`, and that is the one
+     place the app should not copy it: a z-index on the grid root traps the
+     launched key inside the grid and lets the quick fares paint over it. */
+  .console-tray::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    background: var(--color-key-cast);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-base) var(--ease-standard);
+    will-change: opacity;
+  }
+  .console-tray.is-busy::before {
+    opacity: 0.12;
   }
 
   /* ---- quick-fare column: one-tap presets beside the digit grid ----
@@ -1293,6 +1464,12 @@
      control flips — while the amount equals its preset, and lets go the moment
      keypad input diverges the value. */
   .qf-col {
+    /* Above the tray scrim. The chips are unpositioned, so without this the
+       scrim would wash over them instead of sitting behind. Safe to make a
+       stacking context here — the launched key is not inside this column, and
+       at z-index 5 it still paints over it. */
+    position: relative;
+    z-index: 1;
     display: flex;
     flex: 0 0 26%;
     min-width: 0;
@@ -1314,11 +1491,17 @@
     background: var(--color-amber-soft);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 22%, transparent);
     cursor: pointer;
+    /* PERF: the same rule as the keys — `filter` is absent, so the rack-focus
+       blur below rasterises once rather than every frame. `background`,
+       `box-shadow` and `color` do still transition, but only on a pick, which
+       is one element reacting to one tap. */
     transition:
       transform var(--duration-fast) var(--ease-standard),
+      opacity var(--duration-base) var(--ease-standard),
       box-shadow var(--duration-fast) var(--ease-standard),
       background var(--duration-fast) var(--ease-standard),
       color var(--duration-fast) var(--ease-standard);
+    will-change: transform;
   }
   .qf-chip:active {
     transform: scale(0.94);
@@ -1337,6 +1520,61 @@
   }
   .qf-chip.is-on .qf-pound {
     color: var(--color-qf-on-pound);
+  }
+
+  /* ---- rack focus: the pad falls away behind the popped key ----
+     The cinema trick, and the single biggest contributor to the key reading as
+     off the screen: the subject did not merely get bigger, everything behind it
+     went soft, dim and slightly further away. It buys more apparent depth than
+     any amount of extra scale.
+
+     NOTHING MOVES. No key and no chip changes where it sits — only its blur,
+     its opacity and its distance from the eye. That is the whole reason this
+     treatment was chosen over the one that shoves the neighbours aside: he
+     types four digits without looking, and a target that shifts under his thumb
+     costs him the fare.
+
+     Armed by `is-busy` on the tray the pad and the chips share, because this is
+     entirely about the OTHER keys, and the chips are a sibling of the keypad
+     rather than a child of it. It is held while any key is up and only lifts
+     once none is, so a fare typed at speed does not strobe the pad between
+     digits.
+
+     PERF — this was the expensive one, and it is worth being exact about why.
+     `filter: blur()` re-rasterises the element on EVERY frame it changes, and
+     here that would be eleven keys and four chips at once. So `filter` is
+     deliberately absent from both transition lists: the blur STEPS, arriving
+     once on press and leaving once on release. The dim and the fall-back still
+     ease, on opacity and transform, and the eye reads the ramp off those. If
+     the driver's phone ever drops frames on this, the documented retreat is to
+     drop the blur and keep the dim, which holds most of the depth for none of
+     the raster.
+
+     Console only, by construction: the selector is anchored on `.console-tray`,
+     which the two compact pads never sit inside. They are opened deliberately
+     and read close up, so there is nothing for a rack focus to buy there, and
+     nothing of it can reach inside the edit sheet's clipping fold.
+
+     `:not(:active)` as well as `:not(.is-lit)`, on both: a finger going down on
+     the next key while the last one is still in the air is `:active` but not
+     yet `is-lit` — `is-lit` only lands on release. Without the guard these
+     rules out-specify the launch and the key would sink away under the very
+     thumb pressing it. The mockup has no `:active` treatment at all, so it
+     never had to answer this. */
+  .console-tray.is-busy .keypad-key:not(.is-lit):not(:active) {
+    filter: blur(calc(var(--keypad-pop) * 0.55px)) saturate(0.85);
+    opacity: 0.84;
+    /* perspective() first here too: the recede has to fall back square on each
+       key's own centre, not lean towards the middle of the pad. */
+    transform: perspective(560px) translateZ(calc(var(--keypad-pop) * -6px))
+      scale(calc(1 - var(--keypad-pop) * 0.012));
+  }
+  /* The chips go the same way, more gently — they are flat to begin with and
+     they are not what he is aiming at. */
+  .console-tray.is-busy .qf-chip:not(:active) {
+    filter: blur(calc(var(--keypad-pop) * 0.45px)) saturate(0.85);
+    opacity: 0.86;
+    transform: scale(calc(1 - var(--keypad-pop) * 0.01));
   }
 
   /* ---- settings gear: the one visible way into the Settings sheet ---- */
@@ -2247,5 +2485,35 @@
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+
+  /* The keypad launch is motion, so it goes. With transitions killed above it
+     would otherwise snap the key 4.5 pops out of the pad in a single frame,
+     which is the jolt this setting exists to prevent. The flood and the halo
+     stay, and under this setting they carry the whole press on their own; the
+     190ms hold stays too, being dwell rather than motion. Unlayered, so it
+     beats the launch rules in `@layer components`. */
+  .keypad-key.is-lit,
+  .keypad-key:active,
+  .keypad-key.is-lit::before,
+  .keypad-key:active::before,
+  .keypad-key.is-lit .keypad-digit,
+  .keypad-key:active .keypad-digit {
+    transform: none;
+  }
+
+  /* Rack focus goes with it. The blur is the part that would otherwise simply
+     sit there, since the guard above only kills transitions and the blur was
+     never in one — it would clamp on and off in a single frame. So the pad
+     stays sharp, level and fully lit, and the flood and the halo carry the
+     press on their own, exactly as they did before any of this. */
+  .console-tray.is-busy .keypad-key:not(.is-lit):not(:active),
+  .console-tray.is-busy .qf-chip:not(:active) {
+    filter: none;
+    transform: none;
+    opacity: 1;
+  }
+  .console-tray.is-busy::before {
+    opacity: 0;
   }
 }

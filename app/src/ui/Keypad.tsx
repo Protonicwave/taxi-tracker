@@ -53,37 +53,44 @@ function prefersReducedMotion(): boolean {
 interface KeypadProps {
   onKey: (key: KeypadKey) => void;
   /**
-   * CSS colour the pressed key floods with, and its ripple and halo — normally
-   * the active category accent. Exposed to the stylesheet as `--keypad-accent`;
-   * when omitted (the Settings quick-fare editor passes no accent) every rule
-   * falls back to amber.
+   * CSS colour the pressed key floods with, and its halo — normally the active
+   * category accent. Exposed to the stylesheet as `--keypad-accent`; when
+   * omitted (the Settings quick-fare editor passes no accent) every rule falls
+   * back to amber.
    */
   accent?: string;
   /** Compact presentation for the edit sheet: fixed 58px keys on a tighter tray. */
   compact?: boolean;
+  /**
+   * Reports whether any key is still in the air, so the parent can pull the pad
+   * out of focus behind it. The quick fares are a *sibling* of this component,
+   * not a child, so the flag cannot stay in here — it has to reach the tray they
+   * share. The console passes this; the two compact pads do not.
+   */
+  onBusyChange?: (busy: boolean) => void;
 }
 
 /**
- * A 3x4 numeric keypad: circular illuminated keys with a tap ripple in the
- * active category's accent and a light haptic. Presentational — the parent owns
- * the amount and its rules. Full size renders the bare digit grid for the add
- * console's shared card-machine tray (the recessed finish comes from the
- * parent), with keys that flex to the available height; `compact` keeps its own
- * recessed tray with fixed 58px keys for the edit sheets.
+ * A 3x4 numeric keypad: circular illuminated keys that pop out of the pad in 3D
+ * when pressed, in the active category's accent, with a light haptic.
+ * Presentational — the parent owns the amount and its rules. Full size renders
+ * the bare digit grid for the add console's shared card-machine tray (the
+ * recessed finish comes from the parent), with keys that flex to the available
+ * height; `compact` keeps its own recessed tray with fixed 58px keys for the
+ * edit sheets.
  *
- * A press lights the cap up rather than shrinking it, so the feedback lands
- * outside the fingertip covering it; ⌫ is the one red key, so the only way to
- * take a mispress back is findable without reading. Both are styled from
- * `index.css` off the `is-lit` and `is-back` hooks below.
+ * The phone lives in a cradle, so a press has to read at arm's length: the key
+ * launches off the tray towards the eye, floods with the accent and throws a
+ * halo past its own edge — the one ring a fingertip cannot cover. ⌫ is the one
+ * red key, so the only way to take a mispress back is findable without reading.
+ * All of it is styled from `index.css` off the `is-lit`, `is-back` and
+ * `is-compact` hooks below, plus the `is-busy` flag this reports upward so the
+ * rest of the tray can drop out of focus behind the key that is up.
  */
-export function Keypad({ onKey, accent, compact = false }: KeypadProps) {
-  // The last-pressed key plus a nonce; the nonce changes the ripple span's key so
-  // it remounts and the animation replays even on repeat presses of the same key.
-  const [ripple, setRipple] = useState<{ key: KeypadKey; nonce: number } | null>(null);
+export function Keypad({ onKey, accent, compact = false, onBusyChange }: KeypadProps) {
   // The key currently lit. Held for LIT_MS after the press so a quick tap is
   // actually seen; a finger left down stays lit through `:active` in the
-  // stylesheet. Kept apart from `ripple`, which is never cleared (clearing it
-  // would pop the faded-out ripple dot back to its resting opacity).
+  // stylesheet.
   const [lit, setLit] = useState<KeypadKey | null>(null);
   const litTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -94,9 +101,17 @@ export function Keypad({ onKey, accent, compact = false }: KeypadProps) {
     [],
   );
 
+  // Armed while a key is up, released once none is. Derived from `lit` rather
+  // than tracked separately, which is what keeps it steady through fast entry:
+  // a press on the next key replaces `lit` and restarts the one timer, so the
+  // flag never drops out and back in between the digits of a fare.
+  const busy = lit !== null;
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
+
   const press = (key: KeypadKey) => {
     onKey(key);
-    setRipple((prev) => ({ key, nonce: (prev?.nonce ?? 0) + 1 }));
     setLit(key);
     if (litTimer.current !== null) clearTimeout(litTimer.current);
     litTimer.current = setTimeout(() => {
@@ -120,40 +135,44 @@ export function Keypad({ onKey, accent, compact = false }: KeypadProps) {
           : 'min-h-0 flex-1 grid-rows-4 gap-[9px]',
       )}
     >
-      {KEYS.map((def) => {
-        const isRippling = ripple?.key === def.key;
-        return (
-          <button
-            key={def.key}
-            type="button"
-            aria-label={def.ariaLabel}
-            onClick={() => press(def.key)}
-            className={cn(
-              'keypad-key mono relative grid place-items-center overflow-hidden rounded-full font-semibold',
-              compact ? 'h-[58px] w-[58px]' : 'min-h-0',
-              // Ink lives in the stylesheet, not in a utility: the lit and red
-              // treatments have to be able to override it, and Tailwind's
-              // utilities layer would always beat a component class.
-              def.isBack && 'is-back',
-              lit === def.key && 'is-lit',
-              compact
-                ? def.isBack
-                  ? 'text-[18px]'
-                  : 'text-[19px]'
-                : def.isBack
-                  ? 'text-[20px]'
-                  : 'text-[22px]',
-            )}
-          >
-            <span
-              key={isRippling ? ripple.nonce : 0}
-              aria-hidden="true"
-              className={cn('keypad-ripple', isRippling && 'is-rippling')}
-            />
-            {def.label}
-          </button>
-        );
-      })}
+      {KEYS.map((def) => (
+        <button
+          key={def.key}
+          type="button"
+          aria-label={def.ariaLabel}
+          onClick={() => press(def.key)}
+          // No `overflow-hidden`: the halo and the cast shadow are carried by a
+          // pseudo-element, and a pseudo-element is a descendant, so a clip here
+          // would slice them off. Nothing inside the key needs clipping now that
+          // the tap ripple is gone.
+          className={cn(
+            'keypad-key mono relative grid place-items-center rounded-full font-semibold',
+            compact ? 'h-[58px] w-[58px]' : 'min-h-0',
+            // Ink lives in the stylesheet, not in a utility: the lit and red
+            // treatments have to be able to override it, and Tailwind's
+            // utilities layer would always beat a component class.
+            def.isBack && 'is-back',
+            lit === def.key && 'is-lit',
+            // The two compact pads sit inside the edit sheet's clipping reveal
+            // fold, so they take a gentler pop; the stylesheet turns the token
+            // down off this hook. The tray class cannot serve as it, because
+            // `TodayScreen` puts `keypad-tray` on the console tray too.
+            compact && 'is-compact',
+            compact
+              ? def.isBack
+                ? 'text-[18px]'
+                : 'text-[19px]'
+              : def.isBack
+                ? 'text-[20px]'
+                : 'text-[22px]',
+          )}
+        >
+          {/* The glyph carries its own scale on top of the cap's, so the number
+              outruns the button it sits on — he asked for the *number* to jump
+              out. It also has to sit above both pressed layers. */}
+          <span className="keypad-digit">{def.label}</span>
+        </button>
+      ))}
     </div>
   );
 }
