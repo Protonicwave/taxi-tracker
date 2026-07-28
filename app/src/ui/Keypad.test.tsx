@@ -175,10 +175,10 @@ describe('Keypad', () => {
 
       // Still lit a good while after the press — the whole point, since the
       // finger is long gone by then and a quick tap would otherwise be over
-      // before he looked up. Shorter than it was, because the hold now only has
-      // to see the key to the top of its 110ms rise; the 200ms return carries
-      // the rest of what he sees.
-      wait(100);
+      // before he looked up. It outlasts the 110ms rise by a rise again, and
+      // that margin is the fix for "the pop is too short": without it the key
+      // was let go at the exact instant it reached the top.
+      wait(210);
       expect(key('4')).toHaveClass('is-lit');
 
       wait(20);
@@ -196,9 +196,9 @@ describe('Keypad', () => {
       expect(key('2')).toHaveClass('is-lit');
 
       // The second press restarted the hold rather than inheriting what was
-      // left of the first one: 200ms in, the first key's hold is long expired
-      // and the second is still lit.
-      wait(100);
+      // left of the first one: 220ms after the FIRST press its hold would have
+      // just expired, and the second key is still up on a hold of its own.
+      wait(120);
       expect(key('2')).toHaveClass('is-lit');
     });
 
@@ -208,7 +208,7 @@ describe('Keypad', () => {
       fireEvent.pointerDown(key('Delete last digit'));
       expect(key('Delete last digit')).toHaveClass('is-back', 'is-lit');
 
-      wait(120);
+      wait(230);
       expect(key('Delete last digit')).toHaveClass('is-back');
       expect(key('Delete last digit')).not.toHaveClass('is-lit');
     });
@@ -225,7 +225,7 @@ describe('Keypad', () => {
       expect(onBusyChange).toHaveBeenLastCalledWith(true);
 
       // It lets go with the hold, not with the finger.
-      wait(100);
+      wait(210);
       expect(onBusyChange).toHaveBeenLastCalledWith(true);
       wait(20);
       expect(onBusyChange).toHaveBeenLastCalledWith(false);
@@ -236,9 +236,8 @@ describe('Keypad', () => {
       render(<Keypad onKey={vi.fn()} onBusyChange={onBusyChange} />);
 
       // £12.50 at speed: every press lands before the last has settled. The
-      // window that "at speed" means is now the hold itself, 110ms, where it
-      // used to be 190 — a digit typed slower than that drops the flag and
-      // takes it back, which is the trade the shorter hold bought.
+      // window that "at speed" means is the hold itself, 220ms — a digit typed
+      // slower than that drops the flag and takes it back.
       fireEvent.pointerDown(key('1'));
       wait(100);
       fireEvent.pointerDown(key('2'));
@@ -250,7 +249,7 @@ describe('Keypad', () => {
       // One rise and nothing else — never a drop back between the digits.
       expect(onBusyChange.mock.calls).toEqual([[true]]);
 
-      wait(120);
+      wait(230);
       expect(onBusyChange).toHaveBeenLastCalledWith(false);
     });
 

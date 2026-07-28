@@ -1423,6 +1423,12 @@
      thrown rather than eased. `is-lit` holds it for LIT_MS so a quick tap is
      seen; `:active` keeps a held finger lit.
 
+     HOW LONG THE POP LASTS IS NOT SET HERE. The rise below is 110ms and must
+     stay short — it is the key catching up with the thumb, and slowing it is
+     latency, the exact thing PR #26 took out. The time the key spends UP is
+     `APEX_DWELL_MS` in `Keypad.tsx`. If a press ever reads as too brief again,
+     that is the knob; do not lengthen the attack.
+
      There is no ring, no glow and no cast shadow: the key floods, launches, and
      does nothing else. That decoration lived on a `::before` layer and all three
      of it came off on the user's explicit call (2026-07-28), which also deleted

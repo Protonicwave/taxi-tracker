@@ -41,20 +41,43 @@ const KEYS: readonly KeyDef[] = [
 ];
 
 /**
- * How long a key stays lit after a tap. `:active` alone lasts only as long as
- * the finger is down, so a quick press would light the cap for a few dozen
- * milliseconds and the driver — reading from the cradle, not from his hand —
- * would miss it entirely.
- *
- * It matches `--duration-launch-up` on purpose: the hold's job is to see the
- * key all the way UP, and once it is there it has nothing left to add. At 190
- * it also held the key at the top of a 260ms launch, so a tap ran about 450ms
- * and most of that was the pad still moving after the thumb had gone. Note the
- * key is not gone the instant this expires — the 200ms return is still on
- * screen after it, so a press reads for ~310ms from lift. Kept in step with
- * `docs/keypad-latency-mockup.html`. (2026-07-28)
+ * The rise, in step with `--duration-launch-up` in `index.css`. A key is at the
+ * top of its launch this long after the thumb lands on it. Change one and this
+ * has to move with it.
  */
-const LIT_MS = 110;
+const LAUNCH_UP_MS = 110;
+
+/**
+ * How long the key STAYS at the top once it gets there, before it is let go.
+ *
+ * This is the whole answer to "the pop is too short on a quick press"
+ * (2026-07-28). The hold used to be 110ms measured from touchdown, i.e. exactly
+ * the rise, on the reasoning that once the key is up the hold has nothing left
+ * to add. It has one thing left to add: time at the top. With no dwell a tap is
+ * a triangle — the key reaches its apex at the exact millisecond it starts
+ * falling again — so the launch only ever read properly when the thumb stayed
+ * down and `:active` held it up. At normal typing speed the thumb is gone in
+ * ~60ms and the pop was over before the driver, reading from the cradle rather
+ * than from his hand, could look up at it.
+ *
+ * Kept equal to the rise, so a tap reads as up-hold-down in even thirds rather
+ * than as a flick.
+ */
+const APEX_DWELL_MS = 110;
+
+/**
+ * How long a key stays lit after a tap: up, then held at the top. `:active`
+ * alone lasts only as long as the finger is down, so a quick press would light
+ * the cap for a few dozen milliseconds and be missed entirely.
+ *
+ * The key is not gone the instant this expires — the 200ms return is still on
+ * screen after it — so a tap runs 420ms from touchdown, of which ~220 is the
+ * key at or near full pop. It is deliberately NOT back at the old 190+260ms:
+ * that was the same total, but half of it was a symmetrical overshooting launch
+ * still bouncing after the thumb had gone, which is the floatiness the latency
+ * pass removed. The extra time here is all dwell at the top, none of it motion.
+ */
+const LIT_MS = LAUNCH_UP_MS + APEX_DWELL_MS;
 
 /** True when the user has asked the OS to reduce motion. Guarded for SSR/jsdom. */
 function prefersReducedMotion(): boolean {
