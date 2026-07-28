@@ -97,7 +97,16 @@ you are new to the project.
 
 **All five phases complete. PR: https://github.com/Protonicwave/taxi-tracker/pull/24**
 
-**Last updated:** 2026-07-28 (Phase 5 done; on-device cradle pass outstanding as a merge gate).
+> ⚠️ **The on-device cradle pass — this plan's merge gate — was NOT met before #24 was merged, and it
+> has since FAILED on the driver's iPhone X.** The pressed key renders with a hard-edged square and a
+> solid dark disc around it (photo: `issue.png` in the repo root), and the pad is slow. Root cause is
+> the halo layer being painted once at rest size and then magnified ~2.34× at pop 4.5 — desktop
+> Chrome re-rasterises on scale, iOS Safari stretches the texture. **The fix is planned in
+> `KEYPAD_3D_DEVICE_PASS_PLAN.md`. Start there, not here.** Nothing below is wrong as a record of
+> what was built; it is just incomplete as a record of whether it worked.
+
+**Last updated:** 2026-07-28 (Phase 5 done; #24 merged; device gate subsequently failed — see the
+warning above).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_

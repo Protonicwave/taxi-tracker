@@ -561,11 +561,45 @@
   }
 
   /* ---- frosted floating tab bar ---- */
-  /* Translucent + blurred so the timeline shows through as it scrolls under. */
+  /* Translucent + blurred so content shows through as it passes under.
+
+     PERF, 2026-07-28: the radius came down from 22px to 10px and `saturate(1.7)`
+     was dropped. A backdrop blur is a live pass over everything behind the
+     element, full-width, and it is the one such pass the app pays on EVERY
+     screen rather than only on the keypad — which is why it was in scope for the
+     device pass at all.
+
+     The measurement that set the value is worth recording, because it is not
+     what the plan expected. With the bar shot over real Stats content at
+     375×812 @3x in both themes, every radius from 22px down to 0 came out
+     PIXEL-IDENTICAL. The reason is that nothing is actually behind this bar:
+     `.today-frame` and `.stats-frame` both reserve `59px + max(24px,
+     safe-area-inset-bottom)` of bottom padding, which is at least the bar's own
+     height, so content stops flush at its top edge instead of scrolling under
+     it. The frames only become scrollable at all below a ~560px viewport, and
+     even fully scrolled no content element overlaps the bar. What the blur is
+     compositing today is the flat page background.
+
+     So the radius is kept, not deleted, but kept cheap. It stays because the
+     backdrop is not guaranteed flat forever — iOS rubber-band overscroll drags
+     real content under a fixed bar, and no desktop browser reproduces that, so
+     this is exactly the kind of thing the last device pass would have caught if
+     anyone had looked. 10px at 3× is 30 device pixels of blur, far more than
+     enough to reduce 12–16px text to a smear behind a 66–68% tint, and it costs
+     roughly half of what 22px did. `saturate(1.7)` went because it was acting on
+     that flat background alone — worth 0.18/255 mean difference across the whole
+     bar, which is not a picture, just a bill.
+
+     If Phase 4 finds the bar still expensive on the driver's phone, the next
+     move is already written: drop `backdrop-filter` entirely and let the
+     `@supports not` fallback below become the only bar. It is a near-solid
+     colour, it is already proven legible, and the measurement above says the
+     driver would not see the difference. That is a bigger call than a radius
+     cut, so it is not taken here. */
   .tab-bar {
     background: var(--color-tab-frost);
-    -webkit-backdrop-filter: blur(22px) saturate(1.7);
-    backdrop-filter: blur(22px) saturate(1.7);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     border-top: 1px solid color-mix(in srgb, var(--color-panel) 60%, var(--color-line));
     box-shadow: var(--shadow-tab-bar);
   }
@@ -1257,46 +1291,32 @@
        deliberately absent: interpolating two multi-stop gradients and three
        blurred shadows across twelve elements sixty times a second is what made
        the first draft of this stutter. Both cues are still in the design,
-       carried by the two pre-painted layers below. */
+       carried by the pre-painted flood layer below.
+
+       Deliberately NO `will-change` and NO `backface-visibility` — see the note
+       on the flood layer. Do not add them back "for smoothness". */
     transition:
       transform var(--duration-launch) var(--ease-launch),
       opacity var(--duration-base) var(--ease-standard),
       color var(--duration-fast) var(--ease-standard);
-    will-change: transform;
-    backface-visibility: hidden;
   }
-  /* Layer 1 — the halo and the cast shadow.
-     The halo is the ring a fingertip cannot cover, and the cast shadow is the
-     cue that says "not touching the tray any more" — the one usually left out.
-
-     PERF: painted ONCE at a fixed size, then only scaled and faded. That is why
-     none of its shadows carry a calc() on the pop token: the pop arrives as a
-     transform, so re-tuning it never repaints twelve shadow layers. Scaling the
-     layer up and sliding it down as it fades in IS the "shadow grows and slides
-     as the ball leaves the tray" cue, for none of the per-frame paint. */
-  .keypad-key::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    border-radius: 50%;
-    pointer-events: none;
-    box-shadow:
-      0 0 0 5px color-mix(in srgb, var(--key-flood) 26%, transparent),
-      0 10px 18px -6px color-mix(in srgb, var(--key-flood) 55%, transparent),
-      0 14px 21px -7px var(--color-key-cast);
-    opacity: 0;
-    transform: scale(0.8);
-    transition:
-      opacity var(--duration-base) var(--ease-standard),
-      transform var(--duration-launch) var(--ease-launch);
-    will-change: opacity, transform;
-  }
-  /* Layer 2 — the flooded sphere.
+  /* The flooded sphere — the one pressed layer.
      PERF: painted once and cross-faded on OPACITY over the resting dome
      underneath, rather than transitioning `background` between two multi-stop
      gradients. The dome beneath is never repainted at all. It keeps a gloss of
-     its own, so a pressed key stays a coloured SPHERE and not a flat disc. */
+     its own, so a pressed key stays a coloured SPHERE and not a flat disc.
+
+     PERF, and this is the whole reason the pad was unusable on the driver's
+     iPhone X (2026-07-28, PR #24's device pass): NOTHING in the keypad carries
+     `will-change` or `backface-visibility` any more. Both pin an element into a
+     permanently promoted compositing layer — twelve keys × three layers was
+     thirty-six retained textures held for as long as the Today tab is open, on
+     a 3GB 2017 phone. Worse, a pinned layer is rasterised once and then only
+     STRETCHED by the launch's scale: on iOS that is what turned a soft shadow
+     into a hard dark disc and exposed the layer's rectangular backing store as
+     a pale square. Unpinned, Safari re-rasterises at the settled scale and the
+     artifact has nowhere to come from. `will-change` only pre-promotes; the
+     transform and opacity transitions still composite without it. */
   .keypad-key::after {
     content: '';
     position: absolute;
@@ -1316,7 +1336,6 @@
     /* Quicker than the launch on purpose: the colour has to have arrived while
        the key is still on its way up, not once it has settled. */
     transition: opacity 140ms var(--ease-standard);
-    will-change: opacity;
   }
   /* ⌫ is the one red key. It was a grey glyph on a cap identical to the other
      eleven, so at cradle distance the only "take that back" control was just
@@ -1367,9 +1386,16 @@
      thrown rather than eased. `is-lit` holds it for 190ms so a quick tap is
      seen; `:active` keeps a held finger lit.
 
-     PERF: the whole launch is ONE transform, plus the two opacity fades on the
-     layers. Nothing here repaints — the key's own background and box-shadow are
-     never touched from press to release. */
+     There is no ring, no glow and no cast shadow: the key floods, launches, and
+     does nothing else. That decoration lived on a `::before` layer and all three
+     of it came off on the user's explicit call (2026-07-28), which also deleted
+     the layer the iPhone X rendering defect was about. It is a design decision,
+     not a casualty of the perf work — do not "restore" it.
+
+     PERF: the whole launch is ONE transform, plus the flood layer's opacity
+     fade. Nothing here repaints — the key's own background and box-shadow are
+     never touched from press to release. The largest scale anything reaches is
+     the launch's own 1.61× at pop 4.5, and no layer multiplies on top of it. */
   .keypad-key.is-lit,
   .keypad-key:active {
     transform: perspective(560px) translateZ(calc(var(--keypad-pop) * 30px))
@@ -1377,19 +1403,13 @@
     color: var(--color-heat-ink);
     z-index: 5;
   }
-  .keypad-key.is-lit::before,
-  .keypad-key:active::before {
-    opacity: 1;
-    transform: scale(calc(1 + var(--keypad-pop) * 0.1))
-      translateY(calc(var(--keypad-pop) * 2.5px));
-  }
   .keypad-key.is-lit::after,
   .keypad-key:active::after {
     opacity: 1;
   }
   /* He asked for the NUMBER to jump out, so the glyph carries its own scale on
      top of the cap's and outruns the button it sits on. It also has to sit above
-     both pressed layers. */
+     the flood layer. */
   .keypad-digit {
     position: relative;
     z-index: 2;
@@ -1451,6 +1471,11 @@
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--duration-base) var(--ease-standard);
+    /* Audited 2026-07-28 and KEPT, unlike the twelve on the keys. This is one
+       element fading one property on every single keypress — the case the hint
+       is actually for — and one retained texture is not the anti-pattern that
+       twelve were. It also carries no transform, so it is nowhere near the
+       magnification path that produced the iPhone X artifact. */
     will-change: opacity;
   }
   .console-tray.is-busy::before {
@@ -1491,16 +1516,24 @@
     background: var(--color-amber-soft);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 22%, transparent);
     cursor: pointer;
-    /* PERF: the same rule as the keys — `filter` is absent, so the rack-focus
-       blur below rasterises once rather than every frame. `background`,
-       `box-shadow` and `color` do still transition, but only on a pick, which
-       is one element reacting to one tap. */
+    /* PERF: the same rule as the keys — `filter` is absent, and since the rack
+       focus below is now opacity and transform only, a keypress costs the chips
+       no raster at all. `background`, `box-shadow` and `color` do still
+       transition, but only on a pick, which is one element reacting to one
+       tap. */
     transition:
       transform var(--duration-fast) var(--ease-standard),
       opacity var(--duration-base) var(--ease-standard),
       box-shadow var(--duration-fast) var(--ease-standard),
       background var(--duration-fast) var(--ease-standard),
       color var(--duration-fast) var(--ease-standard);
+    /* Audited 2026-07-28 and KEPT, and it is the marginal one. Four chips, and
+       they do recede on every keypress, which is the "animated often" case the
+       hint is for — but the keys beside them make the same move and lost theirs
+       in Phase 1, so this is the one place the tray is inconsistent. It was left
+       because four is not twelve and the chips carry no launch, so nothing here
+       can stretch a pinned texture the way the keys did. If the device pass
+       wants the tray uniform, this is the safe next thing to take. */
     will-change: transform;
   }
   .qf-chip:active {
@@ -1523,16 +1556,15 @@
   }
 
   /* ---- rack focus: the pad falls away behind the popped key ----
-     The cinema trick, and the single biggest contributor to the key reading as
-     off the screen: the subject did not merely get bigger, everything behind it
-     went soft, dim and slightly further away. It buys more apparent depth than
-     any amount of extra scale.
+     The cinema trick, minus its namesake: the subject does not merely get
+     bigger, everything behind it goes dim and slightly further away. It buys
+     more apparent depth than any amount of extra scale.
 
-     NOTHING MOVES. No key and no chip changes where it sits — only its blur,
-     its opacity and its distance from the eye. That is the whole reason this
-     treatment was chosen over the one that shoves the neighbours aside: he
-     types four digits without looking, and a target that shifts under his thumb
-     costs him the fare.
+     NOTHING MOVES. No key and no chip changes where it sits — only its opacity
+     and its distance from the eye. That is the whole reason this treatment was
+     chosen over the one that shoves the neighbours aside: he types four digits
+     without looking, and a target that shifts under his thumb costs him the
+     fare.
 
      Armed by `is-busy` on the tray the pad and the chips share, because this is
      entirely about the OTHER keys, and the chips are a sibling of the keypad
@@ -1540,15 +1572,31 @@
      once none is, so a fare typed at speed does not strobe the pad between
      digits.
 
-     PERF — this was the expensive one, and it is worth being exact about why.
-     `filter: blur()` re-rasterises the element on EVERY frame it changes, and
-     here that would be eleven keys and four chips at once. So `filter` is
-     deliberately absent from both transition lists: the blur STEPS, arriving
-     once on press and leaving once on release. The dim and the fall-back still
-     ease, on opacity and transform, and the eye reads the ramp off those. If
-     the driver's phone ever drops frames on this, the documented retreat is to
-     drop the blur and keep the dim, which holds most of the depth for none of
-     the raster.
+     THE BLUR IS GONE, DELIBERATELY, 2026-07-28. It was not lost in a refactor;
+     do not put it back. `filter: blur()` used to sit on both rules below,
+     stepping on and off with `is-busy`, and it cost a fresh raster plus a GPU
+     blur pass on ELEVEN keys and FOUR chips inside the frame of the tap. On the
+     driver's iPhone X — an A11 with 3GB, a 2017 part — that was the single most
+     expensive thing the keypad did, and he reported the pad dropping frames in
+     normal use. `KEYPAD_3D_PLAN.md` → Performance rules predicted this exact
+     failure and named this exact retreat in advance ("drop the blur, keep the
+     dim"); that plan's Phase 4 then declined to take it on the strength of
+     ~60fps in DESKTOP Chrome, which was never capable of measuring the phone.
+     The device pass overruled it.
+
+     Readability settled the argument independently. At pop 4.5 the blur was
+     2.475px on a key ~54pt across, and he types the four digits by feel and
+     then GLANCES DOWN to confirm — the glance was landing on a pad whose other
+     eleven digits were illegible. The dim and the recede say "not this one"
+     just as plainly and stay readable while they say it.
+
+     `saturate(0.85)` went with the blur rather than surviving alone: same
+     `filter` property, same raster pass, so keeping it would have kept the
+     whole cost for the slightest of the cues.
+
+     What is left is compositor-only — `opacity` and `transform`, the pair the
+     GPU moves without repainting a pixel. Both still ease, off the transition
+     lists on the key and the chip, and the eye reads the ramp off those.
 
      Console only, by construction: the selector is anchored on `.console-tray`,
      which the two compact pads never sit inside. They are opened deliberately
@@ -1562,7 +1610,6 @@
      thumb pressing it. The mockup has no `:active` treatment at all, so it
      never had to answer this. */
   .console-tray.is-busy .keypad-key:not(.is-lit):not(:active) {
-    filter: blur(calc(var(--keypad-pop) * 0.55px)) saturate(0.85);
     opacity: 0.84;
     /* perspective() first here too: the recede has to fall back square on each
        key's own centre, not lean towards the middle of the pad. */
@@ -1572,7 +1619,6 @@
   /* The chips go the same way, more gently — they are flat to begin with and
      they are not what he is aiming at. */
   .console-tray.is-busy .qf-chip:not(:active) {
-    filter: blur(calc(var(--keypad-pop) * 0.45px)) saturate(0.85);
     opacity: 0.86;
     transform: scale(calc(1 - var(--keypad-pop) * 0.01));
   }
@@ -2104,6 +2150,22 @@
     text-transform: uppercase;
     cursor: pointer;
   }
+  /* No `will-change: transform` here, deliberately (removed 2026-07-28 with the
+     rest of the device-pass compositing audit). It was a PERMANENT hint on
+     EVERY card in the list — one retained texture per fare, a day's worth of
+     them, all held for as long as the trips sheet is open, and all of them
+     inside a scrolling container that then has to move each one separately per
+     scroll frame. Exactly one card is ever dragged, and dragging one is rare.
+     The drag itself does not need the hint: `TripList` only starts writing
+     transforms after TAP_SLOP is exceeded, which leaves the compositor a frame
+     of slack to promote in, and the browser promotes for the duration of a
+     transform transition with or without the hint — `will-change` only
+     pre-promotes.
+
+     If the on-device pass reports that a swipe now catches on its first frame,
+     the fix is to add the hint for the duration of the gesture only (set it on
+     pointerdown, clear it on pointerup, alongside the transforms `TripList`
+     already writes) — NOT to put a permanent hint back on every row. */
   .swipe-surface {
     position: relative;
     z-index: 1;
@@ -2113,7 +2175,6 @@
     font-family: inherit;
     cursor: pointer;
     transition: transform var(--duration-base) var(--ease-standard);
-    will-change: transform;
     touch-action: pan-y;
   }
   .swipe-track.is-open .swipe-surface {
@@ -2489,27 +2550,27 @@
 
   /* The keypad launch is motion, so it goes. With transitions killed above it
      would otherwise snap the key 4.5 pops out of the pad in a single frame,
-     which is the jolt this setting exists to prevent. The flood and the halo
-     stay, and under this setting they carry the whole press on their own; the
-     190ms hold stays too, being dwell rather than motion. Unlayered, so it
-     beats the launch rules in `@layer components`. */
+     which is the jolt this setting exists to prevent. The flood stays, and under
+     this setting it carries the whole press on its own; the 190ms hold stays
+     too, being dwell rather than motion. Unlayered, so it beats the launch rules
+     in `@layer components`. */
   .keypad-key.is-lit,
   .keypad-key:active,
-  .keypad-key.is-lit::before,
-  .keypad-key:active::before,
   .keypad-key.is-lit .keypad-digit,
   .keypad-key:active .keypad-digit {
     transform: none;
   }
 
-  /* Rack focus goes with it. The blur is the part that would otherwise simply
-     sit there, since the guard above only kills transitions and the blur was
-     never in one — it would clamp on and off in a single frame. So the pad
-     stays sharp, level and fully lit, and the flood and the halo carry the
-     press on their own, exactly as they did before any of this. */
+  /* Rack focus goes with it: the pad stays level and fully lit, and the flood
+     carries the press on its own, exactly as it did before any of this. Only
+     `transform` and `opacity` need resetting now. There used to be a `filter:
+     none` here as well, because the blur was never in a transition and so the
+     blanket guard above could not touch it — it would have clamped on and off
+     in a single frame, which is the one thing this setting exists to prevent.
+     That blur is gone from the layered rule (2026-07-28), so the reset has
+     nothing left to reset. */
   .console-tray.is-busy .keypad-key:not(.is-lit):not(:active),
   .console-tray.is-busy .qf-chip:not(:active) {
-    filter: none;
     transform: none;
     opacity: 1;
   }

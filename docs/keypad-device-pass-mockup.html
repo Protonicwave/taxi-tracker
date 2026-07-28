@@ -1,0 +1,1050 @@
+<title>Keypad device pass — what the iPhone X shows, and the fix</title>
+<style>
+  /* ============================================================
+     Taxi Tracker — the KEYPAD DEVICE PASS.
+
+     Companion to KEYPAD_3D_DEVICE_PASS_PLAN.md. The 3D keypad (PR #24,
+     merged) renders wrong and slowly on the driver's iPhone X. The photo is
+     `issue.png` in the repo root: a hard-edged pale SQUARE and a solid dark
+     DISC around the pressed key, on a pad whose other eleven keys are blurred
+     past legibility.
+
+     This page puts the defect and the proposed fix side by side, in an
+     iPhone X-accurate frame, so the argument can be looked at rather than
+     read.
+
+     ── HOW IT IS BUILT, because it decides what it can prove ──
+     Both phones are generated from ONE template string in the script below.
+     They receive identical markup, identical state and identical JS. The only
+     difference between them is which CSS block applies (`.now` vs `.fix`).
+     That is deliberate: if the panes differed in any other way, a difference
+     between them would prove nothing.
+
+     ── WHAT IS REAL AND WHAT IS SIMULATED ──
+     REAL and measurable in this browser:
+       · the geometry — every transform, scale and perspective is the shipped
+         CSS, lifted from app/src/styles/index.css, so the magnification
+         arithmetic in the readout is computed from the same numbers the phone
+         runs;
+       · the frame-rate test — the Stress button really does type at speed and
+         really does count dropped frames, and the load multiplier really does
+         multiply the raster work. Blur on vs blur off is an honest comparison
+         on whatever machine you are reading this on.
+     SIMULATED, and labelled as such wherever it appears:
+       · the square and the disc. Desktop browsers re-rasterise a promoted
+         layer when it is scaled; iOS Safari stretches the existing texture.
+         So the artifact CANNOT be reproduced here. It is DRAWN, from the
+         photo, and gated on the magnification factor the hypothesis blames.
+         That means this page ENCODES the hypothesis — it does not test it.
+         The phone is the only arbiter. Phase 4 of the plan is where that
+         happens.
+
+     Colours, shadows, radii and easings lifted verbatim from
+     app/src/styles/index.css (light + dark blocks), as every mockup here is.
+     ============================================================ */
+
+  :root{
+    color-scheme: light;
+    --bg:#E7E5E0; --bg-2:#F3F2EE;
+    --panel:#FFFFFF; --panel-2:#F4F3F0; --panel-3:#EFEDE8;
+    --line:#ECEAE4;
+    --ink:#1E1B16; --ink-2:#615D54; --muted:#A8A499;
+    --amber:#D99400; --amber-soft:#FBEECB;
+    --teal:#1F9488; --green:#1E9A60; --red:#DA5A44;
+    --heat-ink:#FFFFFF;
+    --qf-on-pound:rgba(255,255,255,.6);
+    --frame:#121115;
+
+    --key-a:#FFFFFF; --key-b:#F5F3EE;
+    --key-top:rgba(255,255,255,.95);
+    --shadow-key:0 3px 6px -1px rgba(30,28,20,.14), 0 1px 2px rgba(30,28,20,.08);
+    --shadow-tray:inset 0 1px 3px rgba(30,28,20,.07), inset 0 -1px 0 rgba(255,255,255,.5);
+    --key-c:#E5E0D3;
+    --gloss:rgba(255,255,255,.92);
+    --rim:rgba(30,28,20,.18);
+    --cast:rgba(30,28,20,.42);
+
+    --e1:0 1px 2px rgba(30,28,20,.04), 0 2px 8px -3px rgba(30,28,20,.08);
+    --e2:0 2px 4px rgba(30,28,20,.05), 0 12px 26px -12px rgba(30,28,20,.16);
+    --e3:0 26px 60px -24px rgba(30,28,20,.30), 0 10px 26px -16px rgba(30,28,20,.20);
+    --shadow-hero:0 2px 4px rgba(30,28,20,.05), 0 18px 36px -16px rgba(217,148,0,.22);
+    --hero-a:#FFFFFF; --hero-b:#FFFCF4;
+
+    --fast:120ms; --base:220ms;
+    --ease:cubic-bezier(.22,.61,.36,1);
+    --spring:cubic-bezier(.34,1.56,.5,1);
+
+    --acc:var(--amber);
+    --pop:4.5;              /* the shipped, signed-off value */
+    --bake:1.45;            /* the halo bake factor the FIX pane assumes = 1 + 4.5*.1 */
+  }
+
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --bg:#0E0B07; --bg-2:#1A1610;
+    --panel:#1F1B14; --panel-2:#16120B; --panel-3:#2A2519;
+    --line:#332C20;
+    --ink:#F4EFE3; --ink-2:#BFB5A2; --muted:#7E7563;
+    --amber:#FFAE1F; --amber-soft:#33270D;
+    --teal:#3BC7B7; --green:#3ED98A; --red:#FF7E66;
+    --heat-ink:#1A1409;
+    --qf-on-pound:rgba(26,20,9,.6);
+    --key-a:#302A20; --key-b:#221D15;
+    --key-top:rgba(255,255,255,.08);
+    --shadow-key:0 3px 6px -1px rgba(0,0,0,.5), 0 1px 2px rgba(0,0,0,.35);
+    --shadow-tray:inset 0 2px 5px rgba(0,0,0,.5), inset 0 -1px 0 rgba(255,255,255,.04);
+    --key-c:#15110B;
+    --gloss:rgba(255,255,255,.14);
+    --rim:rgba(0,0,0,.6);
+    --cast:rgba(0,0,0,.78);
+    --e1:0 1px 2px rgba(0,0,0,.35), 0 2px 8px -3px rgba(0,0,0,.5);
+    --e2:0 2px 4px rgba(0,0,0,.4), 0 12px 26px -12px rgba(0,0,0,.65);
+    --e3:0 26px 60px -24px rgba(0,0,0,.75), 0 10px 26px -16px rgba(0,0,0,.55);
+    --shadow-hero:0 2px 4px rgba(0,0,0,.4), 0 18px 44px -16px rgba(255,174,31,.2);
+    --hero-a:#2B220F; --hero-b:#1C170C;
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(130% 80% at 50% -8%, var(--bg-2), var(--bg) 62%);
+    color:var(--ink); min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+    padding:34px 16px 90px;
+    transition:background var(--base) var(--ease), color var(--base) var(--ease);
+  }
+  .mono{font-family:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+
+  /* ---------- intro ---------- */
+  .intro{max-width:660px;margin:0 auto;text-align:center}
+  .badge{display:inline-flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--red);font-weight:800;background:color-mix(in srgb,var(--red) 14%,transparent);padding:6px 13px;border-radius:100px}
+  .intro h1{font-size:27px;margin:15px 0 7px;letter-spacing:-.022em;text-wrap:balance;font-weight:750}
+  .intro p{margin:0 auto;max-width:580px;color:var(--ink-2);font-size:13.5px;line-height:1.65}
+  .intro p b{color:var(--ink)}
+
+  /* ---------- the honesty panel: first thing, on purpose ---------- */
+  .honest{max-width:660px;margin:22px auto 0;border-radius:16px;padding:15px 19px;
+    background:color-mix(in srgb,var(--red) 5%,var(--panel));
+    border:1px solid color-mix(in srgb,var(--red) 26%,var(--line));box-shadow:var(--e1)}
+  .honest h3{margin:0 0 8px;font-size:12.5px;font-weight:800;color:var(--red);letter-spacing:-.01em}
+  .honest p{margin:0 0 7px;font-size:12.5px;line-height:1.6;color:var(--ink-2)}
+  .honest p:last-child{margin-bottom:0}
+  .honest b{color:var(--ink)}
+
+  /* ---------- controls ---------- */
+  .dial{display:flex;align-items:center;gap:12px;justify-content:center;margin:22px auto 0;
+    background:var(--panel);border:1px solid var(--line);border-radius:100px;padding:10px 20px;
+    box-shadow:var(--e1);width:max-content;max-width:100%;flex-wrap:wrap}
+  .dial label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:var(--muted)}
+  .dial input[type=range]{width:190px;accent-color:var(--acc)}
+  .dial output{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;font-weight:750;
+    color:var(--acc);min-width:46px;text-align:right}
+  .go{border:0;background:var(--acc);color:var(--heat-ink);font:inherit;font-size:12px;font-weight:780;
+    padding:9px 16px;border-radius:100px;cursor:pointer;
+    box-shadow:0 8px 18px -8px color-mix(in srgb,var(--acc) 70%,transparent)}
+  .go.alt{background:var(--panel-2);color:var(--ink-2);box-shadow:none;border:1px solid var(--line)}
+
+  .bar{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin:12px auto 0;max-width:900px}
+  .grp{display:inline-flex;gap:3px;align-items:center;background:var(--panel-2);border:1px solid var(--line);
+    border-radius:100px;padding:3px}
+  .grp>span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:var(--muted);padding:0 4px 0 10px}
+  .grp button{border:0;background:transparent;font:inherit;font-size:12px;font-weight:750;color:var(--ink-2);
+    padding:7px 13px;border-radius:100px;cursor:pointer;transition:all var(--fast) var(--ease)}
+  .grp button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:var(--e1)}
+  .hint{text-align:center;font-size:12px;color:var(--muted);margin:13px auto 0;font-weight:650;max-width:680px;line-height:1.6}
+  .hint b{color:var(--ink-2)}
+
+  /* ---------- stage ---------- */
+  .stage{display:flex;gap:34px;justify-content:center;align-items:flex-start;flex-wrap:wrap;margin:28px auto 0}
+  .pane{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:12px}
+  .panehead{text-align:center;max-width:399px}
+  .panetag{display:inline-flex;align-items:center;gap:7px;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+    font-weight:850;padding:5px 12px;border-radius:100px}
+  .now .panetag{color:var(--red);background:color-mix(in srgb,var(--red) 13%,transparent)}
+  .fix .panetag{color:var(--green);background:color-mix(in srgb,var(--green) 13%,transparent)}
+  .panehead p{margin:8px 0 0;font-size:12px;line-height:1.55;color:var(--ink-2)}
+  .panehead p b{color:var(--ink)}
+
+  /* the magnification readout — the number the whole diagnosis turns on */
+  .mag{display:flex;gap:0;align-items:stretch;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    background:var(--panel);box-shadow:var(--e1);width:100%;max-width:399px}
+  .mag div{flex:1;padding:8px 6px;text-align:center;border-right:1px solid var(--line)}
+  .mag div:last-child{border-right:0}
+  .mag dt{font-size:9px;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:var(--muted);margin:0}
+  .mag dd{margin:3px 0 0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;font-weight:750;color:var(--ink)}
+  .mag dd.warn{color:var(--red)}
+  .mag dd.good{color:var(--green)}
+
+  /* ============================================================
+     THE PHONE — an actual iPhone X, not a generic rectangle.
+     Logical viewport 375 × 812 CSS px at devicePixelRatio 3 (1125 × 2436
+     device px, which is what issue.png is). Safe areas 44px top / 34px
+     bottom. Notch 209 × 30. Corner radius 39.
+     ============================================================ */
+  .phone{width:399px;background:var(--frame);border-radius:52px;padding:12px;
+    box-shadow:var(--e3);position:relative}
+  .phone::before{content:"";position:absolute;inset:5px;border-radius:48px;
+    border:1px solid rgba(255,255,255,.06);pointer-events:none}
+  .screen{width:375px;height:812px;background:var(--bg);border-radius:39px;overflow:hidden;
+    position:relative;display:flex;flex-direction:column}
+  .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:209px;height:30px;
+    background:var(--frame);border-radius:0 0 19px 19px;z-index:40}
+  /* the real 44px top safe area, not a guess */
+  .statusbar{height:44px;flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;
+    padding:0 27px;font-size:14px;font-weight:650;letter-spacing:-.01em}
+  .statusbar .r{display:flex;gap:6px;align-items:flex-end;font-size:12px}
+  /* signal / wifi / battery drawn rather than set in glyphs — the unicode
+     approximations render differently on every platform and looked broken. */
+  .sig{display:flex;gap:2px;align-items:flex-end;height:11px}
+  .sig i{width:3px;border-radius:1px;background:var(--ink);display:block}
+  .sig i:nth-child(1){height:4px}
+  .sig i:nth-child(2){height:6px}
+  .sig i:nth-child(3){height:8.5px}
+  .sig i:nth-child(4){height:11px;opacity:.35}
+  .wifi{display:block;color:var(--ink);line-height:0}
+  .batt{width:23px;height:11.5px;border-radius:3px;border:1.2px solid var(--ink);opacity:.9;position:relative;display:block}
+  .batt::before{content:"";position:absolute;inset:1.5px;width:70%;border-radius:1.5px;background:var(--ink)}
+  .batt::after{content:"";position:absolute;right:-3px;top:3.5px;width:1.6px;height:4px;border-radius:0 2px 2px 0;background:var(--ink);opacity:.5}
+  .homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;
+    border-radius:100px;background:var(--ink);opacity:.85;z-index:41}
+
+  .app{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 13px 34px}
+  .apphead{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 7px;flex:0 0 auto}
+  .apphead .date{font-size:15px;font-weight:700;letter-spacing:-.015em}
+  .apphead .date small{display:block;font-size:11px;color:var(--muted);font-weight:600;margin-top:1px}
+  .hgroup{display:flex;align-items:center;gap:6px}
+  .sync{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:750;color:var(--green);
+    background:color-mix(in srgb,var(--green) 12%,transparent);padding:5px 10px;border-radius:100px}
+  .sync .dot{width:6px;height:6px;border-radius:50%;background:var(--green)}
+  .gear{width:32px;height:32px;border-radius:50%;border:0;background:transparent;color:var(--muted);
+    display:grid;place-items:center;font-size:16px;cursor:pointer}
+
+  .meter{flex:0 0 auto;position:relative;overflow:hidden;border-radius:22px;padding:11px 20px 10px;text-align:center;
+    background:linear-gradient(165deg,var(--hero-a) 0%,var(--hero-b) 100%);
+    border:1px solid color-mix(in srgb,var(--acc) 16%, var(--line));box-shadow:var(--shadow-hero)}
+  .meter .lbl{margin:0;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--acc);font-weight:800}
+  .meter .big{font-size:38px;font-weight:700;line-height:1.05;color:var(--acc);margin-top:3px;letter-spacing:-.015em}
+  .meter .big .p{font-size:20px;color:color-mix(in srgb,var(--acc) 58%,var(--muted));margin-right:2px}
+  .meter .trips{margin-top:4px;font-size:11px;font-weight:750;color:var(--ink-2)}
+
+  .console{flex:1;display:flex;flex-direction:column;min-height:0;margin-top:8px;
+    background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:12px 14px 15px;box-shadow:var(--e2)}
+  .seg{display:flex;gap:4px;background:var(--panel-2);border-radius:100px;padding:4px;flex:0 0 auto}
+  .seg button{flex:1;border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:750;color:var(--ink-2);
+    padding:8px 6px;border-radius:100px;cursor:pointer;transition:all var(--fast) var(--ease)}
+  .seg button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:var(--e1)}
+
+  .amt-wrap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:10px 0 4px;flex:0 0 auto}
+  .amt{grid-column:2;min-height:52px;text-align:center;font-size:44px;font-weight:600;letter-spacing:-.01em;
+    color:var(--ink);line-height:1.18}
+  .amt.empty{color:var(--muted)}
+  .amt .cur{font-size:30px;color:var(--muted)}
+  .amt .sep,.amt .pence{font-size:26px;color:var(--muted)}
+  .amt .sep{margin:0 1px;vertical-align:.24em}
+  .amt .pence{vertical-align:.52em;letter-spacing:0}
+  .amt-rule{height:3px;width:40px;margin:0 auto 10px;border-radius:100px;background:var(--line);flex:0 0 auto;
+    transition:background var(--base) var(--ease),width var(--base) var(--ease)}
+  .amt-rule.on{width:72px;background:var(--acc)}
+  .pay-zone{grid-column:3;justify-self:end;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .pay-seg{display:inline-flex;gap:3px;background:var(--panel-2);border-radius:100px;padding:3px}
+  .pay-seg-btn{border:0;background:transparent;font:inherit;font-size:15px;line-height:1;cursor:pointer;
+    width:34px;height:30px;border-radius:100px;display:grid;place-items:center;
+    filter:grayscale(.45) opacity(.5);transition:all var(--fast) var(--ease)}
+  .pay-seg-btn[aria-pressed="true"]{background:var(--panel);filter:none;box-shadow:0 1px 2px rgba(30,28,20,.12)}
+  .pay-cap{font-size:9.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+
+  /* ---------- the card-machine tray ---------- */
+  .tray{position:relative;flex:1;display:flex;gap:10px;min-height:250px;
+    border-radius:18px;padding:11px;background:var(--panel-2);box-shadow:var(--shadow-tray)}
+  .tray::after{content:"";position:absolute;inset:0;border-radius:18px;background:var(--cast);
+    opacity:0;z-index:0;pointer-events:none;transition:opacity var(--base) var(--ease);will-change:opacity}
+  .tray.busy::after{opacity:.12}
+  .digits{position:relative;z-index:1;flex:1;display:grid;
+    grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:9px}
+
+  /* the load multiplier's clones: really rendered, really rasterised, all but
+     invisible. This is what makes the stress test an honest measurement of the
+     blur's cost rather than a guess about it. */
+  .loadbox{position:absolute;inset:11px;z-index:0;opacity:.02;pointer-events:none;
+    display:flex;flex-direction:column;gap:9px}
+  .loadbox .digits{flex:1}
+
+  /* ---- the key at rest: identical in BOTH panes ---- */
+  .k{
+    position:relative;display:grid;place-items:center;border:0;border-radius:50%;
+    font-family:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+    font-variant-numeric:tabular-nums;font-size:22px;font-weight:650;
+    color:var(--ink);cursor:pointer;--flood:var(--acc);transform-origin:50% 50%;
+    background:
+      radial-gradient(42% 34% at 50% 14%, var(--gloss), transparent 72%),
+      radial-gradient(118% 118% at 50% 4%,
+        color-mix(in srgb,var(--key-a) 80%,white) 10%, var(--key-b) 60%, var(--key-c) 100%);
+    box-shadow:
+      inset 0 1.5px 0 var(--key-top),
+      inset 0 -5px 8px -4px var(--rim),
+      var(--shadow-key);
+    transition:transform 260ms var(--spring), opacity 200ms var(--ease), color var(--fast) var(--ease);
+  }
+  .k.bk{
+    --flood:var(--red);color:var(--red);font-size:20px;
+    background:
+      radial-gradient(42% 34% at 50% 14%, var(--gloss), transparent 72%),
+      radial-gradient(118% 118% at 50% 4%,
+        color-mix(in srgb,var(--red) 7%, color-mix(in srgb,var(--key-a) 80%,white)) 10%,
+        color-mix(in srgb,var(--red) 11%,var(--key-b)) 60%,
+        color-mix(in srgb,var(--red) 15%,var(--key-c)) 100%);
+    box-shadow:
+      inset 0 1.5px 0 var(--key-top),
+      inset 0 0 0 1px color-mix(in srgb,var(--red) 22%,transparent),
+      inset 0 -5px 8px -4px var(--rim),
+      var(--shadow-key);
+  }
+  .k::after{
+    content:"";position:absolute;inset:0;border-radius:50%;z-index:1;pointer-events:none;
+    background:
+      radial-gradient(42% 34% at 50% 14%, rgba(255,255,255,.6), transparent 72%),
+      radial-gradient(118% 118% at 50% 4%,
+        color-mix(in srgb,var(--flood) 72%,white) 10%,
+        var(--flood) 60%,
+        color-mix(in srgb,var(--flood) 74%,black) 100%);
+    opacity:0;transition:opacity 140ms var(--ease);
+  }
+  .k.lit::after{opacity:1}
+  .d{display:block;position:relative;z-index:2;transition:transform 260ms var(--spring)}
+  .k.lit .d{transform:scale(calc(1 + var(--pop) * .07))}
+  /* THE LAUNCH — identical in both panes. This is the design and it is not
+     what is wrong. perspective() first, so each key's vanishing point is its
+     own centre. */
+  .k.lit{
+    transform:perspective(560px) translateZ(calc(var(--pop) * 30px))
+      translateY(calc(var(--pop) * -4px)) scale(calc(1 + var(--pop) * .05));
+    color:var(--heat-ink);z-index:5;
+  }
+
+  /* ============================================================
+     PANE "NOW" — exactly what is on main today (index.css :1265-:1390,
+     :1564-:1578). Three things here are the diagnosis:
+       1 the halo is painted at REST size and stretched to 1.45× of its own
+         on top of the parent's 1.62× — 2.34× total at pop 4.5;
+       2 will-change pins twelve keys × three layers into permanent
+         composited layers, so Safari never re-rasterises at the settled scale;
+       3 backface-visibility does the same again.
+     ============================================================ */
+  .now .k{will-change:transform;backface-visibility:hidden}
+  /* Gated on body.halo — see "THE HALO LAYER" below. Without that class the
+     pseudo-element is not generated at all, in either pane. */
+  body.halo .now .k::before{
+    content:"";position:absolute;inset:0;border-radius:50%;z-index:0;pointer-events:none;
+    box-shadow:
+      0 0 0 5px color-mix(in srgb,var(--flood) 26%,transparent),
+      0 10px 18px -6px color-mix(in srgb,var(--flood) 55%,transparent),
+      0 14px 21px -7px var(--cast);
+    opacity:0;transform:scale(.8);
+    transition:opacity 220ms var(--ease), transform 260ms var(--spring);
+    will-change:opacity,transform;
+  }
+  body.halo .now .k.lit::before{
+    opacity:1;
+    transform:scale(calc(1 + var(--pop) * .10)) translateY(calc(var(--pop) * 2.5px));
+  }
+  .now .digits.busy .k:not(.lit){
+    filter:blur(calc(var(--pop) * .55px)) saturate(.85);
+    opacity:.84;
+    transform:perspective(560px) translateZ(calc(var(--pop) * -6px)) scale(calc(1 - var(--pop) * .012));
+  }
+  .now .qf-col.busy .qf{
+    filter:blur(calc(var(--pop) * .45px)) saturate(.85);
+    opacity:.86;transform:scale(calc(1 - var(--pop) * .01));
+  }
+
+  /* ============================================================
+     PANE "FIX" — Phase 1 + Phase 2 of KEYPAD_3D_DEVICE_PASS_PLAN.md.
+
+     Phase 1 — the halo is BAKED AT ITS POPPED SIZE and scaled DOWN at rest.
+     Every shadow length below is the shipped one multiplied by --bake (1.45,
+     the halo's old growth at the signed-off pop 4.5). Lit lands at scale(1):
+     the layer is never magnified beyond the size it was painted at.
+     Minification never hardens an edge or exposes a backing store; only
+     magnification does. The "shadow grows and slides as the ball leaves the
+     tray" cue survives untouched, because the PARENT's launch still grows it.
+
+     NOTE, and it matters for the real patch: these are literals here, and in
+     the app they must be literals too — the perf rule forbidding calc() on
+     the pop token is unchanged. That is why --bake is a fixed 1.45 and not
+     derived from the dial: push the dial past 4.5 and the readout above the
+     phone goes red, because the bake no longer covers the pop. That is the
+     invariant made visible, not a bug in the mockup.
+
+     Also gone: will-change and backface-visibility. Thirty-six permanently
+     retained textures is a cost on a 3GB device, and pinning is precisely
+     what stops Safari re-rasterising at the settled scale.
+
+     Phase 2 — the rack-focus blur is DELETED. The dim and the recede stay
+     (compositor-only, free). This is the retreat KEYPAD_3D_PLAN.md documented
+     and declined to take on desktop-Chrome evidence.
+     ============================================================ */
+  body.halo .fix .k::before{
+    content:"";position:absolute;inset:0;border-radius:50%;z-index:0;pointer-events:none;
+    box-shadow:
+      0 0 0 7.25px color-mix(in srgb,var(--flood) 26%,transparent),
+      0 14.5px 26.1px -8.7px color-mix(in srgb,var(--flood) 55%,transparent),
+      0 20.3px 30.45px -10.15px var(--cast);
+    opacity:0;
+    transform:scale(calc(.8 / var(--bake)));
+    transition:opacity 220ms var(--ease), transform 260ms var(--spring);
+  }
+  body.halo .fix .k.lit::before{
+    opacity:1;
+    transform:scale(1) translateY(calc(var(--pop) * 2.5px));
+  }
+
+  /* ============================================================
+     THE HALO LAYER — off by default, on the user's call.
+
+     Asked for in three steps: drop the accent ring, then the accent glow, then
+     the cast shadow. What is left is what you see by default — the key floods
+     and launches, and NOTHING else happens. "It should just pop out."
+
+     With all three gone the ::before layer carries nothing, so it is not
+     generated at all. That is the honest implementation, and it has a
+     consequence this page has to be straight about:
+
+       THE LAYER THIS PAGE'S DIAGNOSIS IS ABOUT IS THE ONE THAT WAS JUST
+       DELETED. The 2.34× magnification, the stretched texture, the hard disc
+       and the square in issue.png are all about ::before. Remove it and there
+       is nothing left to stretch at 2.34× — everything still in the key (the
+       flood layer, the dome's own shadows) is magnified by the launch's 1.61×
+       and no more.
+
+     So the toggle stays, defaulting OFF. Turned ON it restores the halo exactly
+     as PR #24 shipped it, which is the only way this page can still show the
+     defect it was built to show. Two different questions, and they should not
+     be allowed to blur into one:
+       · what the pressed key should LOOK like — the user is deciding that here,
+         and has decided;
+       · whether the app RENDERS it correctly on an iPhone X — still open, still
+         Phase 4, and still needing the halo present to be demonstrated.
+
+     NOTE FOR WHOEVER WRITES THE REAL PATCH: this is a DESIGN change and it is
+     NOT in any phase of KEYPAD_3D_DEVICE_PASS_PLAN.md. KEYPAD_3D_PLAN.md lists
+     the accent halo as non-negotiable ("the one ring a fingertip cannot
+     cover"), inherited from FARE_READABILITY_PLAN.md / PR #22, on the reasoning
+     that at cradle distance his thumb covers the key itself, so the halo was
+     the part of the feedback that survived. The user has now called for it to
+     go anyway, twice, and that is their call to make — but it reopens that
+     decision rather than following from the rendering fix. If it ships, both
+     plans need updating to say so, and the cradle test in Phase 4 has to ask
+     whether the press still reads at arm's length WITHOUT it.
+     ============================================================ */
+  .fix .digits.busy .k:not(.lit){
+    opacity:.84;
+    transform:perspective(560px) translateZ(calc(var(--pop) * -6px)) scale(calc(1 - var(--pop) * .012));
+  }
+  .fix .qf-col.busy .qf{opacity:.86;transform:scale(calc(1 - var(--pop) * .01))}
+
+  /* The Phase 1 "if it does not work" ladder, step 1: the halo keeps no
+     transform of its own at all and takes all its growth from the parent.
+     Costs the slide; removes one whole multiplication. */
+  body.ladder .fix .k::before{transform:scale(1)}
+  body.ladder .fix .k.lit::before{transform:scale(1)}
+
+  /* ============================================================
+     THE ARTIFACT — SIMULATED. Read the header comment before trusting this.
+
+     Drawn from issue.png, not reproduced: a pale hard-edged square at ~3.5×
+     the key, and a dark hard disc at ~2.75×, both centred on the pressed key.
+     Gated on the magnification factor the hypothesis blames — --mag is
+     written onto each pane by the script, and the wash only appears above the
+     threshold. So it appears in NOW at pop 4.5 (2.34×) and not in FIX (1.62×)
+     BECAUSE THAT IS WHAT THE HYPOTHESIS SAYS, which is an argument, not
+     evidence. Turn the dial down in the NOW pane and it fades too — which is
+     exactly why "just lower the pop" is a documented non-fix: it hides the
+     artifact below the visible threshold and leaves it for the next device.
+     ============================================================ */
+  /* `inset:0` and not a translated point: the children's percentages have to
+     resolve against the KEY's box, and an absolutely-positioned span with no
+     box gives them nothing to resolve against. */
+  .ghost{position:absolute;inset:0;pointer-events:none;z-index:4;opacity:0;
+    transition:opacity 90ms linear}
+  .ghost i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block}
+  /* Disc first, square over it — that is the stacking in the photograph.
+
+     SIZING, measured off issue.png rather than guessed. In that capture a
+     resting key is ~120px, the popped key ~260px, the dark disc ~405px and
+     the pale square ~425px. So against the POPPED key the disc is 1.55× and
+     the square 1.63×. These percentages resolve against the key's RESTING box
+     and are then magnified by the launch along with everything else inside
+     the key — which is exactly the 1.61× the key itself takes — so the
+     percentage IS the ratio-to-popped-key. 155% and 165%, not 275% and 350%. */
+  .ghost .disc{width:155%;aspect-ratio:1;border-radius:50%;background:var(--cast);opacity:.85}
+  .ghost .sq{width:165%;aspect-ratio:1;background:color-mix(in srgb,var(--flood) 16%,transparent)}
+  body.sim .k.lit .ghost{opacity:var(--ghost-a,0)}
+
+  /* ---------- quick fares ---------- */
+  .qf-col{position:relative;z-index:1;display:flex;flex:0 0 26%;min-width:0;flex-direction:column;gap:8px;
+    padding-left:10px;border-left:1px solid var(--line)}
+  .qf{flex:1;min-height:0;border:0;border-radius:100px;padding:0 4px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;
+    font-size:16px;font-weight:750;color:var(--amber);background:var(--amber-soft);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--amber) 22%,transparent);cursor:pointer;
+    transition:transform 260ms var(--ease),opacity 200ms var(--ease),
+               background var(--fast) var(--ease),box-shadow var(--fast) var(--ease),color var(--fast) var(--ease)}
+  .qf .pnd{color:color-mix(in srgb,var(--amber) 55%,var(--muted));font-size:12px;margin-right:1px}
+  .qf.on{background:var(--acc);color:var(--heat-ink)}
+
+  .add{margin-top:10px;flex:0 0 auto;border:0;border-radius:16px;padding:15px;font:inherit;font-size:15px;font-weight:780;
+    background:var(--acc);color:var(--heat-ink);cursor:pointer;
+    box-shadow:0 10px 22px -10px color-mix(in srgb,var(--acc) 70%,transparent)}
+  .add:disabled{background:var(--panel-3);color:var(--muted);box-shadow:none;cursor:default}
+
+  /* ---------- per-pane instruments ---------- */
+  .inst{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;width:100%;max-width:399px}
+  .fps{display:inline-flex;align-items:center;padding:7px 13px;border-radius:100px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;font-weight:750;
+    background:var(--panel-2);border:1px solid var(--line);color:var(--ink-2);min-width:76px;justify-content:center}
+  .fps.bad{color:var(--red);border-color:color-mix(in srgb,var(--red) 35%,var(--line))}
+  .fps.ok{color:var(--green)}
+  .result{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;font-weight:700;color:var(--ink-2);
+    background:var(--panel-2);border:1px solid var(--line);border-radius:100px;padding:7px 13px;min-width:150px;text-align:center}
+
+  /* ---------- spec ---------- */
+  .spec{max-width:900px;margin:40px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+  .spec section{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:17px 19px;box-shadow:var(--e1)}
+  .spec h3{margin:0 0 10px;font-size:13px;font-weight:790;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+  .spec h3 i{width:20px;height:20px;border-radius:7px;display:grid;place-items:center;font-style:normal;
+    font-size:10.5px;font-weight:850;background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)}
+  .spec p{margin:0 0 9px;font-size:12.5px;line-height:1.62;color:var(--ink-2)}
+  .spec p:last-child{margin-bottom:0}
+  .spec b{color:var(--ink)}
+  .spec ul{margin:0;padding-left:17px;font-size:12.5px;line-height:1.62;color:var(--ink-2)}
+  .spec li{margin-bottom:7px}
+  .spec li:last-child{margin-bottom:0}
+  .spec code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;
+    background:var(--panel-2);padding:1px 5px;border-radius:5px;color:var(--ink)}
+  .spec table{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}
+  .spec td{padding:5px 0;border-bottom:1px solid var(--line);color:var(--ink-2)}
+  .spec tr:last-child td{border-bottom:0;font-weight:800;color:var(--ink)}
+  .spec td:last-child{text-align:right;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:750;color:var(--ink)}
+  .warn{border-color:color-mix(in srgb,var(--red) 30%,var(--line)) !important;
+    background:color-mix(in srgb,var(--red) 5%,var(--panel)) !important}
+  .warn h3 i{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
+  .good{border-color:color-mix(in srgb,var(--green) 30%,var(--line)) !important;
+    background:color-mix(in srgb,var(--green) 5%,var(--panel)) !important}
+  .good h3 i{background:color-mix(in srgb,var(--green) 15%,transparent);color:var(--green)}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important}
+    .k.lit,.k.lit::before,.k.lit .d{transform:none !important}
+    .digits.busy .k:not(.lit),.qf-col.busy .qf{filter:none !important;transform:none !important;opacity:1 !important}
+  }
+</style>
+
+<div class="intro">
+  <span class="badge">● Device pass — iPhone X</span>
+  <h1>What his phone actually renders, and what the fix does about it</h1>
+  <p>
+    PR&nbsp;#24 shipped the 3D keypad and was <b>merged without its on-device gate</b>. The gate has
+    since failed: on the driver's iPhone&nbsp;X a pressed key is wrapped in a hard-edged pale square
+    and a solid dark disc, on a pad whose other eleven keys are blurred past reading. Both phones
+    below are the same 375&nbsp;×&nbsp;812 iPhone&nbsp;X screen, generated from the
+    <b>same template</b> — the only difference between them is which CSS block applies.
+  </p>
+</div>
+
+<div class="honest">
+  <h3>Before you trust anything on this page</h3>
+  <p>
+    <b>The square and the disc are drawn, not reproduced.</b> Desktop browsers re-rasterise a layer
+    when it is scaled; iOS Safari stretches the existing texture. That difference <i>is</i> the bug,
+    so no desktop browser can show it. The artifact here is painted from <code>issue.png</code> and
+    gated on the magnification factor the diagnosis blames. <b>This page encodes the hypothesis; it
+    does not test it.</b> Only the phone can, and that is Phase&nbsp;4 of the plan.
+  </p>
+  <p>
+    <b>The frame-rate test is real.</b> Stress really types at speed, really counts dropped frames,
+    and the load multiplier really multiplies the raster work. Blur-on vs blur-off is an honest
+    comparison — on your machine, not on an A11. Treat it as a <i>relative</i> cost, never as a
+    prediction of what the phone will do.
+  </p>
+</div>
+
+<div class="dial">
+  <label for="pop">Pop</label>
+  <input id="pop" type="range" min="100" max="700" step="10" value="450">
+  <output id="popout">4.5×</output>
+  <button class="go" data-demo>▶ Type £12.50</button>
+  <button class="go alt" data-stress>◈ Stress both</button>
+</div>
+
+<div class="bar">
+  <div class="grp"><span>Theme</span>
+    <button data-theme-btn="dark" aria-pressed="true">Dark</button>
+    <button data-theme-btn="light" aria-pressed="false">Light</button>
+  </div>
+  <div class="grp"><span>Halo layer</span>
+    <button data-halo="off" aria-pressed="true">Removed</button>
+    <button data-halo="on" aria-pressed="false">As shipped (#24)</button>
+  </div>
+  <div class="grp"><span>Artifact sim</span>
+    <button data-sim="on" aria-pressed="true">On</button>
+    <button data-sim="off" aria-pressed="false">Off</button>
+  </div>
+  <div class="grp"><span>Raster load</span>
+    <button data-load="1" aria-pressed="true">×1</button>
+    <button data-load="3" aria-pressed="false">×3</button>
+    <button data-load="6" aria-pressed="false">×6</button>
+  </div>
+  <div class="grp"><span>Fix ladder</span>
+    <button data-ladder="off" aria-pressed="true">Bake + scale down</button>
+    <button data-ladder="on" aria-pressed="false">No halo transform</button>
+  </div>
+  <div class="grp"><span>View</span>
+    <button data-dist="hand" aria-pressed="true">In hand</button>
+    <button data-dist="cradle" aria-pressed="false">Cradle</button>
+  </div>
+</div>
+
+<p class="hint">
+  Press a key on either phone. It floods and launches, and <b>nothing else happens</b> — no ring, no
+  glow, no cast shadow. <b>Halo layer → As shipped</b> puts PR&nbsp;#24's back, which is the only
+  state in which the rendering defect can be shown, because that layer is the one being stretched.
+  <b>Raster load</b> clones the digit grid behind the tray so the blur's real cost is multiplied —
+  put it on ×6 and hit <b>Stress both</b> to see what the rack focus is charging.
+</p>
+
+<div class="stage" id="stage"></div>
+
+<div class="spec">
+  <section class="warn">
+    <h3><i>A</i> Why the square is there</h3>
+    <p>
+      The halo layer (<code>.keypad-key::before</code>) is painted <b>once at resting size and then
+      only scaled</b> — the perf trick that keeps re-tuning the pop from repainting twelve shadow
+      layers. The problem is how far that one paint gets stretched at pop 4.5:
+    </p>
+    <table>
+      <tr><td>Key launch <code>scale(1 + 4.5×.05)</code></td><td>1.225</td></tr>
+      <tr><td><code>translateZ(135px)</code> ÷ <code>perspective(560px)</code></td><td>1.318</td></tr>
+      <tr><td>Halo's <i>own</i> <code>scale(1 + 4.5×.1)</code></td><td>1.450</td></tr>
+      <tr><td>Total magnification of a rest-size texture</td><td>2.34×</td></tr>
+    </table>
+    <p style="margin-top:9px">
+      Chrome re-rasterises and looks fine. iOS Safari stretches, and at 2.3× you stop seeing the
+      design and start seeing the texture: soft shadows go hard, and the layer's rectangular backing
+      store shows up. <code>will-change</code> and <code>backface-visibility:hidden</code> pin it
+      there rather than letting Safari re-raster at the settled scale.
+    </p>
+  </section>
+
+  <section class="good">
+    <h3><i>B</i> What the fix pane does</h3>
+    <ul>
+      <li><b>Bake the halo at its popped size, scale it <i>down</i> at rest.</b> Lit lands at
+        <code>scale(1)</code> — never magnified past its own paint. Minification never hardens an
+        edge; magnification is the whole problem.</li>
+      <li><b>Drop <code>will-change</code> and <code>backface-visibility</code></b> from the key and
+        both pseudo-elements. Thirty-six permanently retained textures is a cost on a 3GB device, not
+        an optimisation.</li>
+      <li><b>Delete the rack-focus blur</b>, keep the dim and the recede. One deletion fixes the
+        frame rate <i>and</i> the unreadable pad.</li>
+      <li>The launch, the flood, the halo, the red&nbsp;⌫ and the 190ms hold are <b>untouched</b>.
+        The design is not what is wrong.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h3><i>C</i> The honest residual</h3>
+    <p>
+      Baking the halo removes its own 1.45×, but the parent's launch still magnifies everything
+      inside it by <b>1.62×</b>. The readout above each phone shows both numbers live. Whether 1.62×
+      on an <i>unpinned</i> layer is safe on iOS is <b>not knowable from this machine</b> — there is
+      no Mac here, so Safari Web Inspector cannot reach the phone.
+    </p>
+    <p>
+      That is why the plan removes all four suspected causes at once instead of bisecting, and why
+      Phase&nbsp;1 carries an <b>“if it does not work”</b> ladder rather than a single guess. Step 1
+      of that ladder is the <b>Fix ladder</b> toggle above.
+    </p>
+  </section>
+
+  <section>
+    <h3><i>D</i> What to ask him, phone in the cradle</h3>
+    <ul>
+      <li><b>Is the square gone?</b> Middle of the pad, then the top row. Compare with
+        <code>issue.png</code>. Pass/fail.</li>
+      <li><b>Does it hold frame rate</b> through a four-digit fare typed at speed?</li>
+      <li><b>Is 4.5 still right</b> on a real screen at real distance? It was signed off from a
+        desktop mockup and has never been judged on the phone with the rendering correct.</li>
+      <li><b>Does the popped top-row key block the amount?</b> A measured 12.3px overshoot crosses
+        the amount rule — the mockup does the same, so this is a design question, not a bug. Open
+        since #24. Get an answer.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============================================================
+     ONE template, two panes. If the phones differed in markup or script,
+     a difference between them would prove nothing about the CSS.
+     ============================================================ */
+  /* Dark by default: the driver's phone is on the dark theme, and `issue.png`
+     — the thing this page exists to be compared against — is a dark capture.
+     Opening in light would mean the first look is not the look in question. */
+  document.documentElement.setAttribute("data-theme", "dark");
+
+  var KEYS = [
+    {k:"1"},{k:"2"},{k:"3"},{k:"4"},{k:"5"},{k:"6"},{k:"7"},{k:"8"},{k:"9"},
+    {k:"00"},{k:"0"},{k:"back",label:"⌫",bk:true}
+  ];
+  var QF = [5,10,15,20];
+
+  function phoneHTML(){
+    var keys = KEYS.map(function(d){
+      return '<button class="k'+(d.bk?" bk":"")+'" data-key="'+d.k+'">' +
+             '<span class="ghost"><i class="disc"></i><i class="sq"></i></span>' +
+             '<span class="d">'+(d.label||d.k)+'</span></button>';
+    }).join("");
+    var chips = QF.map(function(v){
+      return '<button class="qf" data-v="'+(v*100)+'"><span class="pnd">£</span>'+v+'</button>';
+    }).join("");
+
+    return ''+
+    '<div class="phone"><div class="screen">' +
+      '<div class="notch"></div><div class="homebar"></div>' +
+      '<div class="statusbar"><span class="mono">12:55</span>' +
+        '<span class="r"><span class="sig"><i></i><i></i><i></i><i></i></span>' +
+        '<span class="wifi"><svg width="15" height="11" viewBox="0 0 16 12" fill="none" aria-hidden="true">' +
+          '<path d="M1.2 4.3a10.5 10.5 0 0 1 13.6 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>' +
+          '<path d="M3.9 7.1a6.6 6.6 0 0 1 8.2 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>' +
+          '<circle cx="8" cy="10.1" r="1.35" fill="currentColor"/></svg></span>' +
+        '<span class="mono" style="font-size:12px">84</span>' +
+        '<span class="batt"></span></span></div>' +
+      '<div class="app">' +
+        '<div class="apphead"><div class="date">Tuesday<small>28 July</small></div>' +
+          '<div class="hgroup"><span class="sync"><span class="dot"></span>Saved</span>' +
+          '<button class="gear">⚙</button></div></div>' +
+        '<div class="meter"><p class="lbl">Today’s takings</p>' +
+          '<div class="big mono"><span class="p">£</span><span data-total>131.10</span></div>' +
+          '<div class="trips mono"><span data-trips>14 trips</span> ›</div></div>' +
+        '<div class="console">' +
+          '<div class="seg"><button data-cat="std" aria-pressed="true">Standard Fare</button>' +
+            '<button data-cat="school" aria-pressed="false">School Run</button></div>' +
+          '<div class="amt-wrap"><div class="amt empty mono" data-amt>£0<span class="sep">·</span><span class="pence">00</span></div>' +
+            '<div class="pay-zone"><div class="pay-seg">' +
+              '<button class="pay-seg-btn" data-pay="cash" aria-pressed="false">💵</button>' +
+              '<button class="pay-seg-btn" data-pay="card" aria-pressed="true">💳</button></div>' +
+              '<span class="pay-cap">Card</span></div></div>' +
+          '<div class="amt-rule"></div>' +
+          '<div class="tray"><div class="loadbox"></div>' +
+            '<div class="digits">'+keys+'</div>' +
+            '<div class="qf-col">'+chips+'</div></div>' +
+          '<button class="add" disabled>Add trip</button>' +
+        '</div>' +
+      '</div>' +
+    '</div></div>';
+  }
+
+  function paneHTML(kind){
+    var isNow = kind === "now";
+    return '<div class="pane '+kind+'" data-pane="'+kind+'">' +
+      '<div class="panehead"><span class="panetag">'+(isNow?"● Now — on main":"✓ After the fix")+'</span>' +
+        '<p>'+(isNow
+          ? 'Twelve keys pinned into permanent composited layers by <code>will-change</code> and <code>backface-visibility</code>. Eleven of them blur on every press. Switch <b>Halo layer</b> on to add back the layer that gets stretched <b>2.34×</b>.'
+          : 'Nothing pinned, no rack-focus blur — the dim and the recede stay. With the halo on, it is baked at its popped size and scaled <b>down</b> at rest, so it is never magnified past its own paint.')+'</p></div>' +
+      '<dl class="mag">' +
+        '<div><dt>Key + perspective</dt><dd data-m-key>—</dd></div>' +
+        '<div><dt>Halo own scale</dt><dd data-m-halo>—</dd></div>' +
+        '<div><dt>Total on the texture</dt><dd data-m-total>—</dd></div>' +
+      '</dl>' +
+      phoneHTML() +
+      '<div class="inst"><span class="fps" data-fps>— fps</span>' +
+        '<span class="result" data-result>stress not run</span></div>' +
+    '</div>';
+  }
+
+  var stage = document.getElementById("stage");
+  stage.innerHTML = paneHTML("now") + paneHTML("fix");
+
+  /* ---------- per-pane state and behaviour (identical for both) ---------- */
+  var panes = [].slice.call(stage.querySelectorAll(".pane")).map(function(el){
+    var P = {
+      el: el,
+      kind: el.dataset.pane,
+      amt: "",
+      total: 13110,
+      trips: 14,
+      litTimer: null,
+      digits: el.querySelector(".digits"),
+      qfcol: el.querySelector(".qf-col"),
+      tray: el.querySelector(".tray"),
+      loadbox: el.querySelector(".loadbox")
+    };
+
+    function fmt(p){
+      var s = (p/100).toFixed(2).split(".");
+      return s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + s[1];
+    }
+    function render(){
+      var v = parseInt(P.amt || "0", 10);
+      var box = el.querySelector("[data-amt]");
+      var pounds = Math.floor(v/100), pence = String(v%100).padStart(2,"0");
+      box.innerHTML = '£' + pounds + '<span class="sep">·</span><span class="pence">'+pence+'</span>';
+      box.classList.toggle("empty", !v);
+      el.querySelector(".amt-rule").classList.toggle("on", !!v);
+      el.querySelector(".add").disabled = !v;
+      el.querySelector("[data-total]").textContent = fmt(P.total);
+      el.querySelector("[data-trips]").textContent = P.trips + " trips";
+      [].forEach.call(el.querySelectorAll(".qf"), function(c){
+        c.classList.toggle("on", c.dataset.v === P.amt);
+      });
+    }
+
+    /* The 190ms hold from Keypad.tsx's LIT_MS, and the derived busy flag —
+       one timer, restarted on each press, so a fare typed at speed never
+       strobes the pad between digits. */
+    function press(btn){
+      var k = btn.dataset.key;
+      if (k === "back") P.amt = P.amt.slice(0, -1);
+      else if (P.amt.length < 6) P.amt = (P.amt + k).replace(/^0+(?=\d)/, "");
+      render();
+
+      [].forEach.call(el.querySelectorAll(".k.lit"), function(o){ o.classList.remove("lit"); });
+      btn.classList.add("lit");
+      [].forEach.call(el.querySelectorAll(".digits"), function(g){ g.classList.add("busy"); });
+      P.qfcol.classList.add("busy");
+      P.tray.classList.add("busy");
+
+      clearTimeout(P.litTimer);
+      P.litTimer = setTimeout(function(){
+        btn.classList.remove("lit");
+        [].forEach.call(el.querySelectorAll(".digits"), function(g){ g.classList.remove("busy"); });
+        P.qfcol.classList.remove("busy");
+        P.tray.classList.remove("busy");
+      }, 190);
+    }
+    P.press = press;
+    P.render = render;
+    P.key = function(k){
+      var b = P.digits.querySelector('[data-key="'+k+'"]');
+      if (b) press(b);
+    };
+
+    P.digits.addEventListener("pointerdown", function(e){
+      var b = e.target.closest(".k");
+      if (b) press(b);
+    });
+    el.querySelector(".qf-col").addEventListener("click", function(e){
+      var c = e.target.closest(".qf");
+      if (!c) return;
+      P.amt = c.dataset.v; render();
+    });
+    el.querySelector(".add").addEventListener("click", function(){
+      var v = parseInt(P.amt || "0", 10);
+      if (!v) return;
+      P.total += v; P.trips += 1; P.amt = ""; render();
+    });
+    [].forEach.call(el.querySelectorAll("[data-cat]"), function(b){
+      b.addEventListener("click", function(){
+        [].forEach.call(el.querySelectorAll("[data-cat]"), function(o){
+          o.setAttribute("aria-pressed", String(o === b));
+        });
+        el.style.setProperty("--acc", b.dataset.cat === "school" ? "var(--teal)" : "var(--amber)");
+      });
+    });
+    [].forEach.call(el.querySelectorAll("[data-pay]"), function(b){
+      b.addEventListener("click", function(){
+        [].forEach.call(el.querySelectorAll("[data-pay]"), function(o){
+          o.setAttribute("aria-pressed", String(o === b));
+        });
+        el.querySelector(".pay-cap").textContent = b.dataset.pay === "cash" ? "Cash" : "Card";
+      });
+    });
+
+    render();
+    return P;
+  });
+
+  /* ============================================================
+     THE MAGNIFICATION READOUT — the number the diagnosis turns on, computed
+     live from the same expressions the stylesheet uses, per pane.
+
+       key      = (1 + pop*.05) * 560/(560 - pop*30)
+       halo NOW = 1 + pop*.10          (painted at rest, stretched)
+       halo FIX = pop <= 4.5 ? 1 : (1 + pop*.1) / 1.45
+                  ...i.e. 1.00 while the bake covers the pop, and above 1
+                  the moment the dial outruns the baked 1.45. That is the
+                  invariant made visible, not a bug in the mockup.
+     ============================================================ */
+  var BAKE = 1.45;
+  function magnify(pop, kind){
+    var key = (1 + pop*0.05) * (560 / (560 - pop*30));
+    /* No halo layer, nothing extra to magnify: the worst-magnified thing left
+       in the key is the flood layer, which carries no transform of its own and
+       so rides the launch's factor and no more. Both panes read the same, and
+       that is the true answer, not a placeholder. */
+    if (!document.body.classList.contains("halo")) {
+      return {key:key, halo:null, total:key};
+    }
+    var halo = (kind === "now")
+      ? 1 + pop*0.10
+      : Math.max(1, (1 + pop*0.10) / BAKE);
+    if (document.body.classList.contains("ladder") && kind === "fix") halo = 1;
+    return {key:key, halo:halo, total:key*halo};
+  }
+
+  /* The simulated artifact's opacity. Threshold 1.8 — chosen so the drawn
+     square matches issue.png at the shipped pop 4.5 and vanishes below it.
+     Exposed here rather than buried, because it is the assumption doing all
+     the work: turn the NOW dial down and the artifact fades, which is exactly
+     why "just lower the pop" is a documented NON-fix. It hides the symptom. */
+  var GHOST_THRESHOLD = 1.8;
+
+  function refresh(){
+    var pop = document.getElementById("pop").value / 100;
+    document.documentElement.style.setProperty("--pop", pop);
+    document.getElementById("popout").textContent = pop.toFixed(1) + "×";
+
+    panes.forEach(function(P){
+      var m = magnify(pop, P.kind);
+      var q = function(s){ return P.el.querySelector(s); };
+      q("[data-m-key]").textContent   = m.key.toFixed(2) + "×";
+      var h = q("[data-m-halo]");
+      h.textContent = (m.halo === null) ? "no layer" : m.halo.toFixed(2) + "×";
+      h.className = (m.halo === null) ? "good" : (m.halo > 1.001 ? "warn" : "good");
+      var t = q("[data-m-total]");
+      t.textContent = m.total.toFixed(2) + "×";
+      t.className = m.total >= GHOST_THRESHOLD ? "warn" : "good";
+
+      var a = Math.min(1, Math.max(0, (m.total - GHOST_THRESHOLD) / 0.45));
+      P.el.style.setProperty("--ghost-a", a.toFixed(3));
+    });
+  }
+  document.getElementById("pop").addEventListener("input", refresh);
+
+  /* ---------- toggles ---------- */
+  function group(attr, apply){
+    [].forEach.call(document.querySelectorAll("["+attr+"]"), function(btn){
+      btn.addEventListener("click", function(){
+        [].forEach.call(document.querySelectorAll("["+attr+"]"), function(o){
+          o.setAttribute("aria-pressed", String(o === btn));
+        });
+        apply(btn.getAttribute(attr));
+      });
+    });
+  }
+  group("data-theme-btn", function(v){ document.documentElement.setAttribute("data-theme", v); });
+  group("data-sim", function(v){ document.body.classList.toggle("sim", v === "on"); });
+  /* Default OFF — the ring, the glow and the cast shadow are all gone, which is
+     the look that was asked for. Switching it on restores PR #24's halo, which
+     is the only state in which the rendering defect can be demonstrated. */
+  group("data-halo", function(v){ document.body.classList.toggle("halo", v === "on"); refresh(); });
+  group("data-ladder", function(v){ document.body.classList.toggle("ladder", v === "on"); refresh(); });
+  group("data-dist", function(v){
+    /* The cradle: shrink both phones to roughly the angle they cover from the
+       driver's seat. A simulation of DISTANCE, nothing more — it says nothing
+       about how the phone renders. */
+    var cradle = v === "cradle";
+    [].forEach.call(document.querySelectorAll(".phone"), function(p){
+      p.style.transition = "transform 220ms cubic-bezier(.22,.61,.36,1)";
+      p.style.transformOrigin = "top center";
+      p.style.transform = cradle ? "scale(.55)" : "none";
+      p.style.marginBottom = cradle ? "-380px" : "0";
+    });
+  });
+
+  /* ---------- raster load: real clones, really rasterised ---------- */
+  group("data-load", function(v){
+    var n = parseInt(v, 10) - 1;
+    panes.forEach(function(P){
+      P.loadbox.innerHTML = "";
+      for (var i = 0; i < n; i++) {
+        var c = P.digits.cloneNode(true);
+        c.classList.remove("busy");
+        P.loadbox.appendChild(c);
+      }
+    });
+  });
+  document.body.classList.add("sim");
+
+  /* ---------- the demo ---------- */
+  document.querySelector("[data-demo]").addEventListener("click", function(){
+    panes.forEach(function(P){ P.amt = ""; P.render(); });
+    ["1","2","5","0"].forEach(function(k, i){
+      setTimeout(function(){ panes.forEach(function(P){ P.key(k); }); }, i * 170);
+    });
+  });
+
+  /* ============================================================
+     THE STRESS TEST — the one genuinely measured thing here.
+     Types 24 digits at 140ms (faster than the 190ms hold, so the pad is
+     continuously busy) and counts frames longer than 20ms. Panes are run
+     SEQUENTIALLY, never together: the parent plan's Phase 4 got a false
+     result from an ordering artifact, where whichever variant ran first
+     absorbed the cold-rasterisation cost. Each pane gets a warm-up burst
+     that is measured and thrown away.
+     ============================================================ */
+  var SEQ = ["1","2","5","0","3","7","9","4","6","8","0","0"];
+  function burst(P, measure){
+    return new Promise(function(resolve){
+      var frames = [], last = performance.now(), raf, i = 0;
+      (function tick(now){ frames.push(now - last); last = now; raf = requestAnimationFrame(tick); })(last);
+      var iv = setInterval(function(){
+        P.key(SEQ[i % SEQ.length]); i++;
+        if (i >= 24) {
+          clearInterval(iv);
+          setTimeout(function(){
+            cancelAnimationFrame(raf);
+            var f = frames.slice(2);
+            var dropped = f.filter(function(d){ return d > 20; }).length;
+            var mean = f.reduce(function(a,b){ return a+b; }, 0) / (f.length || 1);
+            resolve({dropped:dropped, fps: Math.round(1000/mean)});
+          }, 320);
+        }
+      }, 140);
+      if (!measure) { /* warm-up still runs the same path */ }
+    });
+  }
+  document.querySelector("[data-stress]").addEventListener("click", async function(){
+    var btn = this;
+    btn.disabled = true;
+    var old = btn.textContent;
+    for (var i = 0; i < panes.length; i++) {
+      var P = panes[i];
+      P.el.querySelector("[data-result]").textContent = "warming up…";
+      await burst(P, false);                       // discarded: cold raster
+      P.el.querySelector("[data-result]").textContent = "measuring…";
+      var r = await burst(P, true);
+      P.el.querySelector("[data-result]").textContent =
+        r.fps + " fps · " + r.dropped + " long frames";
+    }
+    btn.disabled = false;
+    btn.textContent = old;
+  });
+
+  /* ---------- live fps, one text write a second, per pane ---------- */
+  (function(){
+    var frames = 0, last = performance.now();
+    (function tick(now){
+      frames++;
+      if (now - last >= 1000){
+        var fps = Math.round(frames * 1000 / (now - last));
+        panes.forEach(function(P){
+          var el = P.el.querySelector("[data-fps]");
+          el.textContent = fps + " fps";
+          el.classList.toggle("ok", fps >= 55);
+          el.classList.toggle("bad", fps < 45);
+        });
+        frames = 0; last = now;
+      }
+      requestAnimationFrame(tick);
+    })(last);
+  })();
+
+  refresh();
+})();
+</script>

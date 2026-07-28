@@ -72,7 +72,7 @@ describe('Keypad', () => {
       expect(key('5')).not.toHaveClass('is-compact');
     });
 
-    it('no longer clips the key, so the halo layer can reach past its edge', () => {
+    it('no longer clips the key, so a layer can reach past its edge', () => {
       render(<Keypad onKey={vi.fn()} />);
 
       expect(key('7')).not.toHaveClass('overflow-hidden');

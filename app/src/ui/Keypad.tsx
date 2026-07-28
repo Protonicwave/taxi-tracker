@@ -53,8 +53,8 @@ function prefersReducedMotion(): boolean {
 interface KeypadProps {
   onKey: (key: KeypadKey) => void;
   /**
-   * CSS colour the pressed key floods with, and its halo — normally the active
-   * category accent. Exposed to the stylesheet as `--keypad-accent`; when
+   * CSS colour the pressed key floods with — normally the active category
+   * accent. Exposed to the stylesheet as `--keypad-accent`; when
    * omitted (the Settings quick-fare editor passes no accent) every rule falls
    * back to amber.
    */
@@ -80,9 +80,10 @@ interface KeypadProps {
  * edit sheets.
  *
  * The phone lives in a cradle, so a press has to read at arm's length: the key
- * launches off the tray towards the eye, floods with the accent and throws a
- * halo past its own edge — the one ring a fingertip cannot cover. ⌫ is the one
- * red key, so the only way to take a mispress back is findable without reading.
+ * launches off the tray towards the eye and floods with the accent, and does
+ * nothing else — it used to throw a halo past its own edge too, and that came
+ * off deliberately on 2026-07-28. ⌫ is the one red key, so the only way to take
+ * a mispress back is findable without reading.
  * All of it is styled from `index.css` off the `is-lit`, `is-back` and
  * `is-compact` hooks below, plus the `is-busy` flag this reports upward so the
  * rest of the tray can drop out of focus behind the key that is up.
@@ -141,10 +142,11 @@ export function Keypad({ onKey, accent, compact = false, onBusyChange }: KeypadP
           type="button"
           aria-label={def.ariaLabel}
           onClick={() => press(def.key)}
-          // No `overflow-hidden`: the halo and the cast shadow are carried by a
-          // pseudo-element, and a pseudo-element is a descendant, so a clip here
-          // would slice them off. Nothing inside the key needs clipping now that
-          // the tap ripple is gone.
+          // No `overflow-hidden`: nothing inside the key needs clipping now
+          // that the tap ripple is gone, and a clip would only cost a rounded
+          // clip layer per key. It also has to stay off if the halo layer is
+          // ever restored — a pseudo-element is a descendant, so a clip here
+          // would slice its ring and cast shadow off at the key's edge.
           className={cn(
             'keypad-key mono relative grid place-items-center rounded-full font-semibold',
             compact ? 'h-[58px] w-[58px]' : 'min-h-0',
