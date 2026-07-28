@@ -286,7 +286,7 @@ describe('TodayScreen', () => {
   // in the air, and the chips are a sibling of the pad rather than a child of
   // it — so the flag has to come out of the pad and land on the tray above
   // both. Real timers and `fireEvent`: `userEvent` deadlocks against a fake
-  // clock here, and the hold is only 190ms.
+  // clock here, and the hold is only 110ms.
   it('arms the rack focus on the tray the keypad and the chips share', async () => {
     const { container } = renderScreen();
 
@@ -294,7 +294,8 @@ describe('TodayScreen', () => {
     expect(tray).not.toBeNull();
     expect(tray).not.toHaveClass('is-busy');
 
-    fireEvent.click(screen.getByRole('button', { name: '5' }));
+    // Down-stroke, not click: the press starts as the finger lands now.
+    fireEvent.pointerDown(screen.getByRole('button', { name: '5' }));
     expect(tray).toHaveClass('is-busy');
 
     await waitFor(() => expect(tray).not.toHaveClass('is-busy'));

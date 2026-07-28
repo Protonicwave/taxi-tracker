@@ -1,0 +1,873 @@
+<title>Keypad latency — why the pop feels slow, and what fixes it</title>
+<style>
+  /* ============================================================
+     Taxi Tracker — KEYPAD LATENCY.
+
+     The 3D pop shipped (PR #24) and the render defect was fixed (PR #25), but
+     the pad still does not feel snappy: "a bit of lag" on an iPhone 13 Pro,
+     "diabolical" on the iPhone X. This page puts the shipped keypad and the
+     proposed one side by side and lets you press both.
+
+     THE CLAIM THIS PAGE MAKES: the 3D is not what is slow. The pop is one
+     transform on one element and that is cheap on any phone. What is slow is
+     (1) WHEN the pop starts — on finger-UP, not finger-down; (2) HOW LONG it
+     runs — ~450ms of motion for a tap; (3) HOW MUCH rides along — eighteen
+     elements transition per press, not one; and (4) three React renders of the
+     whole console landing on top of the press.
+
+     ── HOW IT IS BUILT, because it decides what it can prove ──
+     Both phones are generated from ONE template function. Identical markup,
+     identical state, identical JS. The only differences are which CSS block
+     applies (`.now` vs `.fix`) and which event starts the press. If the panes
+     differed in any other way a difference between them would prove nothing.
+
+     ── WHAT IS REAL AND WHAT IS SIMULATED ──
+     REAL, and measurable in whatever browser you are reading this in:
+       · the geometry and the colour — every transform, gradient, shadow,
+         easing and duration in the NOW pane is lifted verbatim from
+         app/src/styles/index.css (light + dark blocks), so the launch you see
+         is arithmetically the launch the phone runs;
+       · the timing difference — 190ms hold + 260ms overshoot-both-ways versus
+         a 110ms attack and a 200ms non-overshooting return. That is CSS doing
+         what CSS does, here and on the phone alike;
+       · the element count — the readout counts transitions the browser is
+         actually asked to run, by querying the DOM, not from a constant;
+       · touch-to-first-pixel — measured with performance.now() at pointerdown
+         and a rAF callback on the first frame after the class lands;
+       · the longest frozen frame during the Stress run — the largest gap
+         between two consecutive rAF callbacks, warmed up past the first few
+         frames. A count of "dropped frames" was tried first and thrown out:
+         a 33ms block reliably produces one long frame but only sometimes
+         crosses a drop threshold, so the count was noise. The longest frame
+         is the same evidence without the fragility, and it is the number that
+         matches the complaint — how long the pad stops responding for.
+
+     SIMULATED, and labelled as such everywhere it appears:
+       · THE PHONE ITSELF. A desktop GPU is not an A11. So on every press this
+         page BURNS main thread synchronously, proportional to the work that
+         press costs: (elements transitioned x per-element cost) + (React
+         renders x per-render cost), with the two costs read off a device
+         profile. That models raster/composite setup and React landing on top
+         of the press.
+       · THE iOS INPUT GAP. On iOS Safari `:active` is not reliably applied to
+         a touch — WebKit wants a directly-bound touch handler or
+         `cursor: pointer`, and React binds at the root while `.keypad-key`
+         sets neither. So the shipped pad's only feedback is `is-lit`, which
+         lands on `click`, i.e. after touchend. The NOW pane reproduces that by
+         starting on pointerUP plus an injected gap. Desktop would otherwise
+         flatter it, because desktop `:active` fires on mousedown.
+
+     THE PROFILE NUMBERS ARE ESTIMATES, NOT MEASUREMENTS. They were chosen so
+     that the two devices land where the driver put them by feel — the 13 Pro
+     slightly off, the X badly off. That means this page ENCODES the diagnosis;
+     it does not test it. Turn Simulation OFF to see the honest, unembellished
+     desktop comparison — the timing and element-count differences survive it,
+     because those are real.
+
+     THE PHONE IS THE ONLY ARBITER. Same rule as every keypad document here.
+     ============================================================ */
+
+  :root{
+    color-scheme: light;
+    /* ---- lifted verbatim from index.css @theme static ---- */
+    --color-bg:#e7e5e0; --color-bg-2:#f3f2ee;
+    --color-panel:#ffffff; --color-panel-2:#f4f3f0; --color-panel-3:#efede8;
+    --color-ink:#1e1b16; --color-ink-2:#615d54; --color-muted:#a8a499;
+    --color-line:#eceae4;
+    --color-amber:#d99400; --color-amber-bright:#ffc02a; --color-amber-soft:#fbeecb;
+    --color-red:#da5a44; --color-teal:#1f9488;
+    --color-heat-ink:#ffffff;
+    --color-key-a:#ffffff; --color-key-b:#f5f3ee; --color-key-c:#e5e0d3;
+    --color-key-top:rgba(255,255,255,.95);
+    --color-key-gloss:rgba(255,255,255,.92);
+    --color-key-rim:rgba(30,28,20,.18);
+    --color-key-cast:rgba(30,28,20,.42);
+    --color-key-gloss-lit:rgba(255,255,255,.6);
+    --shadow-key:0 3px 6px -1px rgba(30,28,20,.14), 0 1px 2px rgba(30,28,20,.08);
+    --shadow-tray:inset 0 1px 3px rgba(30,28,20,.07), inset 0 -1px 0 rgba(255,255,255,.5);
+    --shadow-e2:0 2px 4px rgba(30,28,20,.05), 0 12px 26px -12px rgba(30,28,20,.16);
+    --color-hero-a:#ffffff; --color-hero-b:#fffcf4;
+    --color-hero-line:color-mix(in srgb, var(--color-amber) 16%, var(--color-line));
+    --color-glow-1:rgba(255,192,42,.24); --color-glow-2:rgba(255,196,46,.13);
+    --shadow-hero:0 2px 4px rgba(30,28,20,.05), 0 18px 36px -16px rgba(217,148,0,.22);
+    --radius-card:26px;
+    --shadow-add:0 8px 20px -8px rgba(227,154,0,.7);
+    --color-add-ink:#241703;
+    --color-qf-on-pound:rgba(255,255,255,.75);
+    --radius-console:22px;
+
+    /* motion tokens, verbatim */
+    --ease-standard:cubic-bezier(.22,.61,.36,1);
+    --ease-launch:cubic-bezier(.34,1.56,.5,1);
+    --duration-fast:120ms; --duration-base:220ms;
+    --duration-launch:260ms;
+    --keypad-pop:4.5;
+
+    /* mockup chrome */
+    --page:#efeee9; --pagink:#26231d; --pagemute:#6d6862; --pageline:#dcd9d1;
+    --card:#ffffff;
+    --speed:1;            /* slow-motion multiplier */
+    --dur-up:calc(var(--duration-launch) * var(--speed));
+    --dur-down:calc(var(--duration-launch) * var(--speed));
+    --ease-down:var(--ease-launch);
+  }
+  :root[data-theme='dark']{
+    color-scheme: dark;
+    --color-bg:#0e0b07; --color-bg-2:#1a1610;
+    --color-panel:#1f1b14; --color-panel-2:#16120b; --color-panel-3:#2a2519;
+    --color-ink:#f4efe3; --color-ink-2:#bfb5a2; --color-muted:#7e7563;
+    --color-line:#332c20;
+    --color-amber:#ffae1f; --color-amber-bright:#ffcb52; --color-amber-soft:#33270d;
+    --color-red:#ff7e66; --color-teal:#3bc7b7;
+    --color-heat-ink:#1a1409;
+    --color-key-a:#302a20; --color-key-b:#221d15; --color-key-c:#15110b;
+    --color-key-top:rgba(255,255,255,.08);
+    --color-key-gloss:rgba(255,255,255,.14);
+    --color-key-rim:rgba(0,0,0,.6);
+    --color-key-cast:rgba(0,0,0,.78);
+    --shadow-key:0 3px 6px -1px rgba(0,0,0,.5), 0 1px 2px rgba(0,0,0,.35);
+    --shadow-tray:inset 0 2px 5px rgba(0,0,0,.5), inset 0 -1px 0 rgba(255,255,255,.04);
+    --shadow-e2:0 2px 4px rgba(0,0,0,.4), 0 12px 26px -12px rgba(0,0,0,.65);
+    --color-hero-a:#2b220f; --color-hero-b:#1c170c;
+    --color-hero-line:color-mix(in srgb, var(--color-amber) 22%, var(--color-line));
+    --color-glow-1:rgba(255,174,31,.3); --color-glow-2:rgba(255,203,82,.14);
+    --shadow-hero:0 2px 4px rgba(0,0,0,.4), 0 18px 44px -16px rgba(255,174,31,.2);
+    --color-qf-on-pound:color-mix(in srgb, var(--color-heat-ink) 60%, transparent);
+    --page:#151209; --pagink:#f2ede1; --pagemute:#8e8574; --pageline:#2c2519;
+    --card:#1b1710;
+  }
+
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:26px 20px 80px;
+    background:var(--page); color:var(--pagink);
+    font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  h1{font-size:25px;line-height:1.25;letter-spacing:-.02em;margin:0 0 8px;font-weight:800}
+  h2{font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--pagemute);
+     margin:38px 0 12px;font-weight:700}
+  p.lede{margin:0 0 6px;max-width:78ch;line-height:1.6;color:var(--pagink);font-size:14.5px}
+  p.sub{margin:0 0 18px;max-width:78ch;line-height:1.6;color:var(--pagemute);font-size:13.5px}
+  b{font-weight:700}
+  code{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:.92em;
+       background:color-mix(in srgb, var(--pagink) 8%, transparent);padding:1px 5px;border-radius:5px}
+
+  /* ---------- controls ---------- */
+  .controls{display:flex;flex-wrap:wrap;gap:9px 22px;align-items:center;
+    background:var(--card);border:1px solid var(--pageline);border-radius:14px;
+    padding:12px 14px;margin:18px 0 8px}
+  .ctl{display:flex;align-items:center;gap:8px}
+  .ctl > span.lbl{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--pagemute);font-weight:700}
+  .seg{display:inline-flex;background:color-mix(in srgb, var(--pagink) 7%, transparent);
+    border-radius:9px;padding:2px}
+  .seg button{border:0;background:transparent;color:var(--pagemute);font:inherit;
+    font-size:12.5px;font-weight:650;padding:5px 11px;border-radius:7px;cursor:pointer}
+  .seg button[aria-pressed=true]{background:var(--card);color:var(--pagink);
+    box-shadow:0 1px 2px rgba(0,0,0,.14)}
+  .ladder{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 20px}
+  .ladder label{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;
+    background:var(--card);border:1px solid var(--pageline);border-radius:9px;
+    padding:6px 10px;cursor:pointer;user-select:none}
+  .ladder input{accent-color:var(--color-amber);margin:0}
+  .ladder label .tag{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--pagemute)}
+  .fire{border:0;border-radius:10px;padding:8px 16px;font:inherit;font-size:13px;font-weight:700;
+    background:var(--pagink);color:var(--page);cursor:pointer}
+  .fire:disabled{opacity:.45;cursor:default}
+
+  .note{border-left:3px solid var(--color-amber);background:color-mix(in srgb,var(--color-amber) 9%,transparent);
+    padding:11px 14px;border-radius:0 10px 10px 0;font-size:13px;line-height:1.6;
+    margin:14px 0 0;max-width:82ch}
+  .note.sim{border-left-color:#8a7fd6;background:color-mix(in srgb,#8a7fd6 11%,transparent)}
+
+  /* ---------- phones ---------- */
+  .stage{display:flex;flex-wrap:wrap;gap:34px;justify-content:center;margin-top:22px}
+  .col{width:375px}
+  .panehead{display:flex;align-items:baseline;justify-content:space-between;margin:0 4px 9px}
+  .panetag{font-size:13px;font-weight:800;letter-spacing:-.01em}
+  .now .panetag{color:var(--color-red)}
+  .fix .panetag{color:var(--color-teal)}
+  .panesub{font-size:11.5px;color:var(--pagemute)}
+
+  /* A true iPhone X viewport: 375 x 812 CSS px. The proportions matter — the
+     header and the meter above the console are what leave the tray the height
+     that keeps the keys near-circular, exactly as TodayScreen.tsx notes. */
+  .frame{
+    position:relative;width:375px;height:812px;border-radius:44px;
+    background:var(--color-bg);overflow:hidden;
+    box-shadow:0 0 0 11px #0d0d0f, 0 0 0 12.5px #34343a, 0 26px 60px -24px rgba(0,0,0,.55);
+  }
+  .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:164px;height:28px;
+    background:#0d0d0f;border-radius:0 0 19px 19px;z-index:60}
+
+  /* ---------- the console, as TodayScreen renders it ---------- */
+  /* padding-bottom reserves the tab bar exactly as .today-frame does:
+     calc(59px + max(24px, safe-area-inset-bottom)) = 83px. That reservation is
+     part of why the tray ends up the height it does, so it has to be here. */
+  .console{position:absolute;inset:0;padding:44px 14px 83px;display:flex;flex-direction:column}
+  .tabbar{position:absolute;left:0;right:0;bottom:0;height:83px;z-index:30;
+    display:flex;padding:7px 0 24px;
+    background:var(--color-tab-frost);backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+    border-top:1px solid var(--color-line);box-shadow:var(--shadow-tab-bar)}
+  .tabbar div{flex:1;text-align:center;font-size:10.5px;font-weight:700;color:var(--color-muted);
+    letter-spacing:.02em}
+  .tabbar div.on{color:var(--color-amber)}
+  .tabbar div b{display:block;font-size:19px;font-weight:400;line-height:1.25}
+  .hdr{display:flex;align-items:flex-start;justify-content:space-between;padding:4px 2px 8px}
+  .hdr .day{font-size:14px;font-weight:650;color:var(--color-ink)}
+  .hdr .day small{display:block;margin-top:1px;font-size:11px;font-weight:600;
+    letter-spacing:.02em;color:var(--color-muted)}
+  .hdr .gear{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;
+    color:var(--color-muted);font-size:15px}
+  .meter{position:relative;overflow:hidden;border-radius:var(--radius-card);
+    border:1px solid var(--color-hero-line);box-shadow:var(--shadow-hero);
+    background:
+      radial-gradient(60% 80% at 100% 0%, var(--color-glow-1), transparent 70%),
+      radial-gradient(50% 70% at 0% 100%, var(--color-glow-2), transparent 70%),
+      linear-gradient(180deg, var(--color-hero-a), var(--color-hero-b));
+    padding:18px 18px 20px;margin-bottom:8px;min-height:152px;
+    display:flex;flex-direction:column;justify-content:center}
+  .meter .lab{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--color-amber)}
+  .meter .big{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-weight:750;
+    font-size:44px;line-height:1.05;letter-spacing:-.03em;color:var(--color-ink);margin-top:2px}
+  .meter .big .p{font-size:25px;color:var(--color-ink-2)}
+  .meter .trips{margin-top:3px;font-size:12px;font-weight:650;color:var(--color-ink-2)}
+  .input-console{
+    background:var(--color-panel);border-radius:var(--radius-console);box-shadow:var(--shadow-e2);
+    padding:12px 14px 15px;display:flex;flex:1;flex-direction:column;min-height:0;
+  }
+  .seg-cat{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--color-panel-2);
+    border-radius:14px;padding:3px}
+  .seg-cat span{text-align:center;font-size:12.5px;font-weight:700;padding:7px 0;border-radius:11px;
+    color:var(--color-muted)}
+  .seg-cat span.on{background:var(--color-panel);color:var(--color-ink);
+    box-shadow:0 1px 2px rgba(0,0,0,.12)}
+
+  .amt-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:10px 0 4px}
+  .amt{grid-column-start:2;font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+    font-weight:750;letter-spacing:-.03em;color:var(--color-ink);font-size:40px;line-height:1}
+  .amt .pence{font-size:23px;color:var(--color-ink-2)}
+  .amt.empty{color:var(--color-muted)}
+  .amt.empty .pence{color:var(--color-muted)}
+  .pay{justify-self:end;grid-column-start:3;font-size:11px;font-weight:700;color:var(--color-muted);
+    border:1px solid var(--color-line);border-radius:100px;padding:4px 9px}
+  .amt-rule{height:2px;border-radius:2px;background:var(--color-line);opacity:.9;margin-bottom:9px}
+  .amt-rule.on{background:var(--color-amber)}
+
+  /* ---- console-tray : verbatim ---- */
+  .console-tray{position:relative;display:flex;flex:1;gap:10px;min-height:0;
+    border-radius:18px;padding:11px;background:var(--color-panel-2);box-shadow:var(--shadow-tray)}
+  .console-tray::before{
+    content:'';position:absolute;inset:0;z-index:0;border-radius:inherit;
+    background:var(--color-key-cast);opacity:0;pointer-events:none;
+    transition:opacity var(--duration-base) var(--ease-standard);
+    will-change:opacity;
+  }
+  .console-tray.is-busy::before{opacity:.12}
+
+  .kp-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);
+    gap:9px;flex:1;min-height:0;min-width:0}
+
+  /* ---- keypad-key : verbatim ---- */
+  .keypad-key{
+    --key-accent:var(--color-amber);
+    --key-flood:var(--key-accent);
+    position:relative;display:grid;place-items:center;min-height:0;
+    border:0;border-radius:9999px;padding:0;
+    font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+    font-size:22px;font-weight:600;color:var(--color-ink);
+    transform-origin:50% 50%;
+    background:
+      radial-gradient(42% 34% at 50% 14%, var(--color-key-gloss), transparent 72%),
+      radial-gradient(118% 118% at 50% 4%,
+        color-mix(in srgb, var(--color-key-a) 80%, white) 10%,
+        var(--color-key-b) 60%, var(--color-key-c) 100%);
+    box-shadow:
+      inset 0 1.5px 0 var(--color-key-top),
+      inset 0 -5px 8px -4px var(--color-key-rim),
+      var(--shadow-key);
+    transition:
+      transform var(--dur-down) var(--ease-down),
+      opacity var(--duration-base) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+  .keypad-key::after{
+    content:'';position:absolute;inset:0;z-index:1;border-radius:50%;pointer-events:none;
+    background:
+      radial-gradient(42% 34% at 50% 14%, var(--color-key-gloss-lit), transparent 72%),
+      radial-gradient(118% 118% at 50% 4%,
+        color-mix(in srgb, var(--key-flood) 72%, white) 10%,
+        var(--key-flood) 60%,
+        color-mix(in srgb, var(--key-flood) 74%, black) 100%);
+    opacity:0;
+    transition:opacity calc(140ms * var(--speed)) var(--ease-standard);
+  }
+  .keypad-key.is-back{
+    --key-flood:var(--color-red);
+    color:var(--color-red);font-size:20px;
+    background:
+      radial-gradient(42% 34% at 50% 14%, var(--color-key-gloss), transparent 72%),
+      radial-gradient(118% 118% at 50% 4%,
+        color-mix(in srgb, var(--color-red) 7%, color-mix(in srgb, var(--color-key-a) 80%, white)) 10%,
+        color-mix(in srgb, var(--color-red) 11%, var(--color-key-b)) 60%,
+        color-mix(in srgb, var(--color-red) 15%, var(--color-key-c)) 100%);
+    box-shadow:
+      inset 0 1.5px 0 var(--color-key-top),
+      inset 0 0 0 1px color-mix(in srgb, var(--color-red) 22%, transparent),
+      inset 0 -5px 8px -4px var(--color-key-rim),
+      var(--shadow-key);
+  }
+  /* THE LAUNCH — verbatim. Only the transition timing differs between panes. */
+  .keypad-key.is-lit{
+    transform:perspective(560px) translateZ(calc(var(--keypad-pop) * 30px))
+      translateY(calc(var(--keypad-pop) * -4px)) scale(calc(1 + var(--keypad-pop) * .05));
+    color:var(--color-heat-ink);
+    z-index:5;
+    transition:
+      transform var(--dur-up) var(--ease-launch),
+      color var(--duration-fast) var(--ease-standard);
+  }
+  .keypad-key.is-lit::after{opacity:1}
+  .keypad-digit{position:relative;z-index:2;display:block;
+    transition:transform var(--dur-down) var(--ease-down)}
+  .keypad-key.is-lit .keypad-digit{
+    transform:scale(calc(1 + var(--keypad-pop) * .07));
+    transition:transform var(--dur-up) var(--ease-launch);
+  }
+
+  /* ---- quick fares : verbatim ---- */
+  .qf-col{position:relative;z-index:1;display:flex;flex:0 0 26%;min-width:0;
+    flex-direction:column;gap:8px;padding-left:10px;border-left:1px solid var(--color-line)}
+  .qf-chip{flex:1;min-height:0;border:0;border-radius:100px;padding:0 4px;
+    font:inherit;font-size:16px;font-weight:750;color:var(--color-amber);letter-spacing:-.01em;
+    background:var(--color-amber-soft);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 22%, transparent);
+    transition:
+      transform var(--duration-fast) var(--ease-standard),
+      opacity var(--duration-base) var(--ease-standard);
+    will-change:transform}
+  .qf-pound{color:color-mix(in srgb, var(--color-amber) 55%, var(--color-muted));font-size:12px}
+
+  /* ---- THE RACK FOCUS — the eighteen-element version, NOW pane only ---- */
+  .now .console-tray.is-busy .keypad-key:not(.is-lit){
+    opacity:.84;
+    transform:perspective(560px) translateZ(calc(var(--keypad-pop) * -6px))
+      scale(calc(1 - var(--keypad-pop) * .012));
+  }
+  .now .console-tray.is-busy .qf-chip{
+    opacity:.86;
+    transform:scale(calc(1 - var(--keypad-pop) * .01));
+  }
+  /* FIX pane: the dim is carried entirely by the scrim that is ALREADY THERE,
+     deepened from .12 to .22. Eleven keys and four chips transition nothing. */
+  .fix.scrimonly .console-tray.is-busy::before{opacity:.22}
+
+  /* FIX pane timing: fast attack, soft non-overshooting return. */
+  .fix.fasttime{
+    --dur-up:calc(110ms * var(--speed));
+    --dur-down:calc(200ms * var(--speed));
+    --ease-down:var(--ease-standard);
+  }
+
+  .add{margin-top:10px;border:0;border-radius:16px;padding:15px;font:inherit;font-size:17px;
+    font-weight:750;background:linear-gradient(180deg,var(--color-amber-bright),var(--color-amber));
+    color:var(--color-add-ink);box-shadow:var(--shadow-add);text-align:center}
+
+  /* ---------- readouts ---------- */
+  .read{margin-top:12px;background:var(--card);border:1px solid var(--pageline);
+    border-radius:13px;padding:4px 13px 9px}
+  .read dl{display:grid;grid-template-columns:1fr auto;gap:0;margin:0}
+  .read dt{font-size:12.3px;color:var(--pagemute);padding:6px 0;border-bottom:1px solid var(--pageline)}
+  .read dd{margin:0;padding:6px 0;border-bottom:1px solid var(--pageline);text-align:right;
+    font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:12.8px;font-weight:650}
+  .read dl > :nth-last-child(1), .read dl > :nth-last-child(2){border-bottom:0}
+  .read dd.bad{color:var(--color-red)}
+  .read dd.ok{color:var(--color-teal)}
+  .read dd .u{font-weight:400;color:var(--pagemute);font-size:11px}
+  .hint{font-size:11.5px;color:var(--pagemute);margin:7px 4px 0;line-height:1.5}
+
+  table.tbl{border-collapse:collapse;width:100%;max-width:82ch;font-size:13.2px;margin-top:6px}
+  table.tbl th,table.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--pageline);
+    vertical-align:top}
+  table.tbl th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--pagemute)}
+  table.tbl td.n{font-family:ui-monospace,Menlo,monospace;white-space:nowrap}
+  ol.steps{max-width:82ch;line-height:1.65;font-size:13.8px;padding-left:20px}
+  ol.steps li{margin-bottom:9px}
+</style>
+
+<div class="wrap">
+  <h1>Why the pop feels slow — and what it feels like fixed</h1>
+  <p class="lede">
+    Press a key on both phones. They run the <b>same launch</b>: same transform, same perspective,
+    same <code>--keypad-pop: 4.5</code>, same gradients, all lifted from <code>index.css</code>.
+    Nothing about the 3D effect is reduced on the right. What changes is <b>when the press starts</b>,
+    <b>how long it runs</b>, and <b>how many elements come along</b>.
+  </p>
+  <p class="sub">
+    The left phone is <code>main</code> as it stands after PR&nbsp;#25. The right is the four changes
+    proposed. Use the ladder to turn each one off and see what it was buying.
+  </p>
+
+  <div class="controls">
+    <div class="ctl"><span class="lbl">Device</span>
+      <div class="seg" data-group="dev">
+        <button data-v="13p" aria-pressed="false">iPhone 13 Pro</button>
+        <button data-v="x" aria-pressed="true">iPhone X</button>
+      </div>
+    </div>
+    <div class="ctl"><span class="lbl">Simulation</span>
+      <div class="seg" data-group="sim">
+        <button data-v="on" aria-pressed="true">On</button>
+        <button data-v="off" aria-pressed="false">Off</button>
+      </div>
+    </div>
+    <div class="ctl"><span class="lbl">Speed</span>
+      <div class="seg" data-group="speed">
+        <button data-v="1" aria-pressed="true">Real time</button>
+        <button data-v="4" aria-pressed="false">Slow 4&times;</button>
+      </div>
+    </div>
+    <div class="ctl"><span class="lbl">Theme</span>
+      <div class="seg" data-group="theme">
+        <button data-v="dark" aria-pressed="true">Dark</button>
+        <button data-v="light" aria-pressed="false">Light</button>
+      </div>
+    </div>
+    <div class="ctl"><button class="fire" id="stress">Type &pound;12.50 on both</button></div>
+  </div>
+
+  <div class="ladder" id="ladder">
+    <label><input type="checkbox" id="f-down" checked>
+      Start on <span class="tag">pointerdown</span></label>
+    <label><input type="checkbox" id="f-time" checked>
+      Fast attack <span class="tag">110ms up / 200ms down, no overshoot back</span></label>
+    <label><input type="checkbox" id="f-scrim" checked>
+      One scrim <span class="tag">instead of 15 transitions</span></label>
+    <label><input type="checkbox" id="f-react" checked>
+      No re-render per press <span class="tag">1 render, not 3</span></label>
+  </div>
+
+  <div class="stage" id="stage"></div>
+
+  <h2>What the four changes are, in the codebase</h2>
+  <table class="tbl">
+    <tr><th>Change</th><th>Where</th><th>What it is now</th><th>What it becomes</th></tr>
+    <tr>
+      <td><b>Start on touch-down</b></td>
+      <td class="n">Keypad.tsx:144<br>index.css:1252</td>
+      <td>Press fires on <code>onClick</code>, i.e. after touchend. <code>:active</code> is
+        supposed to cover the down-stroke, but iOS Safari only applies it when the element has a
+        directly-bound touch handler or <code>cursor: pointer</code> — React binds at the root and
+        the key sets neither. So on the phone there is likely <b>no down-stroke feedback at all</b>.</td>
+      <td><code>onPointerDown</code>, plus <code>touch-action: manipulation</code>,
+        <code>cursor: pointer</code> and a transparent tap highlight on the key.</td>
+    </tr>
+    <tr>
+      <td><b>Fast attack, soft return</b></td>
+      <td class="n">Keypad.tsx:42<br>index.css:172</td>
+      <td><code>LIT_MS</code> 190ms held, then a 260ms launch — and the <i>return</i> reuses
+        <code>--ease-launch</code>, <code>cubic-bezier(.34,1.56,.5,1)</code>, so the key
+        overshoots on the way <b>down</b> too and springs back through the tray.
+        ≈450ms of motion continuing after the thumb has gone.</td>
+      <td>≈110ms up (keep the overshoot — that is the "thrown off the tray" character),
+        ≈200ms down on <code>--ease-standard</code> with no overshoot.
+        <code>--keypad-pop</code> does not move.</td>
+    </tr>
+    <tr>
+      <td><b>One scrim, not fifteen</b></td>
+      <td class="n">index.css:1612–1624</td>
+      <td>The rack focus fades <i>and transforms</i> 11 keys and 4 chips per press. With
+        <code>will-change</code> deliberately gone (correctly — it caused the iPhone X artifact),
+        Safari promotes, rasterises and then discards ~15 layers inside the frame of the tap,
+        in both directions.</td>
+      <td>Delete both rules. The tray scrim <code>.console-tray::before</code> (index.css:1464)
+        already exists, already fades on <code>is-busy</code>, and is already one element with
+        <code>will-change: opacity</code>. Deepen it 0.12 → 0.22 and it carries the whole dim.
+        The <code>translateZ(-6px)</code> recede is sub-pixel at that scale — nobody can see it and
+        every key pays for it.</td>
+    </tr>
+    <tr>
+      <td><b>Stop re-rendering the console</b></td>
+      <td class="n">TodayScreen.tsx:71, 217–222</td>
+      <td><code>setAmount</code> + <code>setLit</code> + <code>onBusyChange → setPadBusy</code>
+        (true, then false again 190ms later) rebuild the whole console 3–4 times per digit, landing
+        on top of the animation. The inline <code>onKey</code>/<code>onPick</code> closures mean
+        nothing downstream can memoise either.</td>
+      <td>Carry lit/busy as a class on a ref, not as React state. A keypress should touch exactly
+        one piece of state — the amount.</td>
+    </tr>
+  </table>
+
+  <div class="note sim">
+    <b>What this page cannot tell you.</b> The device profiles below are the simulation, and they
+    are <b>estimates chosen to match the driver's own report</b> — the 13 Pro slightly off, the X
+    badly off — not measurements taken from either phone. On every press this page burns main
+    thread synchronously: <code>elements&nbsp;×&nbsp;per-element&nbsp;cost&nbsp;+&nbsp;renders&nbsp;×&nbsp;per-render&nbsp;cost</code>.
+    That models raster/composite setup and React landing on the press. It encodes the diagnosis;
+    it does not test it. Turn <b>Simulation off</b> for the honest desktop comparison — the timing
+    and element-count differences survive, because those are real CSS running in your browser right now.
+  </div>
+
+  <div class="note">
+    <b>The fifth thing, which this page cannot show at all:</b> there is no haptic on either phone.
+    <code>navigator.vibrate</code> (Keypad.tsx:122) is not implemented in iOS Safari — it is a silent
+    no-op on every iPhone, and always has been. A tick is a real part of why a native keypad feels
+    crisp. The only web route on iOS is the <code>&lt;label&gt;</code> +
+    <code>&lt;input type="checkbox" switch&gt;</code> trick (iOS 17.4+), which is a hack and needs
+    verifying on the actual device. Worth one experiment; not worth blocking on.
+  </div>
+
+  <h2>Suggested order</h2>
+  <ol class="steps">
+    <li><b>Change 1 and 2 together</b>, then a preview channel and both phones. Small diff, and I
+      think nearly all of the perceived win is here — it is fixed dead time, which is why you feel it
+      on a 13 Pro as well.</li>
+    <li><b>Change 3 and 4</b> are the real frame-rate work for the iPhone X. Worth doing regardless,
+      but second: if 1 and 2 fix the feel, these stop being urgent and become housekeeping.</li>
+    <li>Desktop cannot validate any of this — same rule the last two keypad plans were written
+      under. The preview-channel-to-device loop is the only honest verification.</li>
+  </ol>
+</div>
+
+<script>
+/* ============================================================
+   ONE template, two panes. The panes differ ONLY in the CSS block that
+   applies and in which event starts the press. Everything else is shared.
+   ============================================================ */
+
+var KEYS = ['1','2','3','4','5','6','7','8','9','00','0','back'];
+var FARES = [5,8,10,12];
+
+/* ---- device profiles. SIMULATED. See the note in the page. ----
+   gap       : ms from touchend to `click` on iOS Safari, plus the browser's
+               own hesitation before it will commit to a tap being a tap.
+   perEl     : ms of main thread per element whose transition has to be set up
+               (style recalc, layer promotion, raster, composite).
+   perRender : ms per React render of the console subtree.
+   These are ESTIMATES. They were picked so the two devices land where the
+   driver put them by feel. Nothing here was measured on a phone. */
+var DEVICE = {
+  '13p': { name:'iPhone 13 Pro', gap:60,  perEl:0.35, perRender:1.4 },
+  'x':   { name:'iPhone X',      gap:110, perEl:1.10, perRender:4.5 }
+};
+
+var state = {
+  dev:'x', sim:true, speed:1, theme:'dark',
+  down:true, time:true, scrim:true, react:true
+};
+
+/* ---------- build ---------- */
+function paneHTML(kind){
+  var isNow = kind === 'now';
+  var keys = KEYS.map(function(k){
+    var back = k === 'back';
+    return '<button class="keypad-key' + (back ? ' is-back' : '') + '" data-k="' + k + '">' +
+             '<span class="keypad-digit">' + (back ? '⌫' : k) + '</span>' +
+           '</button>';
+  }).join('');
+  var chips = FARES.map(function(f){
+    return '<button class="qf-chip"><span class="qf-pound">£</span>' + f + '</button>';
+  }).join('');
+
+  return '' +
+  '<div class="col ' + kind + '" data-pane="' + kind + '">' +
+    '<div class="panehead">' +
+      '<span class="panetag">' + (isNow ? '● Now — on main' : '✓ After the four changes') + '</span>' +
+      '<span class="panesub">' + (isNow ? 'fires on touch-up' : 'fires on touch-down') + '</span>' +
+    '</div>' +
+    '<div class="frame"><div class="notch"></div>' +
+      '<div class="console">' +
+        '<div class="hdr">' +
+          '<div class="day">Tuesday<small>28 July</small></div>' +
+          '<div class="gear">⚙</div>' +
+        '</div>' +
+        '<div class="meter">' +
+          '<div class="lab">Today\'s takings</div>' +
+          '<div class="big">£184<span class="p">.50</span></div>' +
+          '<div class="trips">14 trips</div>' +
+        '</div>' +
+        '<div class="input-console">' +
+          '<div class="seg-cat"><span class="on">Standard fare</span><span>School run</span></div>' +
+          '<div class="amt-row">' +
+            '<div class="amt empty"><span class="pounds">£0</span><span class="pence">.00</span></div>' +
+            '<div class="pay">Cash</div>' +
+          '</div>' +
+          '<div class="amt-rule"></div>' +
+          '<div class="keypad-tray console-tray">' +
+            '<div class="kp-grid">' + keys + '</div>' +
+            '<div class="qf-col">' + chips + '</div>' +
+          '</div>' +
+          '<div class="add">Add trip</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="tabbar">' +
+        '<div class="on"><b>◉</b>Today</div><div><b>▤</b>Stats</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="read"><dl>' +
+      '<dt>Touch → first pixel</dt><dd data-r="ttf">—</dd>' +
+      '<dt>Motion still running after release</dt><dd data-r="tail">—</dd>' +
+      '<dt>Elements transitioned per press</dt><dd data-r="els">—</dd>' +
+      '<dt>Main thread burned per press <span class="u">sim</span></dt><dd data-r="burn">—</dd>' +
+      '<dt>Longest frozen frame typing £12.50</dt><dd data-r="drop">—</dd>' +
+    '</dl></div>' +
+    '<p class="hint">' + (isNow
+      ? 'Press and hold: nothing happens until you let go. That is the shipped behaviour on iOS.'
+      : 'Press and hold: it launches under your finger and stays up until you release.') +
+    '</p>' +
+  '</div>';
+}
+
+document.getElementById('stage').innerHTML = paneHTML('now') + paneHTML('fix');
+
+var panes = {};
+['now','fix'].forEach(function(k){
+  var el = document.querySelector('[data-pane="' + k + '"]');
+  panes[k] = {
+    kind:k, el:el,
+    tray:el.querySelector('.console-tray'),
+    amt:el.querySelector('.amt'),
+    rule:el.querySelector('.amt-rule'),
+    read:{}, value:'', timer:null, lit:null, drops:0
+  };
+  el.querySelectorAll('[data-r]').forEach(function(d){ panes[k].read[d.dataset.r] = d; });
+});
+
+/* ---------- the simulated device tax ----------
+   Burns main thread synchronously, right where the real work would land. */
+function burn(ms){
+  if(!state.sim || ms <= 0) return;
+  var end = performance.now() + ms;
+  while(performance.now() < end){ /* deliberately blocking */ }
+}
+
+/* How many elements this pane actually asks the browser to transition on a
+   press. Counted off the DOM rather than asserted, so the ladder changes it. */
+function elementCount(p){
+  var lit = 1, digit = 1, scrim = 1;
+  if(p.kind === 'now') return lit + digit + scrim + 11 + 4;      /* 18 */
+  if(!state.scrim)     return lit + digit + scrim + 11 + 4;      /* ladder off */
+  return lit + digit + scrim;                                    /* 3 */
+}
+function renderCount(p){
+  if(p.kind === 'now') return 3;
+  return state.react ? 1 : 3;
+}
+function pressCost(p){
+  var d = DEVICE[state.dev];
+  return elementCount(p) * d.perEl + renderCount(p) * d.perRender;
+}
+function releaseCost(p){
+  var d = DEVICE[state.dev];
+  return elementCount(p) * d.perEl + d.perRender;
+}
+
+/* ---------- the amount, so the pad does something ---------- */
+function apply(v, k){
+  if(k === 'back') return v.slice(0, -1);
+  if(k === '00')   return v.length && v.length <= 4 ? v + '00' : v;
+  return v.length >= 6 ? v : (v === '' && k === '0' ? '' : v + k);
+}
+function paint(p){
+  var v = p.value, n = (parseInt(v || '0', 10) / 100);
+  var s = n.toFixed(2).split('.');
+  p.amt.classList.toggle('empty', !v);
+  p.amt.querySelector('.pounds').textContent = '£' + s[0];
+  p.amt.querySelector('.pence').textContent = '.' + s[1];
+  p.rule.classList.toggle('on', !!v);
+}
+
+/* ---------- press / release ---------- */
+function litHold(p){
+  /* NOW holds `is-lit` for LIT_MS = 190 regardless of the finger.
+     FIX releases with the finger, floor of one attack. */
+  return p.kind === 'now' ? 190 : (state.time ? 110 : 190);
+}
+
+function beginPress(p, key, t0){
+  var btn = p.el.querySelector('[data-k="' + key + '"]');
+  if(!btn) return;
+  if(p.timer){ clearTimeout(p.timer); p.timer = null; }
+  if(p.lit && p.lit !== btn) p.lit.classList.remove('is-lit');
+
+  p.value = apply(p.value, key);
+  paint(p);
+
+  burn(pressCost(p));               /* the device tax, landing on the press */
+
+  btn.classList.add('is-lit');
+  p.tray.classList.add('is-busy');
+  p.lit = btn;
+
+  /* Touch -> first pixel: measured, not asserted. */
+  requestAnimationFrame(function(){
+    requestAnimationFrame(function(){
+      var ms = Math.round(performance.now() - t0);
+      var d = p.read.ttf;
+      d.textContent = ms + ' ms';
+      d.className = ms > 130 ? 'bad' : (ms < 70 ? 'ok' : '');
+      updateStatic(p);
+    });
+  });
+}
+
+function endPress(p){
+  if(!p.lit) return;
+  var wait = litHold(p);
+  p.timer = setTimeout(function(){
+    burn(releaseCost(p));
+    if(p.lit) p.lit.classList.remove('is-lit');
+    p.lit = null;
+    p.tray.classList.remove('is-busy');
+    p.timer = null;
+  }, wait);
+}
+
+/* NOW starts on pointerUP + the simulated iOS click gap, because that is what
+   `onClick` plus an unreliable `:active` amounts to on the phone.
+   FIX starts on pointerDOWN. */
+function wire(p){
+  p.el.querySelectorAll('.keypad-key').forEach(function(btn){
+    var key = btn.dataset.k;
+    btn.addEventListener('pointerdown', function(e){
+      e.preventDefault();
+      var t0 = performance.now();
+      var startsOnDown = (p.kind === 'fix') && state.down;
+      if(startsOnDown){
+        beginPress(p, key, t0);
+        var up = function(){
+          endPress(p);
+          window.removeEventListener('pointerup', up);
+          window.removeEventListener('pointercancel', up);
+        };
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+      } else {
+        var up2 = function(){
+          window.removeEventListener('pointerup', up2);
+          window.removeEventListener('pointercancel', up2);
+          var fire = function(){ beginPress(p, key, t0); endPress(p); };
+          if(state.sim) setTimeout(fire, DEVICE[state.dev].gap);
+          else fire();
+        };
+        window.addEventListener('pointerup', up2);
+        window.addEventListener('pointercancel', up2);
+      }
+    });
+  });
+}
+wire(panes.now); wire(panes.fix);
+
+/* ---------- readouts that do not need a press ---------- */
+function updateStatic(p){
+  var down = (p.kind === 'fix' && state.time) ? 200 : 260;
+  var tail = litHold(p) + down;
+  p.read.tail.textContent = tail + ' ms';
+  p.read.tail.className = tail > 380 ? 'bad' : (tail < 330 ? 'ok' : '');
+
+  var els = elementCount(p);
+  p.read.els.textContent = els;
+  p.read.els.className = els > 8 ? 'bad' : 'ok';
+
+  var b = pressCost(p) + releaseCost(p);
+  p.read.burn.textContent = state.sim ? (Math.round(b * 10) / 10) + ' ms' : 'off';
+  p.read.burn.className = !state.sim ? '' : (b > 25 ? 'bad' : (b < 12 ? 'ok' : ''));
+}
+function refresh(){
+  document.documentElement.dataset.theme = state.theme;
+  document.documentElement.style.setProperty('--speed', state.speed);
+  panes.fix.el.classList.toggle('fasttime', state.time);
+  panes.fix.el.classList.toggle('scrimonly', state.scrim);
+  updateStatic(panes.now); updateStatic(panes.fix);
+}
+
+/* ---------- controls ---------- */
+function group(name, fn){
+  var seg = document.querySelector('[data-group="' + name + '"]');
+  seg.addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    seg.querySelectorAll('button').forEach(function(x){
+      x.setAttribute('aria-pressed', String(x === b));
+    });
+    fn(b.dataset.v);
+    refresh();
+  });
+}
+group('dev',   function(v){ state.dev = v; });
+group('sim',   function(v){ state.sim = v === 'on'; });
+group('speed', function(v){ state.speed = Number(v); });
+group('theme', function(v){ state.theme = v; });
+
+[['f-down','down'],['f-time','time'],['f-scrim','scrim'],['f-react','react']].forEach(function(pair){
+  document.getElementById(pair[0]).addEventListener('change', function(e){
+    state[pair[1]] = e.target.checked;
+    refresh();
+  });
+});
+
+/* ---------- stress: type the same fare on both, count dropped frames ---------- */
+var stressBtn = document.getElementById('stress');
+stressBtn.addEventListener('click', function(){
+  stressBtn.disabled = true;
+  ['now','fix'].forEach(function(k){
+    panes[k].value = ''; paint(panes[k]);
+    panes[k].read.drop.textContent = '…';
+    panes[k].read.drop.className = '';
+  });
+
+  /* Longest frozen frame per pane: the largest gap between consecutive rAF
+     callbacks while that pane is the one being typed on. Three warm-up frames
+     are discarded — the first frame after a click always runs long for reasons
+     that have nothing to do with the keypad. */
+  var worst = { now:0, fix:0 };
+  var current = null, last = performance.now(), running = true, warm = 0;
+  (function tick(now){
+    if(!running) return;
+    var delta = now - last; last = now;
+    if(warm < 3){ warm++; }
+    else if(current && delta > worst[current]) worst[current] = delta;
+    requestAnimationFrame(tick);
+  })(performance.now());
+
+  /* Both panes get an IDENTICAL synthetic press: 70ms of finger-down, 4 digits
+     at 175ms. Sequential, not simultaneous, so neither pane's burn pollutes the
+     other's frame count. */
+  var seq = ['1','2','5','0'];
+  function run(kind, done){
+    var p = panes[kind]; current = kind; var i = 0;
+    (function next(){
+      if(i >= seq.length){
+        setTimeout(function(){ current = null; done(); }, 520);
+        return;
+      }
+      var key = seq[i++], t0 = performance.now();
+      if(p.kind === 'fix' && state.down){
+        beginPress(p, key, t0);
+        setTimeout(function(){ endPress(p); }, 70);
+      } else {
+        setTimeout(function(){
+          beginPress(p, key, t0); endPress(p);
+        }, 70 + (state.sim ? DEVICE[state.dev].gap : 0));
+      }
+      setTimeout(next, 175);
+    })();
+  }
+  run('now', function(){
+    run('fix', function(){
+      running = false;
+      ['now','fix'].forEach(function(k){
+        var d = panes[k].read.drop, ms = Math.round(worst[k]);
+        d.textContent = ms + ' ms';
+        d.className = ms > 33 ? 'bad' : (ms <= 20 ? 'ok' : '');
+      });
+      stressBtn.disabled = false;
+    });
+  });
+});
+
+refresh();
+</script>

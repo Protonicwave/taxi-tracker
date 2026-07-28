@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDayBoundary } from '@/data/day-boundary';
 import { useQuickFares } from '@/data/quick-fares';
 import { addFare, deleteFare, editFare, useTransactions } from '@/data/transactions';
@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn';
 import { formatDayMonth, formatWeekday, parseISODate } from '@/lib/date';
 import { useShiftNow } from '@/lib/useShiftNow';
 import { Button } from '@/ui/Button';
-import { Keypad } from '@/ui/Keypad';
+import { Keypad, type KeypadKey } from '@/ui/Keypad';
 import { Meter } from '@/ui/Meter';
 import { Segmented } from '@/ui/Segmented';
 import { useShowToast } from '@/ui/toast-context';
@@ -64,11 +64,27 @@ export function TodayScreen() {
   // written back on every change, so a normal day needs no taps. Add clears
   // the amount but never the method.
   const [method, setMethodState] = useState<PaymentMethod>(readLastMethod);
-  // True while a key is still in the air. The pad reports it up here because
-  // the rack focus is about everything the pressed key is *not*: the other
-  // keys, and the quick fares, which are a sibling of the keypad rather than a
-  // child of it. The flag therefore lives on the tray they share.
-  const [padBusy, setPadBusy] = useState(false);
+  // The rack focus is about everything the pressed key is *not*: the other keys
+  // and the quick fares, which are a sibling of the keypad rather than a child
+  // of it. So the flag lives on the tray they share, and this screen owns it,
+  // because this screen is what renders that tray. The pad only reports.
+  //
+  // It is a class written by hand and NOT state, deliberately (2026-07-28). As
+  // state it re-rendered this entire screen twice per digit — header, hero,
+  // segmented control, keypad, chips, the lot — to set one class on one div, and
+  // it landed mid-press every time. Nothing else reads it and nothing derives
+  // from it, so React holding it bought nothing at all.
+  const trayRef = useRef<HTMLDivElement | null>(null);
+  const setPadBusy = useCallback((busy: boolean) => {
+    trayRef.current?.classList.toggle('is-busy', busy);
+  }, []);
+
+  // Stable, so the memoised pad is not rebuilt by the amount changing under it.
+  // The functional update is what makes that possible: this needs no deps
+  // because it never reads the current amount, it asks for it.
+  const pressKey = useCallback((key: KeypadKey) => {
+    setAmount((current) => applyKey(current, key));
+  }, []);
   // The day's trip list lives behind the hero, in a bottom sheet.
   const [tripsOpen, setTripsOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -214,12 +230,12 @@ export function TodayScreen() {
         <AmountRule value={amount} category={category} />
 
         {/* The card-machine: digit grid and quick-fare column on one recessed tray. */}
-        <div className={cn('keypad-tray console-tray', padBusy && 'is-busy')}>
-          <Keypad
-            onKey={(key) => setAmount((current) => applyKey(current, key))}
-            accent={accent}
-            onBusyChange={setPadBusy}
-          />
+        {/* `is-busy` is added and removed on this node by hand — see `setPadBusy`
+            — so this className has to stay constant. Give it anything that
+            varies per render and the next render will wipe the rack focus
+            mid-press. */}
+        <div ref={trayRef} className="keypad-tray console-tray">
+          <Keypad onKey={pressKey} accent={accent} onBusyChange={setPadBusy} />
           <QuickFares
             amounts={quickFares}
             value={amount}

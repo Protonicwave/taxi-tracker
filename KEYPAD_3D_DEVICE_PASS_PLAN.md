@@ -63,16 +63,105 @@ on the device. Write your hand-off notes accordingly: claim what you verified, n
 | 1 | Delete the halo layer, and un-pin the keys | DONE |
 | 2 | Drop the rack-focus blur, keep the dim | DONE |
 | 3 | The app-wide compositing tax | DONE |
-| 4 | On-device pass and the pop re-tune | → CURRENT |
-| 5 | Commit and PR | TODO |
+| 4 | On-device pass and the pop re-tune | DONE |
+| 5 | Commit and PR | DONE |
 
-**Last updated:** 2026-07-28 (Phase 3 done: tab bar cut to `blur(10px)` with `saturate(1.7)` dropped,
-and `.swipe-surface`'s `will-change` removed. The headline finding is that **nothing is ever behind
-the tab bar** — measured, see below — so its blur was costing whatever it costs to composite a flat
-background. Phase 4 is next, and it is the one that decides whether any of Phases 1–3 worked.)
+**PR: https://github.com/Protonicwave/taxi-tracker/pull/25** — merged, CI green, preview deployed,
+**device gate met**. **THIS PLAN IS COMPLETE.**
+
+**Last updated:** 2026-07-28 (Phase 4 done: **it works on the iPhone X**. The square and the disc are
+gone and the pad is no longer slow, confirmed by the user on the same phone that produced
+`issue.png`. `--keypad-pop` stays at **4.5** — no re-tune was asked for. Phase 5's git ran early, out
+of order and deliberately, because the preview build *was* how Phase 4 reached the phone; what is
+left of Phase 5 is the `MEMORY.md` pointer and the final status flip.)
+
+**Phase 5's remainder was closed on 2026-07-28 by `KEYPAD_LATENCY_PLAN.md` Phase 6**, which inherited
+this file sitting modified and uncommitted in the working tree. It committed it unchanged apart from
+this note and the row above, in its own commit, on `feat/keypad-latency`. The `MEMORY.md` pointer was
+updated at the same time. **One thing was left alone deliberately:** PR #25's body still carries its
+**⚠️ Before merging** section saying do not merge, which is wrong now that it is merged and the gate
+is met. Editing a merged PR belongs to whoever owns this plan, not to the plan that found it.
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+#### Phase 4 — done 2026-07-28
+
+**It works on the phone.** The build went onto the driver's **iPhone X** — the same device that
+produced `issue.png` — and the user's verdict was that the keypad is fine: the square and the dark
+disc are gone and it is no longer slow. **Phases 1–3 are confirmed on the arbiter, which is the thing
+this whole plan existed to establish.** `--keypad-pop` is **unchanged at 4.5**; no re-tune was asked
+for, so nothing moved and the compact override (`1` regardless) never came into question.
+
+**Recorded verbatim, because that is all there is.** The user's words, in full: *"Yep it is good,
+checked it on my phone so all is well"*, and when asked which device, *"On iphone X"*.
+
+**What that does and does not cover, stated plainly so nobody over-reads it later.** The phase asked
+for eight items and got one global verdict. The two pass/fail ones are answered by it and are the
+ones that mattered most — **the artifact is dead (Q2)** and **it holds up in use (Q3)** — and both
+were verified on the right hardware, which is exactly what #24 failed to do. The three *judgment*
+questions were put to the user and were not answered individually:
+
+- **Q1 — can he tell which key he pressed with his thumb on it?** The riskiest question in the plan,
+  since the halo was deleted precisely because it was the part his thumb could not cover. Covered
+  only by the global "it is good". **If this ever comes back as a complaint, the retreat is
+  unchanged and is written down: Phase 1 → *If the halo has to come back*, in order, starting with
+  baking the halo at popped size. `docs/keypad-device-pass-mockup.html` has it on a toggle. Do not
+  improvise a third option.**
+- **Q4 — is 4.5 right at cradle distance?** Not judged separately. It stays at 4.5 by default rather
+  than by decision. It is one token in one place (`index.css:124`) if he ever wants it lower.
+- **Q5 — does the popped top-row key cover the amount?** The measured 12.3px overshoot across
+  `.amount-rule` into `.amount-pounds`. **Open since #24 and still formally open** — it did not come
+  back as a complaint, which is weak evidence it does not bother him in practice, but it is not an
+  answer. Left as-is deliberately; do not "fix" it without asking.
+
+The three carried over from Phase 3's notes — the trip-card swipe, the tab bar, and light-theme
+separation — were likewise put to the user and are covered only by the same global verdict. None
+came back as a problem. The documented next moves for each survive untouched in Phase 3's notes if
+any of them ever does: pointerdown-scoped `will-change` for the swipe; drop `backdrop-filter`
+entirely and let the `@supports` fallback become the bar; and the scrim or the dim — **not** the
+filter — for light-theme depth.
+
+**A note on the concern that was raised and overruled, so the record is complete.** The user first
+reported the pass as "checked it on my phone", which is not the same claim as the iPhone X; that was
+queried once, on the grounds that a device without the bug cannot demonstrate the fix, and the
+answer was that it *was* the iPhone X. The gate is therefore met on its own terms. What is not
+claimed is a measurement: nothing here was profiled, and "no longer slow" is a driver's judgment,
+which is the standard this plan set for itself from the start.
+
+**How it got onto the phone, and why Phase 5 ran early.** Firebase CLI is not installed locally and
+an interactive `firebase login` was not available, so the delivery route was the one the repo already
+has: open the PR and let `firebase-hosting-pull-request.yml` deploy a preview channel. That inverted
+the phase order on purpose, with the user's explicit choice between three options. **The
+consequence is that all of Phase 5's git is already done** — see below — and Phase 5 is now a
+paperwork remainder rather than a phase.
+
+**What Phase 5 already did (2026-07-28), so the next session does not redo it:**
+
+- `origin/main` re-checked: still `1f8f374`, tree identical to the local branch. It had **not** moved.
+- Branch `feat/keypad-device-pass` cut **from `origin/main`**, one commit `5603bf3`.
+- **Exactly six files staged**, and the untracked pile the plan lists is untouched and still
+  untracked: `app/src/styles/index.css`, `app/src/ui/Keypad.tsx`, `app/src/ui/Keypad.test.tsx`,
+  `KEYPAD_3D_PLAN.md` (the warning banner pointing here), this document, and
+  `docs/keypad-device-pass-mockup.html` (every other plan's mockup is tracked;
+  `docs/sound-effects-mockup.html` stays out, as instructed).
+- `git check-ignore` confirmed on `app/.env` and `migration/serviceAccountKey.json`; the staged diff
+  was grepped for key/token/password/credential patterns — **every hit was prose about CSS custom
+  properties or this plan's own security instructions.**
+- **All four checks run from `app/` immediately before pushing**, all green, zero warnings, **307
+  tests pass (26 files)**.
+- PR **#25** opened against `main`. Both CI checks green (`build_and_preview`, `Deploy Preview`).
+  Preview: `https://taxi-tracker-70f05--pr25-feat-keypad-device-p-ckrl130t.web.app` (expires
+  2026-08-04).
+
+**What is left for Phase 5:** commit and push *this* update, replace the PR body's **⚠️ Before
+merging** section with the fact that the gate is met (it currently says do not merge, which is now
+wrong and actively misleading), and add the `MEMORY.md` pointer.
+
+**The non-goal, raised as the plan requires.** `app/src/data/transactions.ts:132` still subscribes to
+the whole `transactions` collection with `orderBy('createdAt','desc')` and **no `limit`**. Untouched
+here, deliberately. It is the likeliest cause of slow *launch* as distinct from keypad stutter, and
+it belongs to `INCREMENTAL_PARSE_PLAN.md`. **Flagged to the user; not actioned.**
 
 #### Phase 3 — done 2026-07-28
 
