@@ -93,12 +93,47 @@ you are new to the project.
 | 2 | The pop: the two layers and the launch | DONE |
 | 3 | Rack focus: the pad falls away behind it | DONE |
 | 4 | Verify against the mockup | DONE |
-| 5 | Commit and PR | → CURRENT |
+| 5 | Commit and PR | DONE |
 
-**Last updated:** 2026-07-28 (Phase 4 done; on-device cradle pass outstanding as a merge gate).
+**All five phases complete. PR: https://github.com/Protonicwave/taxi-tracker/pull/24**
+
+**Last updated:** 2026-07-28 (Phase 5 done; on-device cradle pass outstanding as a merge gate).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+**Phase 5 — Commit and PR (done).** **PR #24:
+https://github.com/Protonicwave/taxi-tracker/pull/24** — "Make the pressed key pop out of the keypad",
+base `main`, head `feat/keypad-3d`, commit `49d8fc4`.
+
+- **The base had moved, exactly as the plan warned.** `feat/day-rollover` **PR #23 was merged**
+  (2026-07-25), and the branch's three-dot diff against `origin/main` was empty, so per the plan's own
+  rule the new branch was cut from **`origin/main`** (which had advanced `d39da85..d42b453`). The PR
+  therefore shows a clean diff of only this change.
+- **Eight files staged, nothing else.** `app/src/ui/Keypad.tsx`, `app/src/ui/Keypad.test.tsx`,
+  `app/src/styles/index.css`, `app/src/features/trips/TodayScreen.tsx`,
+  `app/src/features/trips/TodayScreen.test.tsx`, `docs/keypad-3d-chosen-mockup.html`,
+  `docs/keypad-3d-mockup.html`, and this plan doc.
+- **The explorer mockup was included, on the user's explicit call.** The plan said to ask rather than
+  assume; the deciding evidence was that **every other mockup in `docs/` is already tracked**,
+  explorers included, so leaving this one out would have broken the convention. The record of what
+  variant C was chosen over now lives in the repo.
+- **Nothing forbidden went in.** `daily_logs.csv`, `daily_log.csv`, every `migration/` file,
+  `run.bat`, `run-prod.bat`, all nine loose images and `docs/sound-effects-mockup.html` all remain
+  unstaged and untracked. `app/.env` and `migration/serviceAccountKey.json` confirmed still ignored
+  via `git check-ignore`. The staged diff was also grepped for key/token/password patterns: the only
+  hits were this document's own prose about not committing secrets.
+- **All four checks were run locally from `app/` immediately before pushing, all green, zero
+  warnings:** `tsc -b`, `eslint . --max-warnings 0`, `vitest run` (**307 tests, 26 files**),
+  `vite build`. This matters because **vitest does not run in CI**, so the green tick on the PR is not
+  evidence the tests pass.
+- **CI is green:** both checks on #24 passed — `build_and_preview` (54s) and `Deploy Preview` (11s).
+  Restating the caveat above because it is the one that bites: CI proves the app builds and deploys,
+  **not** that the 307 tests pass. Those were run locally.
+- **The PR body carries the outstanding gate**, in plain English under a "Before merging" heading, so
+  it cannot be lost between sessions: the three on-device cradle questions from Phase 4, including the
+  honest note that a pressed top-row key covers part of the amount on screen and that this is how the
+  agreed design behaves.
 
 **Phase 4 — Verify against the mockup (done).** **No app file was changed in this phase.** The
 working tree is byte-identical to the end of Phase 3, apart from this document.
