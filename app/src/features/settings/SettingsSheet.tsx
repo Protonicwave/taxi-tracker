@@ -543,8 +543,8 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
               onClick={() => setPadOpen(true)}
               className="block w-full pt-3.5 text-center"
             >
-              <span className="mono text-[38px] leading-none font-bold tracking-[-0.015em] text-ink">
-                <span className="mr-0.5 text-[20px] text-muted">£</span>
+              <span className="amount-live mono text-[38px] leading-none font-bold tracking-[-0.015em]">
+                <span className="amount-sym mr-0.5 text-[20px]">£</span>
                 {formatAmount(amount)}
               </span>
               <span
