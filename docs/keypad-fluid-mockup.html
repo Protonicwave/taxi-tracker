@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0e0b07" />
+    <title>Keypad pop — alive vs liquid</title>
+    <style>
+      /* ------------------------------------------------------------------
+         TWO ANSWERS TO "TOO RIGID", side by side with the shipped build.
+
+         The problem, stated as motion: today's pop is a TRIANGLE WAVE. Straight
+         up for 110ms, instant reversal at the peak (LIT_MS 110 === rise 110, so
+         full extension is held for zero milliseconds), straight back down on an
+         ease-OUT, which is fastest at the apex and so yanks the key off it. Cap
+         and digit share one duration and one easing, so they move as one welded
+         body — no follow-through anywhere in the system.
+
+         Both candidates leave rest FASTER than the shipped build in absolute
+         px/ms, and both last longer. Those are independent knobs: perceived
+         latency is set by the first ~30ms of travel, not by total duration.
+           shipped   slope 4.6 over 110ms = .042 travel/ms
+           ALIVE     slope 12.5 over 160ms = .078   <- 1.9x snappier off the mark
+           LIQUID    slope 10.0 over 190ms = .053   <- 1.3x snappier off the mark
+
+         EVERYTHING below is lifted verbatim from app/src/styles/index.css —
+         the tokens, the dome, the flood layer, the launch transform, the
+         red ⌫ — so the comparison is honest and the winner ports as a swap of
+         six custom properties. The press logic mirrors Keypad.tsx: fires on
+         pointerdown, one restarted timer, `is-lit` written straight onto the
+         node.
+
+         PERF: still one compositor-only transform per key plus the flood
+         layer's opacity. No variant repaints. A longer tail costs the iPhone X
+         a few more composited frames and nothing else.
+         ------------------------------------------------------------------ */
+      :root {
+        /* --- dark theme tokens, from index.css --- */
+        --color-canvas: #14100a;
+        --color-panel: #1a1610;
+        --color-panel-2: #120f0a;
+        --color-ink: #f3ece0;
+        --color-ink-2: #a99c86;
+        --color-muted: #6f6553;
+        --color-line: #2c2519;
+        --color-amber: #ffae1f;
+        --color-red: #ff6b5e;
+        --color-heat-ink: #1a1207;
+        --color-key-a: #302a20;
+        --color-key-b: #221d15;
+        --color-key-c: #15110b;
+        --color-key-top: rgba(255, 255, 255, 0.08);
+        --color-key-gloss: rgba(255, 255, 255, 0.14);
+        --color-key-gloss-lit: rgba(255, 255, 255, 0.6);
+        --color-key-rim: rgba(0, 0, 0, 0.6);
+        --shadow-key: 0 3px 6px -1px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.35);
+        --shadow-tray: inset 0 2px 5px rgba(0, 0, 0, 0.5), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+
+        --keypad-pop: 4.5;
+        --ease-standard: cubic-bezier(0.22, 0.61, 0.36, 1);
+        --duration-fast: 120ms;
+      }
+      :root[data-theme='light'] {
+        --color-canvas: #f7f4ed;
+        --color-panel: #ffffff;
+        --color-panel-2: #efebe1;
+        --color-ink: #1e1c14;
+        --color-ink-2: #6b6353;
+        --color-muted: #9a9285;
+        --color-line: #e2ddd0;
+        --color-amber: #e39a00;
+        --color-red: #d92d20;
+        --color-heat-ink: #ffffff;
+        --color-key-a: #ffffff;
+        --color-key-b: #f5f3ee;
+        --color-key-c: #e5e0d3;
+        --color-key-top: rgba(255, 255, 255, 0.95);
+        --color-key-gloss: rgba(255, 255, 255, 0.92);
+        --color-key-rim: rgba(30, 28, 20, 0.18);
+        --shadow-key: 0 3px 6px -1px rgba(30, 28, 20, 0.14), 0 1px 2px rgba(30, 28, 20, 0.08);
+        --shadow-tray: inset 0 1px 3px rgba(30, 28, 20, 0.07),
+          inset 0 -1px 0 rgba(255, 255, 255, 0.5);
+      }
+
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        background: var(--color-canvas);
+        color: var(--color-ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+        display: flex;
+        flex-direction: column;
+        padding: max(8px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom));
+        gap: 8px;
+        overflow: hidden;
+      }
+      .mono {
+        font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+        font-variant-numeric: tabular-nums;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex: 0 0 auto;
+      }
+      h1 {
+        font-size: 13px;
+        font-weight: 800;
+        margin: 0;
+        letter-spacing: -0.01em;
+      }
+      .tools {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .fps {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--color-ink-2);
+      }
+      .fps b {
+        color: var(--color-amber);
+      }
+      .chip {
+        border: 1px solid var(--color-line);
+        background: var(--color-panel);
+        color: var(--color-ink-2);
+        border-radius: 100px;
+        padding: 5px 10px;
+        font: inherit;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .chip.on {
+        background: color-mix(in srgb, var(--color-amber) 18%, var(--color-panel));
+        border-color: color-mix(in srgb, var(--color-amber) 45%, var(--color-line));
+        color: var(--color-amber);
+      }
+
+      /* ---- the switcher: hittable from the cradle, at arm's length ---- */
+      .variants {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        flex: 0 0 auto;
+      }
+      .variant {
+        border: 1px solid var(--color-line);
+        background: var(--color-panel);
+        color: var(--color-ink-2);
+        border-radius: 12px;
+        padding: 9px 4px;
+        font: inherit;
+        cursor: pointer;
+        display: grid;
+        gap: 2px;
+        justify-items: center;
+        transition: transform var(--duration-fast) var(--ease-standard);
+      }
+      .variant:active {
+        transform: scale(0.95);
+      }
+      .variant.on {
+        background: color-mix(in srgb, var(--color-amber) 16%, var(--color-panel));
+        border-color: color-mix(in srgb, var(--color-amber) 45%, var(--color-line));
+        color: var(--color-amber);
+      }
+      .variant .tag {
+        font-size: 13px;
+        font-weight: 850;
+        line-height: 1;
+        letter-spacing: 0.02em;
+      }
+      .variant .sub {
+        font-size: 9px;
+        font-weight: 700;
+        line-height: 1.15;
+        text-align: center;
+        opacity: 0.85;
+      }
+
+      .blurb {
+        flex: 0 0 auto;
+        font-size: 11.5px;
+        line-height: 1.42;
+        color: var(--color-ink-2);
+        background: var(--color-panel);
+        border: 1px solid var(--color-line);
+        border-radius: 12px;
+        padding: 8px 10px;
+      }
+      .blurb b {
+        color: var(--color-ink);
+      }
+      .blurb .nums {
+        display: block;
+        margin-top: 4px;
+        font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+        font-size: 9.5px;
+        line-height: 1.5;
+        color: var(--color-muted);
+      }
+
+      .readout {
+        flex: 0 0 auto;
+        text-align: center;
+        font-size: 30px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: var(--color-amber);
+        line-height: 1.05;
+      }
+      .readout .p {
+        font-size: 18px;
+        opacity: 0.75;
+      }
+
+      /* ================= THE PAD — index.css, verbatim ================= */
+      .keypad-tray {
+        background: var(--color-panel-2);
+        box-shadow: var(--shadow-tray);
+        border-radius: 18px;
+        padding: 11px;
+        flex: 1 1 auto;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        /* Rows take the keys' own square height rather than an even share of a
+           tall tray — otherwise every cap stretches to an oval and the pop being
+           judged is not the pop that ships. */
+        grid-template-rows: repeat(4, auto);
+        align-content: center;
+        gap: 9px;
+      }
+      .keypad-key {
+        --key-accent: var(--color-amber);
+        --key-flood: var(--key-accent);
+        position: relative;
+        display: grid;
+        place-items: center;
+        aspect-ratio: 1;
+        width: 100%;
+        min-height: 0;
+        border: 0;
+        padding: 0;
+        border-radius: 50%;
+        font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: 22px;
+        font-weight: 600;
+        color: var(--color-ink);
+        cursor: pointer;
+        touch-action: manipulation;
+        transform-origin: 50% 50%;
+        background:
+          radial-gradient(42% 34% at 50% 14%, var(--color-key-gloss), transparent 72%),
+          radial-gradient(
+            118% 118% at 50% 4%,
+            color-mix(in srgb, var(--color-key-a) 80%, white) 10%,
+            var(--color-key-b) 60%,
+            var(--color-key-c) 100%
+          );
+        box-shadow:
+          inset 0 1.5px 0 var(--color-key-top),
+          inset 0 -5px 8px -4px var(--color-key-rim),
+          var(--shadow-key);
+        /* THE RETURN, read off the resting state because coming down is a move
+           TO this rule — same as index.css. Each variant supplies the tokens. */
+        transition:
+          transform var(--dur-down) var(--ease-down),
+          color var(--duration-fast) var(--ease-standard);
+      }
+      .keypad-key::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        border-radius: 50%;
+        pointer-events: none;
+        background:
+          radial-gradient(42% 34% at 50% 14%, var(--color-key-gloss-lit), transparent 72%),
+          radial-gradient(
+            118% 118% at 50% 4%,
+            color-mix(in srgb, var(--key-flood) 72%, white) 10%,
+            var(--key-flood) 60%,
+            color-mix(in srgb, var(--key-flood) 74%, black) 100%
+          );
+        opacity: 0;
+        transition: opacity 140ms var(--ease-standard);
+      }
+      .keypad-key.is-back {
+        --key-flood: var(--color-red);
+        color: var(--color-red);
+        font-size: 20px;
+      }
+      /* THE LAUNCH — the transform is index.css's, unchanged. Only the timing
+         tokens differ between variants. */
+      .keypad-key.is-lit,
+      .keypad-key:active {
+        transform: perspective(560px) translateZ(calc(var(--keypad-pop) * 30px))
+          translateY(calc(var(--keypad-pop) * -4px)) scale(calc(1 + var(--keypad-pop) * 0.05));
+        color: var(--color-heat-ink);
+        z-index: 5;
+        transition:
+          transform var(--dur-up) var(--ease-up),
+          color var(--duration-fast) var(--ease-standard);
+      }
+      .keypad-key.is-lit::after,
+      .keypad-key:active::after {
+        opacity: 1;
+      }
+      .keypad-digit {
+        position: relative;
+        z-index: 2;
+        display: block;
+        transition: transform var(--dur-digit-down) var(--ease-down);
+      }
+      .keypad-key.is-lit .keypad-digit,
+      .keypad-key:active .keypad-digit {
+        transform: scale(calc(1 + var(--keypad-pop) * 0.07));
+        /* THE FOLLOW-THROUGH — the one structural addition. The glyph leaves a
+           beat after the cap and catches up during the dwell, so the number and
+           the cap stop being a single welded body. This delay is the difference
+           between "a thing moved" and "a thing with parts moved". */
+        transition: transform var(--dur-up) var(--ease-up) var(--delay-digit);
+      }
+
+      /* ===================== THE THREE PADS ===================== */
+
+      /* ---- SHIPPED: the control. The triangle wave described up top. ---- */
+      [data-variant='shipped'] {
+        --dur-up: 110ms;
+        --ease-up: cubic-bezier(0.34, 1.56, 0.5, 1);
+        --dur-down: 200ms;
+        --ease-down: cubic-bezier(0.22, 0.61, 0.36, 1);
+        --dur-digit-down: 200ms;
+        --delay-digit: 0ms;
+      }
+
+      /* ---- ALIVE: springier. Fluidity from overshoot and follow-through.
+         Launch slope 12.5 — it leaves the tray almost twice as fast as shipped
+         — then overshoots hard, hangs 70ms, and drops with a slight impact
+         (the down curve ends at 1.06, so the cap dips a hair INTO the tray on
+         landing and settles back out). The number trails 30ms behind the cap
+         and is still catching up when the cap reaches the top. Reads playful,
+         toy-like, awake. Risk: it is a work tool used forty times a shift. ---- */
+      [data-variant='alive'] {
+        --dur-up: 160ms;
+        --ease-up: cubic-bezier(0.12, 1.5, 0.3, 1);
+        --dur-down: 250ms;
+        --ease-down: cubic-bezier(0.42, 0, 0.28, 1.06);
+        --dur-digit-down: 300ms;
+        --delay-digit: 30ms;
+      }
+
+      /* ---- LIQUID: heavier. Fluidity from duration, dwell and the drop curve,
+         with the overshoot taken OUT rather than pushed — the up curve tops out
+         at 1.0 and never crosses it, so the key rises and stops dead level
+         instead of bouncing. Launch slope 10, still snappier off the mark than
+         shipped. 100ms hang at the apex, then a genuinely heavy fall: the down
+         curve is an ease-IN, so the key accelerates away from the peak the way
+         a dropped thing does, and lands soft with no rebound. Reads calm,
+         weighted, expensive. Risk: reads slower than it is. ---- */
+      [data-variant='liquid'] {
+        --dur-up: 190ms;
+        --ease-up: cubic-bezier(0.1, 1, 0.25, 1);
+        --dur-down: 320ms;
+        --ease-down: cubic-bezier(0.5, 0, 0.25, 1);
+        --dur-digit-down: 340ms;
+        --delay-digit: 25ms;
+      }
+
+      /* ---- squash & stretch, the optional extra ----
+         A transition cannot do it: the cap has to be thin-and-tall on the way
+         up and wide-and-flat on landing, which is three stages, not two. So in
+         this mode the transform comes off CSS entirely and is driven by WAAPI
+         keyframes instead (see popFrames). Deliberately NOT `linear()` easing —
+         that is Safari 17.4+, and an iPhone X tops out at iOS 16.7, so it would
+         be dead on the phone this is for. WAAPI is Safari 13.1 and composites
+         the same way. `is-lit` still runs the flood and the digit. */
+      .keypad-tray.waapi .keypad-key.is-lit,
+      .keypad-tray.waapi .keypad-key:active {
+        transform: none;
+      }
+      .keypad-tray.waapi .keypad-key {
+        transition: color var(--duration-fast) var(--ease-standard);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .keypad-key,
+        .keypad-digit,
+        .keypad-key::after {
+          transition-duration: 1ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Pop: alive vs liquid</h1>
+      <div class="tools">
+        <span class="fps mono">fps <b id="fps">–</b></span>
+        <button class="chip" id="squash" type="button">Squash</button>
+        <button class="chip" id="theme" type="button">Light</button>
+      </div>
+    </header>
+
+    <div class="variants" id="variants">
+      <button class="variant on" type="button" data-v="shipped">
+        <span class="tag">SHIPPED</span><span class="sub">the control</span>
+      </button>
+      <button class="variant" type="button" data-v="alive">
+        <span class="tag">ALIVE</span><span class="sub">springier</span>
+      </button>
+      <button class="variant" type="button" data-v="liquid">
+        <span class="tag">LIQUID</span><span class="sub">heavier</span>
+      </button>
+    </div>
+
+    <div class="blurb" id="blurb"></div>
+
+    <div class="readout mono"><span class="p">£</span><span id="amount">0.00</span></div>
+
+    <div class="keypad-tray" id="pad" data-variant="shipped"></div>
+
+    <script>
+      /* ---- the pad, laid out as KEYS in Keypad.tsx ---- */
+      const KEYS = [
+        ['1', '1'], ['2', '2'], ['3', '3'],
+        ['4', '4'], ['5', '5'], ['6', '6'],
+        ['7', '7'], ['8', '8'], ['9', '9'],
+        ['00', '00'], ['0', '0'], ['back', '⌫'],
+      ];
+      const pad = document.getElementById('pad');
+      for (const [key, label] of KEYS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'keypad-key' + (key === 'back' ? ' is-back' : '');
+        b.dataset.key = key;
+        b.innerHTML = '<span class="keypad-digit">' + label + '</span>';
+        pad.appendChild(b);
+      }
+
+      /* ---- the variants, and the ONE number that is not in the stylesheet:
+             the hold. In Keypad.tsx that is LIT_MS, and today it equals the
+             rise exactly, which is why there is no dwell at all. Here it is
+             rise + dwell. ---- */
+      const V = {
+        shipped: { up: 110, dwell: 0, down: 200, squash: 0 },
+        alive: { up: 160, dwell: 70, down: 250, squash: 0.05 },
+        liquid: { up: 190, dwell: 100, down: 320, squash: 0.022 },
+      };
+      const hold = (v) => V[v].up + V[v].dwell;
+
+      /* ---- squash & stretch as WAAPI keyframes ----
+         Same launch geometry as the stylesheet (pop 4.5 → Z 135px, Y -18px,
+         scale 1.225); the only additions are the non-uniform scales. Thin and
+         tall while it climbs, uniform at the apex, wide and flat as it lands.
+         Fill is 'none', so the key is released back to its resting CSS. */
+      function popFrames(v) {
+        const P = 4.5;
+        const Z = P * 30, Y = P * -4, S = 1 + P * 0.05;
+        const { up, dwell, down } = V[v];
+        const sq = V[v].squash;
+        const total = up + dwell + down;
+        const at = (ms) => ms / total;
+        const T = (z, y, sx, sy) =>
+          `perspective(560px) translateZ(${z}px) translateY(${y}px) scale3d(${sx.toFixed(4)}, ${sy.toFixed(4)}, 1)`;
+        const lerp = (a, b, t) => a + (b - a) * t;
+        return [
+          // Off the mark hard — no anticipation dip, which would cost real
+          // perceived latency for a cue that only reads on slow motion.
+          { offset: 0, transform: T(0, 0, 1, 1), easing: 'cubic-bezier(0.1, 0.85, 0.2, 1)' },
+          // Mid-climb: stretched along the direction of travel.
+          {
+            offset: at(up * 0.55),
+            transform: T(Z * 0.8, Y * 0.8, lerp(1, S, 0.8) * (1 - sq), lerp(1, S, 0.8) * (1 + sq)),
+            easing: 'cubic-bezier(0.3, 0, 0.25, 1)',
+          },
+          // Overshoot past the apex, back to uniform.
+          { offset: at(up), transform: T(Z * 1.05, Y * 1.05, S * 1.02, S * 1.02), easing: 'ease-out' },
+          // Settle onto the apex and hang there.
+          { offset: at(up + dwell * 0.55), transform: T(Z, Y, S, S), easing: 'linear' },
+          { offset: at(up + dwell), transform: T(Z, Y, S, S), easing: 'cubic-bezier(0.5, 0, 0.3, 1)' },
+          // Landing: flattened against the tray, the impact frame.
+          {
+            offset: at(up + dwell + down * 0.86),
+            transform: T(Z * 0.03, Y * 0.03, 1 + sq * 0.85, 1 - sq * 0.85),
+            easing: 'cubic-bezier(0.25, 0, 0.3, 1)',
+          },
+          { offset: 1, transform: T(0, 0, 1, 1) },
+        ];
+      }
+
+      /* ---- the press, mirroring Keypad.tsx: pointerdown, one restarted timer,
+             `is-lit` written straight onto the node, no state anywhere ---- */
+      let litEl = null;
+      let litTimer = null;
+      let digits = '';
+      const amountEl = document.getElementById('amount');
+      const render = () => {
+        amountEl.textContent = (parseInt(digits || '0', 10) / 100).toFixed(2);
+      };
+      render();
+
+      function press(key, el) {
+        const v = pad.dataset.variant;
+        if (litEl && litEl !== el) litEl.classList.remove('is-lit');
+        el.classList.add('is-lit');
+        litEl = el;
+
+        if (pad.classList.contains('waapi')) {
+          // Restart rather than stack: a re-press mid-fall cancels the old run,
+          // which is exactly the fast-entry case worth watching.
+          for (const a of el.getAnimations()) a.cancel();
+          const { up, dwell, down } = V[v];
+          el.animate(popFrames(v), { duration: up + dwell + down, easing: 'linear', fill: 'none' });
+        }
+
+        if (litTimer !== null) clearTimeout(litTimer);
+        litTimer = setTimeout(() => {
+          litTimer = null;
+          if (litEl) litEl.classList.remove('is-lit');
+          litEl = null;
+        }, hold(v));
+
+        if (key === 'back') digits = digits.slice(0, -1);
+        else if (digits.length < 6) digits += key;
+        render();
+
+        if (navigator.vibrate) navigator.vibrate(7);
+      }
+
+      pad.addEventListener('pointerdown', (e) => {
+        if (e.button > 0) return;
+        const el = e.target.closest('.keypad-key');
+        if (el) press(el.dataset.key, el);
+      });
+      // A tap's click arrives after the pointerdown that already pressed.
+      pad.addEventListener('click', (e) => e.preventDefault());
+
+      /* ---- switching ---- */
+      const BLURB = {
+        shipped:
+          '<b>The control.</b> A triangle wave: up 110ms, reverse direction the instant it arrives (the hold and the rise are both 110, so full extension lasts 0ms), then an ease-<i>out</i> fall that is fastest at the apex — it gets yanked off the top. Cap and number share one curve, so they move as one welded body.',
+        alive:
+          '<b>Springier.</b> Leaves the tray <i>1.9× faster</i> than shipped, overshoots hard, hangs 70ms, and lands with a slight impact — the cap dips a hair into the tray and settles back out. The number trails 30ms behind and is still catching up when the cap tops out. Playful, awake.',
+        liquid:
+          '<b>Heavier.</b> Overshoot taken <i>out</i>, not pushed: the key rises and stops dead level, no bounce. Still 1.3× snappier off the mark than shipped. Hangs 100ms, then a real drop — the fall is an ease-<i>in</i>, so it accelerates away from the peak the way a dropped thing does, and lands soft. Calm, weighted.',
+      };
+      const NUMS = {
+        shipped:
+          'up 110 cubic-bezier(.34,1.56,.5,1) · dwell 0 · down 200 cubic-bezier(.22,.61,.36,1) · digit lag 0',
+        alive:
+          'up 160 cubic-bezier(.12,1.5,.3,1) · dwell 70 · down 250 cubic-bezier(.42,0,.28,1.06) · digit lag 30',
+        liquid:
+          'up 190 cubic-bezier(.1,1,.25,1) · dwell 100 · down 320 cubic-bezier(.5,0,.25,1) · digit lag 25',
+      };
+      const blurb = document.getElementById('blurb');
+      function setVariant(v) {
+        pad.dataset.variant = v;
+        for (const b of document.querySelectorAll('.variant')) {
+          b.classList.toggle('on', b.dataset.v === v);
+        }
+        blurb.innerHTML = BLURB[v] + '<span class="nums">' + NUMS[v] + '</span>';
+      }
+      document.getElementById('variants').addEventListener('click', (e) => {
+        const b = e.target.closest('.variant');
+        if (b) setVariant(b.dataset.v);
+      });
+      setVariant('shipped');
+
+      /* ---- squash toggle ---- */
+      const squashBtn = document.getElementById('squash');
+      squashBtn.addEventListener('click', () => {
+        const on = pad.classList.toggle('waapi');
+        squashBtn.classList.toggle('on', on);
+      });
+
+      /* ---- fps, because "fluid" must not cost frames on the X ---- */
+      const fpsEl = document.getElementById('fps');
+      let frames = 0;
+      let last = performance.now();
+      (function tick(now) {
+        frames++;
+        if (now - last >= 500) {
+          fpsEl.textContent = Math.round((frames * 1000) / (now - last));
+          frames = 0;
+          last = now;
+        }
+        requestAnimationFrame(tick);
+      })(performance.now());
+
+      /* ---- theme ---- */
+      const themeBtn = document.getElementById('theme');
+      themeBtn.addEventListener('click', () => {
+        const light = document.documentElement.dataset.theme === 'light';
+        document.documentElement.dataset.theme = light ? 'dark' : 'light';
+        themeBtn.textContent = light ? 'Light' : 'Dark';
+      });
+    </script>
+  </body>
+</html>
