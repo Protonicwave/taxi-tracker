@@ -169,16 +169,23 @@ function SwipeRow({ row, flash, onEdit, onDelete }: SwipeRowProps) {
     onEdit();
   };
 
-  // The accent bar's colour rides on the surface (so it slides with the card);
-  // a staggered entrance delay is layered on only while the card is animating.
-  const surfaceStyle = {
-    '--accent-bar': accent,
-    ...(animate && staggerIndex !== null ? { animationDelay: `${staggerIndex * 35}ms` } : {}),
-  } as CSSProperties;
+  // The accent bar's colour rides on the surface, so it slides with the card.
+  const surfaceStyle = { '--accent-bar': accent } as CSSProperties;
+  // The entrance plays on the track, never on the surface: the surface is the
+  // opaque lid over the delete button, so fading *it* in would show the red
+  // through every card on open. Fading the whole track brings both layers up
+  // together. The staggered delay rides along with the animation.
+  const trackStyle =
+    animate && staggerIndex !== null
+      ? ({ animationDelay: `${staggerIndex * 35}ms` } as CSSProperties)
+      : undefined;
 
   return (
     <li>
-      <div className={cn('swipe-track', open && 'is-open')}>
+      <div
+        className={cn('swipe-track', open && 'is-open', animate && 'row-enter')}
+        style={trackStyle}
+      >
         <button
           type="button"
           className="swipe-delete"
@@ -190,7 +197,7 @@ function SwipeRow({ row, flash, onEdit, onDelete }: SwipeRowProps) {
         <button
           ref={surfaceRef}
           type="button"
-          className={cn('swipe-surface card-row', animate && 'row-enter')}
+          className="swipe-surface card-row"
           style={surfaceStyle}
           aria-label={`Edit ${meta.label} of ${amountLabel}`}
           onClick={onClick}
