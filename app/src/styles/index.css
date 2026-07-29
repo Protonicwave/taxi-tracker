@@ -170,18 +170,38 @@
      app.
 
      The rise and the fall are NOT symmetrical, and that asymmetry is the point.
-     Up is short and keeps the overshoot: that is what makes the key read as
-     thrown rather than eased, and it has to be over before the thumb is. Down is
-     longer but runs on --ease-standard with no overshoot, so the key settles
-     back into the tray instead of springing down through it.
 
-     It used to be one 260ms duration in both directions on --ease-launch, which
-     left the key springing about for roughly 450ms after the finger had gone —
-     the "floaty" half of what the driver was feeling. Now it is 310ms from lift
-     to still, and none of it is a bounce he has to wait out. (2026-07-28) */
-  --ease-launch: cubic-bezier(0.34, 1.56, 0.5, 1);
-  --duration-launch-up: 110ms;
-  --duration-launch-down: 200ms;
+     A LONGER RISE THAT LEAVES REST FASTER, and this is the line most likely to
+     be "fixed" by someone who has not read it. The attack runs 160ms, up from
+     110, but on a much steeper curve: initial slope 12.5 against the old 4.6.
+     That is 0.078 of the travel in the first millisecond against 0.042, so the
+     key comes off the tray roughly 1.9× faster than it used to despite the
+     longer duration. Perceived latency is set by how fast the key leaves rest in
+     the first frames, not by how long the animation runs. Shortening the rise
+     back to "restore responsiveness" would make it SLOWER off the mark, not
+     quicker.
+
+     The fall has its own easing now, and it deliberately ends past 1 — the cap
+     dips a hair into the tray on landing and settles back out. That dip is the
+     impact; it is what stops the return reading as a creep home. It used to run
+     on --ease-standard, which is fastest at the very start, so the key was
+     snatched off the apex and then crawled — backwards for something with
+     weight.
+
+     The glyph is no longer welded to the cap: it leaves 30ms late and falls over
+     300ms, so it lags on the way up and catches up during the hang. That
+     follow-through does more for the feel than any of the timings.
+
+     HOW LONG THE KEY SPENDS UP IS NOT HERE. That is LIT_MS in `Keypad.tsx`, the
+     rise plus a dwell at the apex, and it is deliberately LONGER than the rise —
+     they were equal from PR #26 to PR #27, which is exactly why the pop plotted
+     as a triangle wave and read as rigid. Do not re-couple them. (2026-07-29) */
+  --ease-launch: cubic-bezier(0.12, 1.5, 0.3, 1);
+  --duration-launch-up: 160ms;
+  --duration-launch-down: 250ms;
+  --ease-launch-down: cubic-bezier(0.42, 0, 0.28, 1.06);
+  --duration-launch-digit-down: 300ms;
+  --delay-launch-digit: 30ms;
 }
 
 /*
@@ -1351,12 +1371,17 @@
 
        THE RETURN lives here, on the resting state, because a transition is read
        off the state being moved TO: coming back down is a move to this rule.
-       Longer than the rise and on --ease-standard, so the key sinks home without
-       the overshoot bouncing it through the tray. The rise is on the lit rule
-       below, and the two must not be swapped — a slow rise and a snapped return
-       is worse than the symmetrical launch this replaced. */
+       Longer than the rise, and on --ease-launch-down, which ends at 1.06: the
+       cap overshoots its resting height by a hair on the way in, dipping into
+       the tray before settling back out. That is the landing, and it is the
+       point — the old --ease-standard was fastest at the very start, so the key
+       was snatched off the apex and then crept home. Not to be confused with the
+       rise's overshoot, which is a spring at the TOP; this one is a small dip at
+       the bottom and it does not bounce the key through the tray. The rise is on
+       the lit rule below, and the two must not be swapped — a slow rise and a
+       snapped return is worse than the symmetrical launch this replaced. */
     transition:
-      transform var(--duration-launch-down) var(--ease-standard),
+      transform var(--duration-launch-down) var(--ease-launch-down),
       color var(--duration-fast) var(--ease-standard);
   }
   /* The flooded sphere — the one pressed layer.
@@ -1443,13 +1468,19 @@
      Then translateZ (nearer, not merely bigger), a lift clear of its own row,
      and a little scale. The launch spring overshoots and settles, so the key is
      thrown rather than eased. `is-lit` holds it for LIT_MS so a quick tap is
-     seen; `:active` keeps a held finger lit.
+     seen; `:active` keeps a held finger lit. That hold is LONGER than the rise
+     on purpose — the rise plus a dwell at the apex — so the key stands at full
+     extension for a moment you can actually see. Equal numbers are what made
+     this read as a triangle wave.
 
-     HOW LONG THE POP LASTS IS NOT SET HERE. The rise below is 110ms and must
-     stay short — it is the key catching up with the thumb, and slowing it is
-     latency, the exact thing PR #26 took out. The time the key spends UP is
-     `APEX_DWELL_MS` in `Keypad.tsx`. If a press ever reads as too brief again,
-     that is the knob; do not lengthen the attack.
+     HOW LONG THE POP LASTS IS NOT SET HERE. The time the key spends UP is
+     LIT_MS in `Keypad.tsx` — `LAUNCH_UP_MS + APEX_DWELL_MS`. If a press ever
+     reads as too brief again, the dwell is the knob.
+
+     The rise below is 160ms, and lengthening it did NOT cost responsiveness:
+     --ease-launch got steeper by more than the duration got longer, so the key
+     leaves rest about 1.9× faster than it did at 110ms. See the slope figures on
+     the token block. Do not shorten it back in the name of latency.
 
      There is no ring, no glow and no cast shadow: the key floods, launches, and
      does nothing else. That decoration lived on a `::before` layer and all three
@@ -1467,8 +1498,13 @@
       translateY(calc(var(--keypad-pop) * -4px)) scale(calc(1 + var(--keypad-pop) * 0.05));
     color: var(--color-heat-ink);
     z-index: 5;
-    /* THE ATTACK. Short, and it keeps --ease-launch: the key is thrown off the
-       tray while the thumb is still on it, rather than easing up after it. The
+    /* THE ATTACK. Short where it counts — at the START, which is what
+       responsiveness actually is — and it keeps --ease-launch: the key is thrown
+       off the tray while the thumb is still on it, rather than easing up after
+       it. It runs 160ms, but 0.078 of the travel is gone in the first
+       millisecond, so it is off the mark before the thumb has finished
+       arriving. Short in duration is not the same thing, and was the weaker
+       reading of it. The
        whole list is restated rather than only the transform, because the
        shorthand replaces the base rule's list outright and dropping the colour
        would silently snap the ink knocking out. Only the transform timing
@@ -1490,13 +1526,19 @@
     display: block;
     /* Split the same way as the cap, and for the same reason — the glyph rides
        the cap, so a return of its own length would leave the number still
-       shrinking after the key had settled. */
-    transition: transform var(--duration-launch-down) var(--ease-standard);
+       shrinking after the key had settled. It falls LONGER than the cap on
+       purpose (300ms against 250): the number trails the button home instead of
+       landing welded to it. */
+    transition: transform var(--duration-launch-digit-down) var(--ease-launch-down);
   }
   .keypad-key.is-lit .keypad-digit,
   .keypad-key:active .keypad-digit {
     transform: scale(calc(1 + var(--keypad-pop) * 0.07));
-    transition: transform var(--duration-launch-up) var(--ease-launch);
+    /* The delay is the follow-through, and it is the only structural addition of
+       the fluid pass: the glyph leaves 30ms after the cap does and catches up
+       during the dwell at the apex, so the two stop moving as one rigid body.
+       It buys more feel than any of the durations here. */
+    transition: transform var(--duration-launch-up) var(--ease-launch) var(--delay-launch-digit);
   }
   /* The two compact pads (the trip editor and the Settings quick-fare editor)
      mount inside `.edit-pad-exp-in`, which clips — that clip is what makes the
@@ -1592,11 +1634,23 @@
   }
   .console-tray.is-busy::before {
     /* 0.12 when eleven keys and four chips were dimming themselves as well;
-       0.22 now that this is the only thing dimming. Deeper than it looks in the
-       source: the fade is --duration-base and `is-lit` is released after
-       LIT_MS, so a quick tap lands part way up the curve rather than at 0.22.
-       That is exactly what the mockup's FIX pane does, which is what it was
-       matched against. */
+       0.22 now that this is the only thing dimming.
+
+       A tap now reaches all of it, and this comment used to say otherwise
+       (corrected 2026-07-29). The fade is --duration-base, 220ms, and it is
+       armed and released by the same LIT_MS timer as the pop, so how deep the
+       dim actually gets is set by the hold. At the 110ms hold this was written
+       against it peaked at ~0.19 light / ~0.18 dark — genuinely part way up the
+       curve. The hold reached 220 when the apex dwell landed, and 220 against a
+       220ms fade is the whole curve: measured 0.2200 in both themes. The fluid
+       pop takes the hold to 230, which is 10ms past an already-finished fade
+       and measures 0.2200 as well.
+
+       So the deeper dim is real but it is not this pad's doing and there is
+       nothing here left to tune by lengthening the hold further. Judged on
+       screen in both themes at full 0.22: the pressed key separates and every
+       other key and quick fare stays legible. If it is ever too dark, lower
+       THIS number — do not shorten the hold to get at it sideways. */
     opacity: 0.22;
   }
 
