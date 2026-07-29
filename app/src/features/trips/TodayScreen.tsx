@@ -205,7 +205,7 @@ export function TodayScreen() {
       />
 
       {/* Flexes to fill the frame's leftover height (the tray inside soaks it
-          up, keeping the keys near-circular); its content minimum — chiefly
+          up, keeping the key cells near-square); its content minimum — chiefly
           the tray's 250px floor — is what trips the frame's scroll guard on
           very short viewports. */}
       <section

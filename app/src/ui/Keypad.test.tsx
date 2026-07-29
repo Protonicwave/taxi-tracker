@@ -123,6 +123,21 @@ describe('Keypad', () => {
   // CSS cannot be asserted in jsdom, so these cover the DOM contract the
   // stylesheet's 3D press hangs off: the hooks and the elements it needs to
   // exist. The look itself is verified against the mockup by eye.
+  describe('the shape', () => {
+    // The squircle lives in `.keypad-key`, next to the skin that fills it. A
+    // radius utility here would beat it silently — Tailwind v4 utilities always
+    // win over `@layer components` — and the key would go back to being round
+    // with no rule looking wrong anywhere.
+    it('carries no radius utility, so the stylesheet owns the shape', () => {
+      const { unmount } = render(<Keypad onKey={vi.fn()} />);
+      expect([...key('7').classList].filter((c) => c.startsWith('rounded'))).toEqual([]);
+      unmount();
+
+      render(<Keypad onKey={vi.fn()} compact />);
+      expect([...key('7').classList].filter((c) => c.startsWith('rounded'))).toEqual([]);
+    });
+  });
+
   describe('the 3D press', () => {
     it('wraps the glyph so it can carry its own scale, above both press layers', () => {
       render(<Keypad onKey={vi.fn()} />);

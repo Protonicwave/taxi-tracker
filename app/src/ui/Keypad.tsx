@@ -148,8 +148,12 @@ interface KeypadProps {
 }
 
 /**
- * A 3x4 numeric keypad: circular illuminated keys that pop out of the pad in 3D
- * when pressed, in the active category's accent, with a light haptic.
+ * A 3x4 numeric keypad: squircle illuminated keys that pop out of the pad in 3D
+ * when pressed, in the active category's accent, with a light haptic. A key
+ * fills its cell — it was a sphere until 2026-07-29, which read as imported from
+ * another app and threw away about a fifth of the thumb target. The shape and
+ * the skin both live in `index.css`; there is deliberately no radius utility on
+ * the key here, or it would silently beat them.
  * Presentational — the parent owns the amount and its rules. Full size renders
  * the bare digit grid for the add console's shared card-machine tray (the
  * recessed finish comes from the parent), with keys that flex to the available
@@ -318,8 +322,15 @@ export const Keypad = memo(function Keypad({
           // ever restored — a pseudo-element is a descendant, so a clip here
           // would slice its ring and cast shadow off at the key's edge.
           className={cn(
-            'keypad-key mono relative grid place-items-center rounded-full font-semibold',
+            'keypad-key mono relative grid place-items-center font-semibold',
             compact ? 'h-[58px] w-[58px]' : 'min-h-0',
+            // NO `rounded-full`, and no radius utility at all: the shape is the
+            // stylesheet's, so it sits with the skin it belongs to and the
+            // compact pad can turn it down off one token. A Tailwind radius
+            // utility here would beat `.keypad-key`'s `border-radius`
+            // silently — utilities always win over `@layer components` in v4 —
+            // and the key would go back to being round with no rule looking
+            // wrong anywhere.
             // Ink lives in the stylesheet, not in a utility: the lit and red
             // treatments have to be able to override it, and Tailwind's
             // utilities layer would always beat a component class.

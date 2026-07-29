@@ -101,31 +101,25 @@
   --color-glow-1: rgba(255, 192, 42, 0.24);
   --color-glow-2: rgba(255, 196, 46, 0.13);
   --shadow-hero: 0 2px 4px rgba(30, 28, 20, 0.05), 0 18px 36px -16px rgba(217, 148, 0, 0.22);
-  /* Keypad keys and the recessed tray they sit in. The key is a dome, not a
-     disc: its body gradient runs a lit crown through a mid tone to the shaded
-     rim (a → b → c), with the gloss blob where the light is and the rim colour
-     as an inset at the BOTTOM edge — the terminator, where the sphere curls
-     away from the eye. The crown itself is not a token: it is `a` mixed toward
-     white, so one expression domes correctly in both themes (light's `a` is
-     already white; dark's lifts). */
+  /* Keypad keys and the recessed tray they sit in. A key is a flat surface: `a`
+     to `b` is the gentle vertical fill, `top` is the hairline lip along the top
+     edge and `rim` the hairline along the bottom, and elevation comes from the
+     app's shared --shadow-e1 rather than anything private to the pad.
+
+     It used to be a hand-built dome, which needed a third body stop and a gloss
+     colour on top of these. That went on 2026-07-29 and the tokens went with it;
+     see the note on `.keypad-key` for why. */
   --color-key-a: #ffffff;
   --color-key-b: #f5f3ee;
-  --color-key-c: #e5e0d3;
   --color-key-top: rgba(255, 255, 255, 0.95);
-  --color-key-gloss: rgba(255, 255, 255, 0.92);
   --color-key-rim: rgba(30, 28, 20, 0.18);
   /* The shadow a key casts once it lifts off the tray. */
   --color-key-cast: rgba(30, 28, 20, 0.42);
-  --shadow-key: 0 3px 6px -1px rgba(30, 28, 20, 0.14), 0 1px 2px rgba(30, 28, 20, 0.08);
   --shadow-key-press: inset 0 2px 6px rgba(30, 28, 20, 0.2);
   /* How far a pressed key comes off the tray. Unitless: every distance in the
      press scales off it, so re-tuning the whole effect is this one number.
      1 would be a subtle lift; 4.5 is the signed-off cradle-distance value. */
   --keypad-pop: 4.5;
-  /* The specular blob on a key while it is flooded. No dark variant, unlike
-     --color-key-gloss: it sits on a saturated accent fill rather than on the
-     surface, so it is the same white in both themes. */
-  --color-key-gloss-lit: rgba(255, 255, 255, 0.6);
   --shadow-tray: inset 0 1px 3px rgba(30, 28, 20, 0.07), inset 0 -1px 0 rgba(255, 255, 255, 0.5);
   /* The segmented control's lifted active pill (light: the panel white; dark
      lifts lighter than the panel instead). */
@@ -272,15 +266,12 @@
   --shadow-hero: 0 2px 4px rgba(0, 0, 0, 0.4), 0 18px 44px -16px rgba(255, 174, 31, 0.2);
   --color-key-a: #302a20;
   --color-key-b: #221d15;
-  --color-key-c: #15110b;
+  /* A flat key leans harder on its top lip than the old dome did, and on a
+     near-black canvas that lip is most of what separates a key from the tray.
+     Hence the light hairline above and the near-black one below. */
   --color-key-top: rgba(255, 255, 255, 0.08);
-  /* A dark key is lit by the same room, just far more weakly: the gloss drops
-     to a hint and the terminator goes to near-black, which is what keeps the
-     dome from flattening into a grey disc on the dark canvas. */
-  --color-key-gloss: rgba(255, 255, 255, 0.14);
   --color-key-rim: rgba(0, 0, 0, 0.6);
   --color-key-cast: rgba(0, 0, 0, 0.78);
-  --shadow-key: 0 3px 6px -1px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-key-press: inset 0 2px 6px rgba(0, 0, 0, 0.65);
   --shadow-tray: inset 0 2px 5px rgba(0, 0, 0, 0.5), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
   --color-seg-active: #332d21;
@@ -1298,7 +1289,7 @@
       width var(--duration-base) var(--ease-standard);
   }
 
-  /* ---- keypad: circular illuminated keys sunk into a recessed tray ---- */
+  /* ---- keypad: squircle illuminated keys sunk into a recessed tray ---- */
   .keypad-tray {
     background: var(--color-panel-2);
     box-shadow: var(--shadow-tray);
@@ -1329,32 +1320,43 @@
     touch-action: manipulation;
     /* Safari's own grey box, painted over the key on tap. The press is a 3D
        launch and a colour flood — a rectangle laid on top of that is noise, and
-       on the round cap it does not even follow the edge. */
+       on the rounded cap it does not even follow the edge. */
     -webkit-tap-highlight-color: transparent;
     /* Its own vanishing point, at its own centre: transform-origin is the
        default 50% 50%, so the key rises square out of the pad towards the eye
        with no sideways drift, whichever cell it lives in. */
     transform-origin: 50% 50%;
-    /* The key at rest is a dome, not a flat disc with a gradient laid on it. It
-       needs all four cues or it reads flat: a gloss blob where the light is; a
-       body gradient running lit crown → mid → shaded rim; an inner shadow at
-       the BOTTOM edge (the terminator, where the sphere curls away from you);
-       and the outer drop that grounds the ball on the tray. The crown is
-       `--color-key-a` mixed toward white, which domes in both themes from this
-       single declaration — light's key-a is already white, dark's lifts to a
-       lit greige. `white` here is a mixing primitive, not a design colour. */
-    background:
-      radial-gradient(42% 34% at 50% 14%, var(--color-key-gloss), transparent 72%),
-      radial-gradient(
-        118% 118% at 50% 4%,
-        color-mix(in srgb, var(--color-key-a) 80%, white) 10%,
-        var(--color-key-b) 60%,
-        var(--color-key-c) 100%
-      );
+    /* THE SHAPE, and it lives here rather than on a `rounded-full` utility in
+       `Keypad.tsx`, so the outline and the skin that fills it sit together and
+       the compact pad can soften it by overriding one number. A radius utility
+       in the JSX would beat this line without either rule looking wrong.
+
+       18px: between --radius-tile (16) and --radius-console (22), the two the
+       surrounding console already uses. NEVER a percentage — percentages
+       resolve horizontally against width and vertically against height, so the
+       moment a cell is not perfectly square the corners go elliptical and the
+       key reads as a lozenge. That was tried in the mockup and rejected on
+       sight. The key now fills its cell, which is worth about a fifth more
+       thumb target than the inscribed circle was, for no layout change at all. */
+    --key-radius: 18px;
+    border-radius: var(--key-radius);
+    /* The key at rest is a flat surface, not a ball. It used to be a hand-built
+       dome: a gloss blob, a three-stop body running lit crown → mid → shaded
+       rim, and an inset terminator along the bottom where the sphere curled
+       away from the eye. Nothing else in this app is drawn that way — the hero,
+       the trip cards, the quick fares and the calendar are all flat fills with
+       soft elevation — so the pad read as imported from somewhere else, which
+       is what the driver said about it (2026-07-29).
+
+       So: one soft vertical gradient, one hairline top lip, one hairline bottom
+       rim, and --shadow-e1, which is the app's own elevation token and not the
+       keypad's private one. Using the shared token IS the change; a hand-rolled
+       shadow of the same weight would put the pad back outside the system. */
+    background: linear-gradient(180deg, var(--color-key-a), var(--color-key-b));
     box-shadow:
-      inset 0 1.5px 0 var(--color-key-top),
-      inset 0 -5px 8px -4px var(--color-key-rim),
-      var(--shadow-key);
+      inset 0 1px 0 var(--color-key-top),
+      inset 0 -1px 0 var(--color-key-rim),
+      var(--shadow-e1);
     /* PERF: only transform and colour are animated, and only the first of those
        matters — transform is the property the compositor moves without
        repainting a pixel. (`opacity` was here for the rack focus dim, which the
@@ -1384,11 +1386,13 @@
       transform var(--duration-launch-down) var(--ease-launch-down),
       color var(--duration-fast) var(--ease-standard);
   }
-  /* The flooded sphere — the one pressed layer.
-     PERF: painted once and cross-faded on OPACITY over the resting dome
-     underneath, rather than transitioning `background` between two multi-stop
-     gradients. The dome beneath is never repainted at all. It keeps a gloss of
-     its own, so a pressed key stays a coloured SPHERE and not a flat disc.
+  /* The flood — the one pressed layer.
+     PERF: painted once and cross-faded on OPACITY over the resting skin
+     underneath, rather than transitioning `background` between two gradients.
+     The skin beneath is never repainted at all. It went flat with the key: the
+     gloss blob was the sphere's tell, so what is left is the flood colour with
+     one soft lift at the top, enough that a lit key is not a dead rectangle of
+     colour. Do not start animating `background` to save the layer.
 
      PERF, and this is the whole reason the pad was unusable on the driver's
      iPhone X (2026-07-28, PR #24's device pass): NOTHING in the keypad carries
@@ -1406,16 +1410,16 @@
     position: absolute;
     inset: 0;
     z-index: 1;
-    border-radius: 50%;
+    /* `inherit`, and never a number: the layer has to take whatever shape the
+       key is, or a pressed squircle floods as a circle sitting inside it. This
+       was hard-coded to 50% for as long as the key was round. */
+    border-radius: inherit;
     pointer-events: none;
-    background:
-      radial-gradient(42% 34% at 50% 14%, var(--color-key-gloss-lit), transparent 72%),
-      radial-gradient(
-        118% 118% at 50% 4%,
-        color-mix(in srgb, var(--key-flood) 72%, white) 10%,
-        var(--key-flood) 60%,
-        color-mix(in srgb, var(--key-flood) 74%, black) 100%
-      );
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--key-flood) 88%, white),
+      var(--key-flood)
+    );
     opacity: 0;
     /* Quicker than the launch on purpose: the colour has to have arrived while
        the key is still on its way up, not once it has settled. */
@@ -1433,23 +1437,24 @@
   .keypad-key.is-back {
     --key-flood: var(--color-red);
     color: var(--color-red);
-    /* The same dome as the other eleven, with red mixed through all three body
-       stops — the crown included, so the tint reaches the lit top of the ball
-       rather than only its shaded underside. */
-    background:
-      radial-gradient(42% 34% at 50% 14%, var(--color-key-gloss), transparent 72%),
-      radial-gradient(
-        118% 118% at 50% 4%,
-        color-mix(in srgb, var(--color-red) 7%, color-mix(in srgb, var(--color-key-a) 80%, white))
-          10%,
-        color-mix(in srgb, var(--color-red) 11%, var(--color-key-b)) 60%,
-        color-mix(in srgb, var(--color-red) 15%, var(--color-key-c)) 100%
-      );
+    /* The same flat skin as the other eleven with red mixed through both stops,
+       so the tint carries across the whole face rather than pooling at one end.
+       The hairline red ring stays and does the work the dome's tint used to: it
+       is what makes ⌫ findable at cradle distance without reading it, and it
+       reads harder on a flat cap than it did on a curved one. */
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-red) 8%, var(--color-key-a)),
+      color-mix(in srgb, var(--color-red) 12%, var(--color-key-b))
+    );
+    /* Three parts where the other eleven have three, but not the same three:
+       the red ring is an inset spread, so it already draws the bottom edge. The
+       neutral rim as well would double up down there and leave ⌫ reading
+       heavier-bottomed than its neighbours. */
     box-shadow:
-      inset 0 1.5px 0 var(--color-key-top),
-      inset 0 0 0 1px color-mix(in srgb, var(--color-red) 22%, transparent),
-      inset 0 -5px 8px -4px var(--color-key-rim),
-      var(--shadow-key);
+      inset 0 1px 0 var(--color-key-top),
+      inset 0 0 0 1px color-mix(in srgb, var(--color-red) 26%, transparent),
+      var(--shadow-e1);
   }
 
   /* ---- THE LAUNCH ----
@@ -1548,13 +1553,18 @@
      opened deliberately and read close up. */
   .keypad-key.is-compact {
     --keypad-pop: 1;
+    /* A 58px key needs a smaller radius than a ~92px one to READ as the same
+       shape: corner radius is absolute, so 18px on the small cap curls a much
+       larger share of each edge and it drifts back towards a lozenge. 14px
+       holds the console's silhouette at the compact size. */
+    --key-radius: 14px;
   }
 
   /* ---- card-machine tray: the digit grid and the quick fares on one recess ----
      The console's keypad and presets share a single recessed tray (the mockup's
      card machine): three columns of flexing digit keys on the left, and the
      preset pills as their own column behind a hairline on the right. The tray
-     soaks up remaining console height, keeping the keys near-circular. */
+     soaks up remaining console height, keeping the key cells near-square. */
   .console-tray {
     /* Anchors the scrim below. Deliberately no `z-index`: with `auto` this is
        not a stacking context, so the launched key's z-index still resolves at
