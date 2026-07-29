@@ -44,8 +44,14 @@ const KEYS: readonly KeyDef[] = [
  * The rise, in step with `--duration-launch-up` in `index.css`. A key is at the
  * top of its launch this long after the thumb lands on it. Change one and this
  * has to move with it.
+ *
+ * It was 110. Longer is not slower here: the curve it runs on starts at a slope
+ * of 12.5 against the old 4.6, so the key leaves the tray about 1.9 times faster
+ * than it used to despite taking longer to arrive. Responsiveness is the first
+ * 30ms, not the total. Shortening this back would cost the very thing it looks
+ * like it would buy.
  */
-const LAUNCH_UP_MS = 110;
+const LAUNCH_UP_MS = 160;
 
 /**
  * How long the key STAYS at the top once it gets there, before it is let go.
@@ -60,18 +66,22 @@ const LAUNCH_UP_MS = 110;
  * ~60ms and the pop was over before the driver, reading from the cradle rather
  * than from his hand, could look up at it.
  *
- * Kept equal to the rise, so a tap reads as up-hold-down in even thirds rather
- * than as a flick.
+ * NOT equal to the rise, and no longer meant to be. It was 110 against a rise of
+ * 110 because even thirds sounded right on paper; what that actually bought was
+ * a hang as long as the launch, which reads as a second pause rather than as the
+ * top of one movement. 70 against a rise of 160 is the hang alone — long enough
+ * to see the key at full extension, short enough that the fall still feels like
+ * the same gesture continuing.
  */
-const APEX_DWELL_MS = 110;
+const APEX_DWELL_MS = 70;
 
 /**
  * How long a key stays lit after a tap: up, then held at the top. `:active`
  * alone lasts only as long as the finger is down, so a quick press would light
  * the cap for a few dozen milliseconds and be missed entirely.
  *
- * The key is not gone the instant this expires — the 200ms return is still on
- * screen after it — so a tap runs 420ms from touchdown, of which ~220 is the
+ * The key is not gone the instant this expires — the 250ms return is still on
+ * screen after it — so a tap runs 480ms from touchdown, of which ~230 is the
  * key at or near full pop. It is deliberately NOT back at the old 190+260ms:
  * that was the same total, but half of it was a symmetrical overshooting launch
  * still bouncing after the thumb had gone, which is the floatiness the latency
