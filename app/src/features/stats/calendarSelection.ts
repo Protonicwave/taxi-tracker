@@ -1,10 +1,11 @@
 import { FARE_CATEGORIES } from '@/domain/category';
-import type { FareCategory, Transaction } from '@/domain/transaction';
+import type { FareCategory, PaymentMethod, Transaction } from '@/domain/transaction';
 import { parseISODate } from '@/lib/date';
 
 /**
  * Pure selectors for the calendar Stats tab: per-day fare aggregation, the
- * driver's personal quartile bins, month/year summaries and navigation bounds.
+ * driver's personal quartile bins, month/year summaries, navigation bounds and
+ * the cash/card split of any date range.
  *
  * Everything derives from one pass over the live transaction stream via
  * {@link computeCalendar}, which is pure and memoisable on
@@ -47,6 +48,14 @@ export interface CalendarBenchmarks {
   readonly quartiles: CalendarQuartiles | null;
 }
 
+/**
+ * A day's takings in GBP split by how the fare was paid. `none` holds fares
+ * carrying no method — legacy and pre-feature rows, never guessed at — so the
+ * three values sum to the day's total while only `cash` and `card` are ever
+ * reported as an answer.
+ */
+export type PaymentTakings = Readonly<Record<PaymentMethod | 'none', number>>;
+
 /** One worked day's aggregated takings, ready for any zoom level. */
 export interface CalendarWorkedDay {
   readonly date: string;
@@ -56,6 +65,8 @@ export interface CalendarWorkedDay {
   readonly trips: number;
   /** Per-category takings in GBP; the values sum to {@link total}. */
   readonly byCategory: Readonly<Record<FareCategory, number>>;
+  /** Takings by payment method in GBP; the values sum to {@link total}. */
+  readonly byMethod: PaymentTakings;
   /** The day's heat bin under the personal scale. */
   readonly bin: HeatBin;
   /** The day's fares, oldest first — the day view lists them chronologically. */
@@ -88,6 +99,12 @@ export interface CalendarData {
   readonly workedDays: ReadonlyMap<string, CalendarWorkedDay>;
   readonly benchmarks: CalendarBenchmarks;
   readonly bounds: CalendarBounds;
+  /**
+   * The earliest worked date holding at least one fare with a payment method,
+   * or `null` when no fare has one. Derived from the data, never configured:
+   * tag an old fare by hand and the boundary moves on its own.
+   */
+  readonly methodFrom: string | null;
 }
 
 /** One cell of a month grid (or a year mini-month — same shape, same states). */
@@ -153,6 +170,59 @@ export interface CalendarDaySummary {
   readonly fares: readonly Transaction[];
 }
 
+/**
+ * The cash/card answer for a date range, already reduced to one of four states.
+ * The gate is a date, never a threshold: a range is judged purely by where its
+ * worked days sit relative to {@link CalendarData.methodFrom}.
+ *
+ * - `covered` — every worked day in the range is on or after the boundary.
+ * - `narrowed` — the range straddles it, so the answer covers only the part on
+ *   or after it, and says which dates that is.
+ * - `locked` — every worked day predates the boundary (or there is none yet).
+ * - `absent` — the range holds no worked days at all.
+ */
+export type PaymentSplitState = 'covered' | 'narrowed' | 'locked' | 'absent';
+
+/** A real answer: exact over the covered range, never a partial percentage. */
+export interface PaymentSplitAnswer {
+  readonly state: 'covered' | 'narrowed';
+  /** First covered worked date, `YYYY-MM-DD`. */
+  readonly from: string;
+  /** Last covered worked date, `YYYY-MM-DD`. */
+  readonly to: string;
+  /** Worked days inside the covered range. */
+  readonly days: number;
+  /** Covered takings paid in cash, GBP. */
+  readonly cash: number;
+  /** Covered takings paid by card, GBP. */
+  readonly card: number;
+  /**
+   * `cash + card` in GBP. Deliberately not the period total: covered fares that
+   * carry no method are not in it, and on a narrowed range neither is anything
+   * before the boundary.
+   */
+  readonly recordedTotal: number;
+  /** Whole percent, rounded; 0 when nothing is recorded. */
+  readonly cashPercent: number;
+  /** The remainder, so the two always sum to 100 (or both are 0). */
+  readonly cardPercent: number;
+}
+
+/** No answer to give: everything in range predates recording. */
+export interface PaymentSplitLocked {
+  readonly state: 'locked';
+  /** The boundary to name, or `null` when no fare carries a method yet. */
+  readonly methodFrom: string | null;
+}
+
+/** Nothing worked in range: the strip holds its seat and says nothing. */
+export interface PaymentSplitAbsent {
+  readonly state: 'absent';
+}
+
+/** The result of {@link summarisePaymentSplit}. */
+export type PaymentSplit = PaymentSplitAnswer | PaymentSplitLocked | PaymentSplitAbsent;
+
 const FARE_CATEGORY_SET = new Set<string>(FARE_CATEGORIES);
 
 function isFareCategory(category: string): category is FareCategory {
@@ -174,6 +244,17 @@ function toGBPByCategory(pennies: Record<FareCategory, number>): Record<FareCate
   const gbp = {} as Record<FareCategory, number>;
   for (const category of FARE_CATEGORIES) gbp[category] = pennies[category] / 100;
   return gbp;
+}
+
+/** The payment buckets mid-aggregation, in pennies. */
+type MethodPennies = Record<PaymentMethod | 'none', number>;
+
+function emptyByMethodPennies(): MethodPennies {
+  return { cash: 0, card: 0, none: 0 };
+}
+
+function toGBPByMethod(pennies: MethodPennies): PaymentTakings {
+  return { cash: pennies.cash / 100, card: pennies.card / 100, none: pennies.none / 100 };
 }
 
 // ── Calendar helpers ───────────────────────────────────────────────────────
@@ -245,6 +326,7 @@ interface DayAccumulator {
   pennies: number;
   trips: number;
   byCategory: Record<FareCategory, number>;
+  byMethod: MethodPennies;
   fares: Transaction[];
 }
 
@@ -267,6 +349,7 @@ interface DayAccumulator {
  */
 export function computeCalendar(transactions: readonly Transaction[], today: string): CalendarData {
   const accumulators = new Map<string, DayAccumulator>();
+  let methodFrom: string | null = null;
   for (const transaction of transactions) {
     if (transaction.type !== 'income') continue;
     if (!isFareCategory(transaction.category)) continue;
@@ -275,14 +358,26 @@ export function computeCalendar(transactions: readonly Transaction[], today: str
 
     let accumulator = accumulators.get(transaction.date);
     if (!accumulator) {
-      accumulator = { pennies: 0, trips: 0, byCategory: emptyByCategoryPennies(), fares: [] };
+      accumulator = {
+        pennies: 0,
+        trips: 0,
+        byCategory: emptyByCategoryPennies(),
+        byMethod: emptyByMethodPennies(),
+        fares: [],
+      };
       accumulators.set(transaction.date, accumulator);
     }
     const pennies = toPennies(transaction.amount);
     accumulator.pennies += pennies;
     accumulator.trips += 1;
     accumulator.byCategory[transaction.category] += pennies;
+    accumulator.byMethod[transaction.paymentMethod ?? 'none'] += pennies;
     accumulator.fares.push(transaction);
+
+    // The boundary rides the same pass: the earliest counted fare with a method.
+    if (transaction.paymentMethod && (methodFrom === null || transaction.date < methodFrom)) {
+      methodFrom = transaction.date;
+    }
   }
 
   const dates = [...accumulators.keys()].sort();
@@ -314,6 +409,7 @@ export function computeCalendar(transactions: readonly Transaction[], today: str
       total: accumulator.pennies / 100,
       trips: accumulator.trips,
       byCategory: toGBPByCategory(accumulator.byCategory),
+      byMethod: toGBPByMethod(accumulator.byMethod),
       bin: binForAmount(benchmarks, accumulator.pennies / 100),
       fares: [...accumulator.fares].sort(
         (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
@@ -332,7 +428,7 @@ export function computeCalendar(transactions: readonly Transaction[], today: str
     currentYear: yearOf(today),
   };
 
-  return { today, workedDays, benchmarks, bounds };
+  return { today, workedDays, benchmarks, bounds, methodFrom };
 }
 
 // ── Summarisers (cheap pure derivations over the calendar) ─────────────────
@@ -422,5 +518,58 @@ export function summariseDay(calendar: CalendarData, date: string): CalendarDayS
     trips: worked?.trips ?? 0,
     byCategory: worked?.byCategory ?? toGBPByCategory(emptyByCategoryPennies()),
     fares: worked?.fares ?? [],
+  };
+}
+
+/**
+ * How an inclusive date range was paid, as one of the four {@link PaymentSplit}
+ * states. Works at any zoom: a year, a month or a single day is just a range.
+ *
+ * Only fares carrying a method are ever counted, so the answer is exact or it
+ * is withheld. Nothing is inferred from the amount, the category or the date.
+ */
+export function summarisePaymentSplit(
+  calendar: CalendarData,
+  from: string,
+  to: string,
+): PaymentSplit {
+  const methodFrom = calendar.methodFrom;
+  let workedDays = 0;
+  let coveredDays = 0;
+  let firstCovered = '';
+  let lastCovered = '';
+  let cashPennies = 0;
+  let cardPennies = 0;
+
+  // Worked days are keyed ascending, so the first and last covered fall out.
+  for (const day of calendar.workedDays.values()) {
+    if (day.date < from || day.date > to) continue;
+    workedDays += 1;
+    if (methodFrom === null || day.date < methodFrom) continue;
+    coveredDays += 1;
+    if (firstCovered === '') firstCovered = day.date;
+    lastCovered = day.date;
+    cashPennies += toPennies(day.byMethod.cash);
+    cardPennies += toPennies(day.byMethod.card);
+  }
+
+  if (workedDays === 0) return { state: 'absent' };
+  if (coveredDays === 0) return { state: 'locked', methodFrom };
+
+  // Round cash and take card as the remainder, so the pair always sums to 100.
+  const recordedPennies = cashPennies + cardPennies;
+  const cashPercent =
+    recordedPennies === 0 ? 0 : Math.round((cashPennies / recordedPennies) * 100);
+
+  return {
+    state: coveredDays === workedDays ? 'covered' : 'narrowed',
+    from: firstCovered,
+    to: lastCovered,
+    days: coveredDays,
+    cash: cashPennies / 100,
+    card: cardPennies / 100,
+    recordedTotal: recordedPennies / 100,
+    cashPercent,
+    cardPercent: recordedPennies === 0 ? 0 : 100 - cashPercent,
   };
 }
