@@ -7,6 +7,7 @@ import {
   computeCalendar,
   summariseDay,
   summariseMonth,
+  summarisePaymentSplit,
   summariseYear,
 } from './calendarSelection';
 
@@ -387,6 +388,235 @@ describe('summariseDay', () => {
 
   it('reads a date after today as future', () => {
     expect(summariseDay(calendar, '2026-07-23').state).toBe('future');
+  });
+});
+
+describe('payment method aggregation', () => {
+  it('splits a day’s takings into cash, card and none, summing to its total', () => {
+    const calendar = computeCalendar(
+      [
+        fare({ date: '2026-07-20', amount: 30, paymentMethod: 'cash' }),
+        fare({ date: '2026-07-20', amount: 10, paymentMethod: 'card' }),
+        fare({ date: '2026-07-20', amount: 5 }), // legacy: no method, never guessed
+      ],
+      TODAY,
+    );
+
+    const day = calendar.workedDays.get('2026-07-20');
+    expect(day?.byMethod).toEqual({ cash: 30, card: 10, none: 5 });
+    expect((day?.byMethod.cash ?? 0) + (day?.byMethod.card ?? 0) + (day?.byMethod.none ?? 0)).toBe(
+      day?.total,
+    );
+  });
+
+  it('sums each bucket in pennies without float drift', () => {
+    const calendar = computeCalendar(
+      [
+        fare({ date: '2026-07-20', amount: 0.1, paymentMethod: 'cash' }),
+        fare({ date: '2026-07-20', amount: 0.2, paymentMethod: 'cash' }),
+      ],
+      TODAY,
+    );
+    expect(calendar.workedDays.get('2026-07-20')?.byMethod.cash).toBe(0.3);
+  });
+
+  it('derives the boundary as the earliest fare carrying a method', () => {
+    const calendar = computeCalendar(
+      [
+        fare({ date: '2026-07-05', amount: 10 }), // older, but no method
+        fare({ date: '2026-07-20', amount: 10, paymentMethod: 'card' }),
+        fare({ date: '2026-07-12', amount: 10, paymentMethod: 'cash' }), // earliest tagged
+        fare({ date: '2026-07-21', amount: 10, paymentMethod: 'cash' }),
+      ],
+      TODAY,
+    );
+    expect(calendar.methodFrom).toBe('2026-07-12');
+  });
+
+  it('has no boundary when no fare carries a method', () => {
+    const calendar = computeCalendar(faresOn([['2026-07-20', 10]]), TODAY);
+    expect(calendar.methodFrom).toBeNull();
+  });
+
+  it('never lets a dropped row set the boundary', () => {
+    const calendar = computeCalendar(
+      [
+        fare({ date: '2026-01-01', amount: 0, paymentMethod: 'cash' }), // day-off marker
+        fare({ date: '2026-02-01', amount: 50, category: 'fuel', paymentMethod: 'cash' }),
+        fare({ date: '2026-03-01', amount: 50, type: 'expense', paymentMethod: 'cash' }),
+        fare({ date: '2026-08-01', amount: 50, paymentMethod: 'cash' }), // after today
+        fare({ date: '2026-07-20', amount: 10, paymentMethod: 'cash' }),
+      ],
+      TODAY,
+    );
+    expect(calendar.methodFrom).toBe('2026-07-20');
+  });
+});
+
+describe('summarisePaymentSplit', () => {
+  const PAY_TODAY = '2026-08-31';
+
+  // June and 10 July predate recording; the boundary lands on 24 July.
+  const calendar = computeCalendar(
+    [
+      fare({ date: '2026-06-10', amount: 40 }),
+      fare({ date: '2026-07-10', amount: 20 }),
+      fare({ date: '2026-07-24', amount: 30, paymentMethod: 'cash' }),
+      fare({ date: '2026-07-24', amount: 10, paymentMethod: 'card' }),
+      fare({ date: '2026-07-28', amount: 15, paymentMethod: 'cash' }),
+      fare({ date: '2026-07-28', amount: 5, paymentMethod: 'card' }),
+      fare({ date: '2026-08-03', amount: 6, paymentMethod: 'cash' }),
+      fare({ date: '2026-08-03', amount: 4, paymentMethod: 'card' }),
+      fare({ date: '2026-08-05', amount: 2, paymentMethod: 'cash' }),
+      fare({ date: '2026-08-05', amount: 8, paymentMethod: 'card' }),
+    ],
+    PAY_TODAY,
+  );
+
+  it('reads a range wholly after the boundary as covered', () => {
+    expect(summarisePaymentSplit(calendar, '2026-08-01', '2026-08-31')).toEqual({
+      state: 'covered',
+      from: '2026-08-03',
+      to: '2026-08-05',
+      days: 2,
+      cash: 8,
+      card: 12,
+      recordedTotal: 20,
+      cashPercent: 40,
+      cardPercent: 60,
+    });
+  });
+
+  it('narrows a range that straddles the boundary to its covered part', () => {
+    expect(summarisePaymentSplit(calendar, '2026-07-01', '2026-07-31')).toEqual({
+      state: 'narrowed',
+      from: '2026-07-24',
+      to: '2026-07-28',
+      days: 2,
+      cash: 45,
+      card: 15,
+      recordedTotal: 60,
+      cashPercent: 75,
+      cardPercent: 25,
+    });
+  });
+
+  it('locks a range wholly before the boundary, naming the boundary', () => {
+    expect(summarisePaymentSplit(calendar, '2026-06-01', '2026-06-30')).toEqual({
+      state: 'locked',
+      methodFrom: '2026-07-24',
+    });
+  });
+
+  it('reads a range with no worked days as absent', () => {
+    expect(summarisePaymentSplit(calendar, '2026-05-01', '2026-05-31')).toEqual({
+      state: 'absent',
+    });
+  });
+
+  it('works at any zoom: a whole year and a single day are just ranges', () => {
+    expect(summarisePaymentSplit(calendar, '2026-01-01', '2026-12-31')).toMatchObject({
+      state: 'narrowed',
+      from: '2026-07-24',
+      to: '2026-08-05',
+      days: 4,
+      recordedTotal: 80,
+      cashPercent: 66, // 53 / 80 = 66.25%
+      cardPercent: 34,
+    });
+    expect(summarisePaymentSplit(calendar, '2026-08-03', '2026-08-03')).toMatchObject({
+      state: 'covered',
+      days: 1,
+      cash: 6,
+      card: 4,
+      cashPercent: 60,
+    });
+    expect(summarisePaymentSplit(calendar, '2026-07-10', '2026-07-10')).toEqual({
+      state: 'locked',
+      methodFrom: '2026-07-24',
+    });
+  });
+
+  it('locks every range when no fare carries a method at all', () => {
+    const untagged = computeCalendar(
+      faresOn([
+        ['2026-07-10', 20],
+        ['2026-08-03', 30],
+      ]),
+      PAY_TODAY,
+    );
+    expect(summarisePaymentSplit(untagged, '2026-08-01', '2026-08-31')).toEqual({
+      state: 'locked',
+      methodFrom: null,
+    });
+    // Still absent where nothing was worked: the boundary does not change that.
+    expect(summarisePaymentSplit(untagged, '2026-05-01', '2026-05-31')).toEqual({
+      state: 'absent',
+    });
+  });
+
+  it('reports zero rather than dividing when the covered range records nothing', () => {
+    // A day after the boundary whose fares happen to carry no method: covered,
+    // but nothing is in the recorded total and none of it becomes a guessed cash.
+    const sparse = computeCalendar(
+      [
+        fare({ date: '2026-07-24', amount: 10, paymentMethod: 'cash' }),
+        fare({ date: '2026-08-03', amount: 25 }),
+      ],
+      PAY_TODAY,
+    );
+    expect(summarisePaymentSplit(sparse, '2026-08-01', '2026-08-31')).toEqual({
+      state: 'covered',
+      from: '2026-08-03',
+      to: '2026-08-03',
+      days: 1,
+      cash: 0,
+      card: 0,
+      recordedTotal: 0,
+      cashPercent: 0,
+      cardPercent: 0,
+    });
+  });
+
+  it('keeps the percentages summing to 100 where rounding both would give 101', () => {
+    const halves = computeCalendar(
+      [
+        fare({ date: '2026-08-03', amount: 5.05, paymentMethod: 'cash' }),
+        fare({ date: '2026-08-03', amount: 4.95, paymentMethod: 'card' }),
+      ],
+      PAY_TODAY,
+    );
+    // 50.5% and 49.5%: rounded independently these read 51 and 50.
+    expect(Math.round(50.5) + Math.round(49.5)).toBe(101);
+    const split = summarisePaymentSplit(halves, '2026-08-01', '2026-08-31');
+    expect(split).toMatchObject({ state: 'covered', cashPercent: 51, cardPercent: 49 });
+  });
+
+  it('ignores legacy zero-amount rows entirely, whatever method they carry', () => {
+    const markers = computeCalendar(
+      [
+        fare({ date: '2026-07-01', amount: 0, paymentMethod: 'cash' }),
+        fare({ date: '2026-07-02', amount: 0 }),
+        fare({ date: '2026-08-03', amount: 10, paymentMethod: 'card' }),
+      ],
+      PAY_TODAY,
+    );
+    // The marker neither creates a worked day nor drags the boundary back to July.
+    expect(markers.methodFrom).toBe('2026-08-03');
+    expect(summarisePaymentSplit(markers, '2026-07-01', '2026-07-31')).toEqual({
+      state: 'absent',
+    });
+    expect(summarisePaymentSplit(markers, '2026-08-01', '2026-08-31')).toMatchObject({
+      state: 'covered',
+      days: 1,
+      cardPercent: 100,
+    });
+  });
+
+  it('is pure: repeated calls agree and nothing is mutated', () => {
+    const first = summarisePaymentSplit(calendar, '2026-07-01', '2026-07-31');
+    const second = summarisePaymentSplit(calendar, '2026-07-01', '2026-07-31');
+    expect(first).toEqual(second);
   });
 });
 

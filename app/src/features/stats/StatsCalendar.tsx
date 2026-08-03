@@ -7,16 +7,20 @@ import { formatAmount, formatGBP, formatGBPWhole } from '@/lib/currency';
 import {
   formatMonthLong,
   formatMonthShort,
+  formatMonthYear,
   formatTime,
   formatWeekdayDay,
   parseISODate,
   toISODate,
 } from '@/lib/date';
 import { useCountUp } from '@/ui/useCountUp';
+import { PaymentSheet } from './PaymentSheet';
+import { PaymentSplitStrip } from './PaymentSplitStrip';
 import {
   computeCalendar,
   summariseDay,
   summariseMonth,
+  summarisePaymentSplit,
   summariseYear,
   type CalendarData,
   type CalendarDaySummary,
@@ -37,7 +41,11 @@ import {
  * flicking years clamped to years with data. A day tap lands on the day
  * level: the hero carries the day's takings and trips count, then the
  * category split when both kinds of fare are present and the day's fares as
- * read-only cards. Everything renders inside the stage, which fills the
+ * read-only cards. Between the hero and the body sits the payment split strip,
+ * rendered once and re-targeted at each level's own date range, so it never
+ * mounts and unmounts as the driver zooms; tapping it, where it is an answer,
+ * opens the "How it was paid" sheet over the level. Everything else renders inside the
+ * stage, which fills the
  * height the Stats frame leaves between hero and tab bar — so a tap never
  * changes the screen's shape, and only the day level's fare list ever
  * scrolls, inside itself.
@@ -59,6 +67,12 @@ function shiftDay(date: string, delta: number): string {
   return toISODate(day);
 }
 
+/** The last calendar date of a 1-based month, `YYYY-MM-DD`. */
+function monthEnd(year: number, month: number): string {
+  const last = new Date(year, month, 0).getDate();
+  return `${String(year)}-${String(month).padStart(2, '0')}-${String(last).padStart(2, '0')}`;
+}
+
 export function StatsCalendar({
   transactions,
   today,
@@ -78,15 +92,52 @@ export function StatsCalendar({
     month: Number(today.slice(5, 7)),
   }));
 
-  // The hero's props and the level's body derive together from the view, so
-  // the one hero element below re-targets in place as zooms and flicks
-  // change what it shows.
-  const { hero, body } = useMemo(() => buildLevel(calendar, view, setView), [calendar, view]);
+  // The hero's props, the level's date range and name, and its body derive
+  // together from the view, so the one hero element and the one strip below
+  // re-target in place as zooms and flicks change what they show.
+  const { hero, range, label, body } = useMemo(
+    () => buildLevel(calendar, view, setView),
+    [calendar, view],
+  );
+
+  // Memoised beside `computeCalendar`: cheap (it walks worked days, not fares)
+  // but not memoised inside, and it runs on every render of every level.
+  const split = useMemo(
+    () => summarisePaymentSplit(calendar, range.from, range.to),
+    [calendar, range.from, range.to],
+  );
+
+  const [paymentSheetOpen, setPaymentSheetOpen] = useState(false);
+
+  // The sheet exists only over an answer with pounds in it — the same two
+  // states the strip offers the tap in, minus the covered period that happens
+  // to have nothing recorded (which the strip renders as the quiet line). Read
+  // here rather than trusted, so a live update that takes the answer away takes
+  // the sheet with it instead of leaving it over stale figures.
+  const sheetSplit =
+    (split.state === 'covered' || split.state === 'narrowed') && split.recordedTotal > 0
+      ? split
+      : null;
 
   return (
     <>
       <CalendarHero {...hero} />
+      <PaymentSplitStrip
+        split={split}
+        onOpen={() => {
+          setPaymentSheetOpen(true);
+        }}
+      />
       {body}
+      {paymentSheetOpen && sheetSplit !== null ? (
+        <PaymentSheet
+          split={sheetSplit}
+          periodLabel={label}
+          onClose={() => {
+            setPaymentSheetOpen(false);
+          }}
+        />
+      ) : null}
     </>
   );
 }
@@ -94,6 +145,13 @@ export function StatsCalendar({
 /** What one zoom level renders: the shared hero's props, and the body below. */
 interface LevelContent {
   readonly hero: CalendarHeroProps;
+  /** The inclusive dates this level covers — the split strip's whole question. */
+  readonly range: { readonly from: string; readonly to: string };
+  /**
+   * What to call the period in prose: `2026`, `July 2026`, `Wed 22 Jul`. The
+   * payment sheet says it; the hero says the same thing in crumbs instead.
+   */
+  readonly label: string;
   readonly body: ReactNode;
 }
 
@@ -139,6 +197,8 @@ function buildLevel(
           },
         },
       },
+      range: { from: `${String(view.year)}-01-01`, to: `${String(view.year)}-12-31` },
+      label: String(view.year),
       body: (
         <YearBody
           summary={summary}
@@ -195,6 +255,8 @@ function buildLevel(
           },
         },
       },
+      range: { from: `${summary.key}-01`, to: monthEnd(view.year, view.month) },
+      label: formatMonthYear(parseISODate(`${summary.key}-01`)),
       body: (
         <MonthBody
           summary={summary}
@@ -259,6 +321,8 @@ function buildLevel(
         },
       },
     },
+    range: { from: view.date, to: view.date },
+    label: `${formatWeekdayDay(day)} ${formatMonthShort(day)}`,
     body: <DayBody summary={summary} />,
   };
 }

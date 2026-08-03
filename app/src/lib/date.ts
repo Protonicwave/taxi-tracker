@@ -12,6 +12,7 @@ const MONTH_LONG = new Intl.DateTimeFormat('en-GB', { month: 'long' });
 const MONTH_SHORT = new Intl.DateTimeFormat('en-GB', { month: 'short' });
 const MONTH_SHORT_YEAR_2 = new Intl.DateTimeFormat('en-GB', { month: 'short', year: '2-digit' });
 const WEEKDAY_SHORT_DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric' });
+const DAY_MONTH_SHORT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 
 /** `"Monday"`. */
 export function formatWeekday(date: Date): string {
@@ -26,6 +27,11 @@ export function formatDayMonth(date: Date): string {
 /** `"Sat, 18 Jul"` — a compact weekday-and-date label for ledger rows. */
 export function formatDayShort(date: Date): string {
   return DAY_SHORT.format(date);
+}
+
+/** `"24 Jul"` — the payment split strip's boundary date, said in passing. */
+export function formatDayMonthShort(date: Date): string {
+  return DAY_MONTH_SHORT.format(date);
 }
 
 /** `"July 2026"`. */

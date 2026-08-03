@@ -1,9 +1,9 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TransactionsState } from '@/data/transactions';
 import type { Transaction } from '@/domain/transaction';
-import { formatMonthLong, formatWeekdayDay, parseISODate } from '@/lib/date';
+import { formatMonthLong, formatMonthShort, formatWeekdayDay, parseISODate } from '@/lib/date';
 import { RevealProvider } from '@/ui/RevealProvider';
 import { StatsCalendar } from './StatsCalendar';
 
@@ -429,6 +429,128 @@ describe('StatsCalendar — hero reveal', () => {
     expect(mid).not.toBe('£100.00');
     flush(3000);
     expect(visibleAmount(view.container)).toBe('£100.00');
+  });
+});
+
+/**
+ * The split strip, wired into the calendar. The fixture puts the derived
+ * boundary at 16 July: June and early July predate it, 16 and 20 July carry
+ * methods, and May is empty — so one calendar reaches all four states without
+ * any of them being staged.
+ */
+describe('StatsCalendar — the payment split strip', () => {
+  const SPLIT_FIXTURE: readonly Transaction[] = [
+    // April only exists so May is a reachable empty month between two worked
+    // ones — the steppers clamp at the first fare.
+    fare('apr', '2026-04-08', 20),
+    fare('jun', '2026-06-10', 50),
+    fare('jul-early', '2026-07-06', 10),
+    fare('jul-a', '2026-07-16', 60, { paymentMethod: 'cash' }),
+    fare('jul-b', '2026-07-16', 40, { paymentMethod: 'card' }),
+    fare('jul-c', '2026-07-20', 30, { paymentMethod: 'cash' }),
+    fare('jul-d', '2026-07-20', 10, { paymentMethod: 'card' }),
+  ];
+
+  function renderSplit() {
+    return render(<StatsCalendar transactions={SPLIT_FIXTURE} today={TODAY} />);
+  }
+
+  it('narrows the landing month to its recorded part', () => {
+    renderSplit();
+
+    // July straddles the boundary: £90 cash and £50 card over 16–20 July only,
+    // and the line says which dates that is rather than answering for all of it.
+    expect(
+      screen.getByRole('button', { name: 'How it was paid, from 16 Jul: 64% cash, 36% card' }),
+    ).toHaveTextContent('From 16 Jul');
+  });
+
+  it('goes quiet on a month that predates recording, and holds the seat on an empty one', async () => {
+    const user = userEvent.setup();
+    const { container } = renderSplit();
+
+    await user.click(screen.getByRole('button', { name: 'Previous month' }));
+    expect(screen.getByText(/Cash\/card recorded from 16 Jul/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /How it was paid/ })).toBeNull();
+
+    // May has no fares at all: the line goes, the seat stays, so the grid below
+    // does not move as the driver flicks past it.
+    await user.click(screen.getByRole('button', { name: 'Previous month' }));
+    expect(container.querySelector('.cal-split.gone')).not.toBeNull();
+    expect(screen.queryByText(/recorded from/)).toBeNull();
+  });
+
+  it('re-targets in place at the year and day levels', async () => {
+    const user = userEvent.setup();
+    const { container } = renderSplit();
+
+    // The year straddles the boundary the same way its July does.
+    await user.click(screen.getByRole('button', { name: '2026' }));
+    expect(
+      screen.getByRole('button', { name: 'How it was paid, from 16 Jul: 64% cash, 36% card' }),
+    ).toBeInTheDocument();
+
+    // A single recorded day is simply a covered range: £30 cash of £40.
+    await user.click(screen.getByRole('button', { name: 'Open July 2026' }));
+    await user.click(screen.getByRole('button', { name: 'Open 20 July' }));
+    const day = screen.getByRole('button', { name: 'How it was paid: 75% cash, 25% card' });
+    expect(day).not.toHaveTextContent(/From/);
+
+    // 19 July is a day off: nothing to gate, so the seat is held silently.
+    await user.click(screen.getByRole('button', { name: 'Previous day' }));
+    expect(container.querySelector('.cal-split.gone')).not.toBeNull();
+
+    // A worked day before the boundary is locked, exactly as its month is.
+    const nav = screen.getByRole('navigation', { name: 'Calendar zoom' });
+    await user.click(within(nav).getByRole('button', { name: 'July' }));
+    await user.click(screen.getByRole('button', { name: 'Open 6 July' }));
+    expect(screen.getByText(/Cash\/card recorded from 16 Jul/)).toBeInTheDocument();
+  });
+
+  it('says so plainly before any fare anywhere carries a method', () => {
+    // The whole app's state until the payment feature shipped: there is no
+    // boundary to name, so no date is printed.
+    render(<StatsCalendar transactions={FIXTURE} today={TODAY} />);
+    expect(screen.getByText(/Cash and card not recorded yet/)).toBeInTheDocument();
+  });
+
+  it('opens the sheet on the narrowed month, over the covered range only', async () => {
+    const user = userEvent.setup();
+    renderSplit();
+
+    await user.click(screen.getByRole('button', { name: /How it was paid/ }));
+
+    const sheet = screen.getByRole('dialog', { name: 'How it was paid' });
+    // £140 of July's £150 is recorded — the hero's total is not the sheet's.
+    expect(within(sheet).getByText('£140.00 recorded')).toBeInTheDocument();
+    expect(within(sheet).getByText('16 Jul – 20 Jul · 2 days')).toBeInTheDocument();
+    expect(sheet).toHaveTextContent(
+      'July 2026 began before cash and card were recorded, so this covers 16 Jul onwards',
+    );
+    expect(sheet).toHaveTextContent('£90.00');
+    expect(sheet).toHaveTextContent('£50.00');
+  });
+
+  it('opens the sheet on a covered day, and closes it again', async () => {
+    const user = userEvent.setup();
+    renderSplit();
+
+    await user.click(screen.getByRole('button', { name: 'Open 20 July' }));
+    await user.click(screen.getByRole('button', { name: 'How it was paid: 75% cash, 25% card' }));
+
+    const dayLabel = `${formatWeekdayDay(parseISODate('2026-07-20'))} ${formatMonthShort(
+      parseISODate('2026-07-20'),
+    )}`;
+    const sheet = screen.getByRole('dialog', { name: 'How it was paid' });
+    expect(within(sheet).getByText('£40.00 recorded')).toBeInTheDocument();
+    // A covered period names itself and has nothing to narrow to.
+    expect(within(sheet).getByText(dayLabel)).toBeInTheDocument();
+    expect(sheet).toHaveTextContent(`Every fare in ${dayLabel} has a method recorded.`);
+
+    await user.click(within(sheet).getByRole('button', { name: 'Done' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'How it was paid' })).toBeNull();
+    });
   });
 });
 

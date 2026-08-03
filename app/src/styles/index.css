@@ -883,6 +883,95 @@
     color: var(--color-muted);
   }
 
+  /* ---- the payment split strip: one line between the hero and the stage at
+     every zoom, saying how much of the period came in as cash and how much on
+     card. Four states share one seat and one height, so flicking between a
+     recorded month, an older one and an empty one never moves the calendar
+     below: an answer (a real button, opening the sheet), the same answer
+     narrowed to its recorded range, a quiet locked line, or an invisible
+     placeholder. Values lifted from docs/cash-card-gated-mockup.html. Cash and
+     card carry their meaning colour through `--mc` set inline (green and
+     neutral ink, via `paymentColourVar`), never the category accent — so the
+     payment axis holds still under every accent preset. */
+  .cal-split {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 24px;
+    margin: 6px 0 0;
+    padding: 2px 10px;
+    border: 0;
+    border-radius: 100px;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+    transition:
+      background var(--duration-fast) var(--ease-standard),
+      transform var(--duration-fast) var(--ease-standard);
+  }
+  /* the quiet pressed state — the line is flat until it is touched */
+  .cal-split:active {
+    transform: scale(0.985);
+    background: var(--color-panel-2);
+  }
+  /* the narrowed range label, said on the line itself and again in the sheet */
+  .cal-split-from {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .cal-split-pair {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .cal-split-lot {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--mc);
+  }
+  .cal-split-glyph {
+    font-size: 12px;
+  }
+  .cal-split-sep {
+    width: 1px;
+    height: 12px;
+    background: var(--color-line);
+  }
+  .cal-split-chev {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--color-muted);
+  }
+  /* locked: the same seat, the same height, and nothing to tap */
+  .cal-split.locked {
+    cursor: default;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--color-muted);
+  }
+  .cal-split.locked:active {
+    transform: none;
+    background: transparent;
+  }
+  .cal-split-lock {
+    margin-right: 5px;
+    opacity: 0.55;
+  }
+  /* absent: no worked days in the period at all — the seat is held, silently */
+  .cal-split.gone {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
   /* The zoom stage: fills whatever height remains between the hero and the
      tab bar inside the Stats frame, so every level holds one size by
      construction. At the month and year levels it refuses to shrink below
@@ -910,10 +999,16 @@
      stage's intrinsic height, so flex gives it exactly the leftover space;
      the fixed floor is its short-viewport guard (the keypad tray's
      pattern): below it the page scrolls rather than shrinking the minis
-     past legibility. */
+     past legibility.
+
+     The floor came down from 450px to 420px when the split strip took its
+     ~30px seat above the stage, so the year level costs exactly what it did
+     before the strip existed rather than 30px more. Measured in Chrome at
+     375x667: 70px of overflow before the strip, 100px with it, and 70px again
+     at this floor. */
   .cal-stage.year {
     container-type: size;
-    min-height: 450px;
+    min-height: 420px;
   }
 
   /* the ‹ › stepper buttons flanking the hero's amount */
@@ -2468,6 +2563,66 @@
     transition: scale var(--duration-fast) var(--ease-standard);
   }
   .trips-done:active {
+    scale: 0.98;
+  }
+
+  /* ---- "How it was paid": the split strip's sheet ----
+     The trips sheet's panel and choreography, over the calendar rather than the
+     console: the figure it leads with is the covered range's recorded total, so
+     nothing below it needs a caveat. Cash and card take their meaning colour
+     from `--mc`, set inline per segment and per row (green and neutral ink, via
+     `paymentColourVar`) — never the category accent, so the sheet reads the same
+     under every accent preset. Values lifted from
+     docs/cash-card-gated-mockup.html. Nothing here scrolls: the sheet is six
+     short lines whatever the period. */
+  .pay-panel {
+    background: var(--color-bg-2);
+    box-shadow: var(--shadow-e3);
+    animation: sheet-up var(--duration-base) var(--ease-standard);
+  }
+  .pay-panel.is-closing {
+    animation: sheet-down 0.18s var(--ease-standard) forwards;
+  }
+  .pay-tot {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: var(--color-ink);
+  }
+  /* the £ rides small and quiet, as it does on the Today hero */
+  .pay-tot-p {
+    margin-right: 1px;
+    font-size: 16px;
+    color: var(--color-muted);
+  }
+  .pay-bar {
+    display: flex;
+    height: 20px;
+    overflow: hidden;
+    border-radius: 100px;
+    background: var(--color-panel-2);
+    box-shadow: inset 0 1px 2px rgb(30 28 20 / 0.07);
+  }
+  .pay-bar-seg {
+    background: var(--mc);
+  }
+  .pay-row + .pay-row {
+    border-top: 1px solid color-mix(in srgb, var(--color-line) 75%, transparent);
+  }
+  .pay-sw {
+    flex: 0 0 auto;
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    background: var(--mc);
+  }
+  .pay-done {
+    background: var(--color-panel);
+    box-shadow: var(--shadow-e1);
+    transition: scale var(--duration-fast) var(--ease-standard);
+  }
+  .pay-done:active {
     scale: 0.98;
   }
 
