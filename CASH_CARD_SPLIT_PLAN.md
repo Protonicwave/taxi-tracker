@@ -102,13 +102,35 @@ Do not read the whole codebase. Each phase names what to read.
 | 2 | The split strip, at every zoom | DONE |
 | 3 | The "How it was paid" sheet | DONE |
 | 4 | Verify against the mockup, both themes, every accent | DONE |
-| 5 | Commit and PR | → CURRENT |
+| 5 | Commit and PR | DONE |
 
-**Last updated:** 2026-08-03 (Phase 4 done: verified in a real browser; no code changed, two
-things raised for the user).
+**Last updated:** 2026-08-03 (Phase 5 done: PR #32 open against `main`, CI green. All five
+phases complete; the plan is closed apart from the user's merge gates).
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+**Phase 5 — commit and PR. PR #32, CI green.** Branch `feat/cash-card-split`, cut from
+`origin/main` at `0267aaa` (which already contained the current local branch, so the working
+tree carried over with no conflict). One commit, `5a3ab19`, twelve files: the six changed
+sources, the four new component and test files, `docs/cash-card-gated-mockup.html` and this
+plan. All four checks green from `app/` before committing (351 tests). No unrelated file was
+staged — `daily_logs.csv`, `daily_log.csv`, `migration/`, `run.bat`, `run-prod.bat`, the loose
+screenshots, `icon.jpeg` and the two other mockups are all still untracked or unstaged, and
+`app/.env` and `migration/serviceAccountKey.json` were confirmed ignored via `git check-ignore`.
+The Phase 2/4 harness files are absent. CI: `build_and_preview` and `Deploy Preview` both pass.
+
+Two deviations from the phase as written, both deliberate:
+
+1. **Two commits, not one.** The PR number does not exist until the PR is opened, so closing out
+   this file is a second `docs:` commit on the same branch, following the repo's own convention
+   (`e67e7e3`, the keypad squircle plan).
+2. **The PR body is verbatim, so the year overflow is not in it.** The plan said to use the text
+   as written and to add the `.cal-stage.year` floor change only if the user asked for it. He
+   did not, so it stays out. **This is still open and still needs his call** — see the Phase 4
+   note. The same goes for the missing payment tag on the Stats day level's fare cards.
+
+Left for the user: the three device checks in the PR body are merge gates, then merge and deploy.
 
 **Phase 4 — the verification pass.** All four checks green from `app/` (351 tests, unchanged).
 **No code was changed.** The pass found no drift that was this feature's to fix, and the two
@@ -732,9 +754,9 @@ purpose.
 
 **Acceptance criteria.**
 
-- [ ] Branch cut from `origin/main`; diff contains only this feature, the mockup and this plan.
-- [ ] No secrets and no unrelated files staged.
-- [ ] All four checks green from `app/` before committing.
-- [ ] PR open against `main` with the body above, and CI green.
-- [ ] Status table and hand-off notes updated with the PR number and result.
-- [ ] The three device checks are stated in the PR as merge gates for the user.
+- [x] Branch cut from `origin/main`; diff contains only this feature, the mockup and this plan.
+- [x] No secrets and no unrelated files staged.
+- [x] All four checks green from `app/` before committing (351 tests).
+- [x] PR open against `main` with the body above, and CI green. PR #32.
+- [x] Status table and hand-off notes updated with the PR number and result.
+- [x] The three device checks are stated in the PR as merge gates for the user.
