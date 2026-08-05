@@ -97,15 +97,65 @@ Do not read the whole codebase. Each phase names what to read.
 | 3 | The three that matter: Saved, Failed, Deleted | DONE |
 | 4 | The tick, without costing a millisecond | DONE |
 | 5 | The pass: silence audit, mixing, offline, latency | DONE |
-| 6 | Commit and PR | → CURRENT |
+| 6 | Commit and PR | DONE |
 
-**Last updated:** 2026-08-05 (Phase 5 complete: the feature is verified and no source file changed.
-Silence, offline and the switch matrix all hold; Failed confirmed on a genuinely rejected write.
-The cold first press is worse than Phase 4 thought — 244ms, not 40ms — and is now device gate 5,
-with the fix measured and written down but deliberately not applied.)
+**All six phases complete.** The feature is shipped to
+[PR #33](https://github.com/Protonicwave/taxi-tracker/pull/33), CI green. Nothing is left to
+build. What remains is not a phase: **five device checks in the car**, written into the PR body as
+merge gates, that only the driver can answer.
+
+**Last updated:** 2026-08-05 (Phase 6 complete: one commit of 16 files on `feat/sound-effects`,
+PR #33 open against `main`, CI green. The plan is closed.)
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+#### Phase 6 — commit and PR
+
+**PR [#33](https://github.com/Protonicwave/taxi-tracker/pull/33), CI green** (Deploy Preview,
+run 31051649587, 14s). Branch `feat/sound-effects`, commit `ccf2861`, one commit, **16 files,
++3236/-12**.
+
+**Branching was simpler than the plan feared.** PR #32 (cash/card split) merged while Phase 5 was
+running, so `origin/main` was at `77a9fce` and the tree of the old `feat/cash-card-split` branch
+was already identical to it — `git diff HEAD origin/main` was empty. Cutting `feat/sound-effects`
+from `origin/main` therefore carried the whole working tree across with no rebase, no conflict and
+nothing rewritten. The plan's warning about stale local `main` still stood: local `main` was
+**91 commits behind**.
+
+**What went in, and what was left on the floor.** The 16: the four new `lib` files (`sfx.ts`,
+`sfx.test.ts`, `feedback.ts`, `feedback.test.ts`), the five touched source files (`TodayScreen.tsx`,
+`Keypad.tsx`, `QuickFares.tsx`, `SettingsSheet.tsx`, `main.tsx`), their five test files, plus
+`index.css`, `docs/sound-consequence-mockup.html` and this plan. Deliberately **not** staged and
+still sitting in the working tree: the modified `daily_logs.csv` and `migration/package.json`, and
+every untracked item — `daily_log.csv`, the nine loose `.PNG`/`.jpeg` screenshots, the four
+`migration/*.mjs` scripts and `package-lock.json`, `run.bat`, `run-prod.bat`,
+`docs/cash-card-split-mockup.html` and `docs/sound-effects-mockup.html` (the earlier exploration,
+correctly excluded). `gh pr create` warned "21 uncommitted changes"; that is exactly this clutter
+and is expected, not a problem.
+
+**Secrets.** `git check-ignore -v` confirmed before staging: `app/.env` is caught by `.gitignore:3`
+and `migration/serviceAccountKey.json` by `.gitignore:2`. Neither was ever a candidate.
+
+**Checks, from `app/`, immediately before the commit.** `tsc -b` clean, `eslint . --max-warnings 0`
+clean, `vitest run` **396 tests in 30 files**, `vite build` green with the precache still at
+**20 entries (1705.16 KiB)** and no audio asset — the same count as before Phase 1, which is the
+number that proves the synthesised-not-a-file rule held all the way to the build output.
+
+**One gotcha for whoever runs the checks next.** The Bash tool's working directory persists between
+calls, so a `cd app` in one call means the next call is *already* in `app/` and a second `cd app`
+fails with "No such file or directory". Run the four checks with bare `npx …` after the first `cd`,
+or use absolute paths.
+
+**Nothing was changed to make this phase pass.** No source file was touched in Phase 6; the diff is
+Phase 1–5's work plus this note.
+
+**What is actually outstanding, for the user.** Only the five device gates in the PR body, in the
+car, on his phone: mixing with music/nav, behaviour on silent, Saved audible and Failed distinct at
+cradle distance, whether the tick survives a full shift, and whether the cold first press feels
+slow. Gate 5 is the one with a fix already measured and waiting (Phase 5's finding 4 — prime via
+`requestIdleCallback` on the first `pointerdown` anywhere); apply it only if he says yes, and verify
+it on his phone rather than here.
 
 #### Phase 5 — the pass
 
