@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { useCallback, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cn } from '@/lib/cn';
+import { initFeedback, setFeedbackPreference } from '@/lib/feedback';
+import type * as Sfx from '@/lib/sfx';
+import { playSound, setAudioContextFactory } from '@/lib/sfx';
 import { Keypad, type KeypadKey } from './Keypad';
 
 /**
@@ -19,6 +22,41 @@ vi.mock('@/lib/cn', async (importOriginal) => {
   // hoisted factory would reach before it exists.
   const actual = await importOriginal<{ cn: typeof cn }>();
   return { cn: vi.fn(actual.cn) };
+});
+
+const { playSoundMock } = vi.hoisted(() => ({ playSoundMock: vi.fn<(name: string) => void>() }));
+
+/**
+ * The sound engine is recorded, NOT replaced: `playSound` still runs for real
+ * underneath, so what these tests exercise is the shipping gate rather than a
+ * stub of it. jsdom has no Web Audio, so the real call is a silent no-op unless
+ * a test hands the engine a context factory to watch.
+ */
+vi.mock('@/lib/sfx', async (importOriginal) => {
+  const actual = await importOriginal<typeof Sfx>();
+  return {
+    ...actual,
+    playSound: (name: Sfx.SoundName) => {
+      playSoundMock(name);
+      actual.playSound(name);
+    },
+  };
+});
+
+beforeEach(() => {
+  playSoundMock.mockClear();
+  // The switches are cached in their module, so a case that turns key clicks
+  // off would otherwise leak into the next test. Restore them, then refill the
+  // engine's preference seam the way boot does.
+  setFeedbackPreference('sounds', true);
+  setFeedbackPreference('keyClicks', true);
+  initFeedback();
+});
+
+afterEach(() => {
+  // Drops any context factory a case installed and clears the engine's sticky
+  // "audio is impossible here" flag, which jsdom sets on the first real play.
+  setAudioContextFactory(null);
 });
 
 /** The rendered key buttons, by accessible name. */
@@ -336,6 +374,144 @@ describe('Keypad', () => {
 
       expect(screen.getByRole('status')).toHaveTextContent('7'); // the console did
       expect(cn).not.toHaveBeenCalled(); //                         the pad did not
+    });
+  });
+
+  // The pad has buzzed on every press since long before Settings had a switch
+  // for it. These cover the switch, not the buzz: jsdom has no vibrator, and
+  // neither does Safari on the driver's own phone.
+  describe('haptics', () => {
+    /**
+     * jsdom's navigator has no `vibrate`, so it is added for the test and taken
+     * off again — `stubGlobal` would not undo a property assigned onto the real
+     * navigator object, and a stray spy would leak into the rest of the file.
+     */
+    function stubVibrate() {
+      const vibrate = vi.fn();
+      Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+      return vibrate;
+    }
+
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'vibrate');
+      setFeedbackPreference('haptics', true);
+    });
+
+    it('vibrates on a press by default', () => {
+      const vibrate = stubVibrate();
+
+      render(<Keypad onKey={vi.fn()} />);
+      fireEvent.pointerDown(key('4'));
+
+      expect(vibrate).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not vibrate with haptics switched off, and still enters the digit', () => {
+      const vibrate = stubVibrate();
+      setFeedbackPreference('haptics', false);
+      const onKey = vi.fn();
+
+      render(<Keypad onKey={onKey} />);
+      fireEvent.pointerDown(key('4'));
+
+      expect(vibrate).not.toHaveBeenCalled();
+      expect(onKey).toHaveBeenCalledWith('4');
+      expect(key('4')).toHaveClass('is-lit');
+    });
+  });
+
+  // The quietest sound in the app, under every key. These cover the policy —
+  // which sound, how many times, and that the switches govern it — never how it
+  // sounds: jsdom has no Web Audio, so the waveform is the mockup's business
+  // and the car's.
+  describe('the tick', () => {
+    /** Every sound asked for so far, in order. */
+    const played = () => playSoundMock.mock.calls.flat();
+
+    /** A context factory that records being reached without pretending to work. */
+    function watchAudioLayer() {
+      const factory = vi.fn(() => ({}) as unknown as AudioContext);
+      setAudioContextFactory(factory);
+      return factory;
+    }
+
+    it('ticks once as the finger lands, and reaches the audio layer', () => {
+      const factory = watchAudioLayer();
+      render(<Keypad onKey={vi.fn()} />);
+
+      fireEvent.pointerDown(key('7'));
+
+      expect(played()).toEqual(['tick']);
+      expect(factory).toHaveBeenCalled();
+    });
+
+    it('ticks for 00 and 0 like any other key', () => {
+      render(<Keypad onKey={vi.fn()} />);
+
+      fireEvent.pointerDown(key('Double zero'));
+      fireEvent.pointerDown(key('0'));
+
+      expect(played()).toEqual(['tick', 'tick']);
+    });
+
+    it('gives ⌫ its own falling sound, so a delete is not heard as a digit', () => {
+      render(<Keypad onKey={vi.fn()} />);
+
+      fireEvent.pointerDown(key('Delete last digit'));
+
+      expect(played()).toEqual(['backspace']);
+    });
+
+    it('ticks once per digit through a fare typed at speed', async () => {
+      const user = userEvent.setup();
+      render(<Keypad onKey={vi.fn()} />);
+
+      // £12.50 the way he types it, click by click — one tick per digit, and
+      // never a second one from the click that follows each press down.
+      for (const name of ['1', '2', '5', '0']) await user.click(key(name));
+
+      expect(played()).toEqual(['tick', 'tick', 'tick', 'tick']);
+    });
+
+    it('ticks from the keyboard too, since that is the same press', async () => {
+      const user = userEvent.setup();
+      render(<Keypad onKey={vi.fn()} />);
+
+      await user.tab(); // the keys are still reachable, and 1 is the first
+      await user.keyboard('{Enter}');
+
+      expect(played()).toEqual(['tick']);
+    });
+
+    it('is silent with key clicks off, while the rest of the app still sounds', () => {
+      const factory = watchAudioLayer();
+      setFeedbackPreference('keyClicks', false);
+      const onKey = vi.fn();
+
+      render(<Keypad onKey={onKey} />);
+      fireEvent.pointerDown(key('4'));
+      fireEvent.pointerDown(key('Delete last digit'));
+
+      // The pad still ASKS — the gate belongs in one place, the engine — but
+      // nothing reaches the audio layer, so no context is even built.
+      expect(played()).toEqual(['tick', 'backspace']);
+      expect(factory).not.toHaveBeenCalled();
+      // ...and the digit is entered and lit exactly as before.
+      expect(onKey).toHaveBeenCalledWith('4');
+
+      // The switch governs these two and nothing else: Saved still plays.
+      playSound('saved');
+      expect(factory).toHaveBeenCalled();
+    });
+
+    it('is silent with the master switch off', () => {
+      const factory = watchAudioLayer();
+      setFeedbackPreference('sounds', false);
+
+      render(<Keypad onKey={vi.fn()} />);
+      fireEvent.pointerDown(key('4'));
+
+      expect(factory).not.toHaveBeenCalled();
     });
   });
 });

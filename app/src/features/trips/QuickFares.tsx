@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { cn } from '@/lib/cn';
+import { playSound } from '@/lib/sfx';
 import { amountToInput, formatAmount } from './amount';
 
 interface QuickFaresProps {
@@ -48,7 +49,14 @@ export function QuickFares({ amounts, value, accent, onPick }: QuickFaresProps) 
             type="button"
             aria-label={`Set amount to £${formatAmount(input)}`}
             aria-pressed={lit}
-            onClick={() => onPick(amount)}
+            // The tick, the same one the digits get. A chip looks like the one
+            // exception to that and is not: it only fills the amount, it saves
+            // nothing, so it is a key and it never gets the Saved sound. Gated
+            // inside `playSound` on Key clicks and the master above it.
+            onClick={() => {
+              playSound('tick');
+              onPick(amount);
+            }}
             className={cn('qf-chip mono', lit && 'is-on')}
           >
             <span className="qf-pound" aria-hidden="true">

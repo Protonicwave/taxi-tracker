@@ -2,19 +2,28 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TransactionsState } from '@/data/transactions';
+import type * as Sfx from '@/lib/sfx';
 import type { Transaction } from '@/domain/transaction';
 import { toISODate } from '@/lib/date';
 import { ToastProvider } from '@/ui/ToastProvider';
 
-const { addFareMock, editFareMock, deleteFareMock, stateRef, quickFaresRef, boundaryRef } =
-  vi.hoisted(() => ({
-    addFareMock: vi.fn(() => Promise.resolve()),
-    editFareMock: vi.fn(() => Promise.resolve()),
-    deleteFareMock: vi.fn(() => Promise.resolve()),
-    stateRef: { current: undefined as unknown as TransactionsState },
-    quickFaresRef: { current: [5, 10, 15] as readonly number[] },
-    boundaryRef: { current: 0 },
-  }));
+const {
+  addFareMock,
+  editFareMock,
+  deleteFareMock,
+  playSoundMock,
+  stateRef,
+  quickFaresRef,
+  boundaryRef,
+} = vi.hoisted(() => ({
+  addFareMock: vi.fn(() => Promise.resolve()),
+  editFareMock: vi.fn(() => Promise.resolve()),
+  deleteFareMock: vi.fn(() => Promise.resolve()),
+  playSoundMock: vi.fn<(name: string) => void>(),
+  stateRef: { current: undefined as unknown as TransactionsState },
+  quickFaresRef: { current: [5, 10, 15] as readonly number[] },
+  boundaryRef: { current: 0 },
+}));
 
 vi.mock('@/data/transactions', () => ({
   useTransactions: () => stateRef.current,
@@ -40,8 +49,26 @@ vi.mock('@/data/day-boundary', () => ({
 // The settings gear needs the auth context, which is irrelevant to this screen.
 vi.mock('@/features/settings/SettingsGear', () => ({ SettingsGear: () => null }));
 
+// The sound engine is recorded, NOT replaced: `playSound` still runs for real
+// underneath, so the gating below is the shipping gate rather than a stub of
+// it, and a call site that would throw in the engine still fails here. jsdom
+// has no Web Audio, so the real call is a silent no-op unless a test hands the
+// engine a context factory.
+vi.mock('@/lib/sfx', async (importOriginal) => {
+  const actual = await importOriginal<typeof Sfx>();
+  return {
+    ...actual,
+    playSound: (name: Sfx.SoundName) => {
+      playSoundMock(name);
+      actual.playSound(name);
+    },
+  };
+});
+
 // Imported after the mocks are registered so the component picks them up.
 const { TodayScreen } = await import('./TodayScreen');
+const { setAudioContextFactory } = await import('@/lib/sfx');
+const { initFeedback, setFeedbackPreference } = await import('@/lib/feedback');
 
 const TODAY = toISODate(new Date());
 
@@ -112,6 +139,12 @@ function stubLocalStorage() {
 beforeEach(() => {
   vi.clearAllMocks();
   stubLocalStorage();
+  // The feedback switches are cached in their module, so a case that turns the
+  // master off would otherwise leak into the next test. Restore them, then
+  // refill the engine's preference seam the way boot does.
+  setFeedbackPreference('sounds', true);
+  setFeedbackPreference('keyClicks', true);
+  initFeedback();
   quickFaresRef.current = [5, 10, 15];
   boundaryRef.current = 0;
   setState({
@@ -120,6 +153,12 @@ beforeEach(() => {
       tx({ id: 'a', amount: 8, category: 'school_run' }),
     ],
   });
+});
+
+afterEach(() => {
+  // Drops any context factory a case installed and clears the engine's sticky
+  // "audio is impossible here" flag, which jsdom sets on the first real play.
+  setAudioContextFactory(null);
 });
 
 describe('TodayScreen', () => {
@@ -548,6 +587,138 @@ describe('TodayScreen', () => {
       </ToastProvider>,
     );
     expect(screen.getByText(/no trips yet/i)).toBeInTheDocument();
+  });
+});
+
+/**
+ * The three consequential sounds. These prove the policy — which sound fires,
+ * where, how many times, and that the switches still govern it — never how
+ * anything sounds: jsdom has no Web Audio, so the waveform is the mockup's
+ * business and the car's.
+ */
+describe('TodayScreen — sound', () => {
+  /** Every sound asked for so far, in order. */
+  const played = () => playSoundMock.mock.calls.flat();
+
+  /**
+   * The same record with the keypad's ticks dropped. Typing a fare is what
+   * these tests do to reach Add, and since Phase 4 every digit on the way there
+   * asks for a tick of its own — which is the keypad's business, covered in
+   * `Keypad.test.tsx`, and only noise in an assertion about consequences.
+   */
+  const consequences = () => played().filter((name) => name !== 'tick' && name !== 'backspace');
+
+  /** A context factory that records being reached without pretending to work. */
+  function watchAudioLayer() {
+    const factory = vi.fn(() => ({}) as unknown as AudioContext);
+    setAudioContextFactory(factory);
+    return factory;
+  }
+
+  it('sounds Saved once when a fare is added, and reaches the audio layer', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    await user.click(screen.getByRole('button', { name: '5' }));
+    await user.click(screen.getByRole('button', { name: '0' }));
+    // Watched only from here, so what reaches the audio layer below is Saved
+    // itself and not a tick from one of the digits above.
+    const factory = watchAudioLayer();
+    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+
+    expect(consequences()).toEqual(['saved']);
+    // Not merely requested: the engine actually went for a context.
+    expect(factory).toHaveBeenCalledTimes(1);
+  });
+
+  it('sounds Failed when the write is rejected, alongside the toast', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    // Rejected on call, not up front: a pre-built rejected promise sits
+    // unhandled until the click reaches it, which Node reports as an error.
+    addFareMock.mockImplementationOnce(() => Promise.reject(new Error('permission denied')));
+    renderScreen();
+
+    await user.click(screen.getByRole('button', { name: '5' }));
+    await user.click(screen.getByRole('button', { name: '0' }));
+    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+
+    await waitFor(() => expect(screen.getByText('Could not save trip')).toBeInTheDocument());
+    // Saved fired at the point of action, as the toast did, and the rejection
+    // arriving later puts Failed on top of it. Nothing can retract either one:
+    // offline the promise never settles and the fare really is saved.
+    expect(consequences()).toEqual(['saved', 'failed']);
+  });
+
+  it('sounds Deleted once from the trips sheet', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    await openTrips(user);
+    await user.click(screen.getByRole('button', { name: 'Delete School Run of £8.00' }));
+
+    expect(deleteFareMock).toHaveBeenCalledWith('a');
+    expect(played()).toEqual(['deleted']);
+  });
+
+  it('sounds Deleted once from the edit sheet too', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    await openTrips(user);
+    await user.click(screen.getByRole('button', { name: 'Edit School Run of £8.00' }));
+    await user.click(screen.getByRole('button', { name: 'Delete trip' }));
+
+    await waitFor(() => expect(deleteFareMock).toHaveBeenCalledWith('a'));
+    // Both routes meet in `removeTrip`, so neither doubles up.
+    expect(played()).toEqual(['deleted']);
+  });
+
+  it('stays silent when an edit succeeds', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    await openTrips(user);
+    await user.click(screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(editFareMock).toHaveBeenCalled());
+    // A correction he is looking straight at is not a consequence.
+    expect(played()).toEqual([]);
+  });
+
+  it('sounds Failed and never Saved when an edit is rejected', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    editFareMock.mockImplementationOnce(() => Promise.reject(new Error('permission denied')));
+    renderScreen();
+
+    await openTrips(user);
+    await user.click(screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(screen.getByText('Could not save changes')).toBeInTheDocument());
+    expect(played()).toEqual(['failed']);
+  });
+
+  it('makes no noise at all with the master switch off', async () => {
+    const user = userEvent.setup();
+    const factory = watchAudioLayer();
+    setFeedbackPreference('sounds', false);
+    renderScreen();
+
+    await user.click(screen.getByRole('button', { name: '5' }));
+    await user.click(screen.getByRole('button', { name: '0' }));
+    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+    await openTrips(user);
+    await user.click(screen.getByRole('button', { name: 'Delete School Run of £8.00' }));
+
+    // The call sites still ask — deliberately, because the gate belongs in one
+    // place. Nothing reaches the audio layer: no sound, and no context either.
+    // Asserted unfiltered on purpose: the two ticks from the digits are part of
+    // what the master switch has to silence.
+    expect(played()).toEqual(['tick', 'tick', 'saved', 'deleted']);
+    expect(factory).not.toHaveBeenCalled();
   });
 });
 

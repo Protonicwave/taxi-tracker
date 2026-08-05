@@ -8,6 +8,7 @@ import { SettingsGear } from '@/features/settings/SettingsGear';
 import { accentVar } from '@/lib/accent';
 import { cn } from '@/lib/cn';
 import { formatDayMonth, formatWeekday, parseISODate } from '@/lib/date';
+import { playSound } from '@/lib/sfx';
 import { useShiftNow } from '@/lib/useShiftNow';
 import { Button } from '@/ui/Button';
 import { Keypad, type KeypadKey } from '@/ui/Keypad';
@@ -34,6 +35,12 @@ import { TripsSheet } from './TripsSheet';
  * a new row appears the instant the local cache updates (even offline), so the
  * toast fires immediately and a rejected write — the only real failure — is
  * caught and surfaced. See the data layer's `addFare` note.
+ *
+ * The three consequential sounds hang off exactly those points, beside the
+ * toasts rather than instead of them: the toast is for when he is looking at
+ * the screen, the sound is for when he is not. They are fire-and-forget and
+ * gated inside the engine, so nothing here checks a preference or waits on a
+ * noise (see `lib/sfx.ts`).
  */
 export function TodayScreen() {
   const { transactions, status, fromCache, pendingWrites, error } = useTransactions();
@@ -116,6 +123,11 @@ export function TodayScreen() {
     op.catch((cause: unknown) => {
       if (import.meta.env.DEV) console.error(failMessage, cause);
       show(failMessage);
+      // The only sound in the app that prevents a real loss of money. At this
+      // moment he is pulling away from a kerb, so a toast he never sees means
+      // he believes a fare is recorded when it is not. One line here covers a
+      // rejected add, edit and delete alike — this is where they all land.
+      playSound('failed');
     });
   };
 
@@ -135,6 +147,12 @@ export function TodayScreen() {
       'Could not save trip',
     );
     show('Trip added');
+    // Said out loud at the point of action, on exactly the rule the toast
+    // already follows: not when the promise resolves, because offline it never
+    // settles and the fare is saved all the same. A rejection arriving later
+    // adds the failure sound on top; it cannot retract this one, just as it
+    // cannot retract the toast.
+    playSound('saved');
     // Flash the button green with a tick at the point of action, then reset.
     setJustAdded(true);
     clearTimeout(successTimer.current);
@@ -145,6 +163,8 @@ export function TodayScreen() {
     setEditingId(null);
     persist(editFare(id, changes), 'Could not save changes');
     show('Trip updated');
+    // Deliberately silent: an edit is a correction he is looking straight at,
+    // not a new consequence. It only makes a noise if it is rejected.
     // Flash the saved card's amount green at the point of action, then drop
     // the class so a later save of the same card can flash again.
     setJustSavedId(id);
@@ -156,6 +176,9 @@ export function TodayScreen() {
     setEditingId((current) => (current === id ? null : current));
     persist(deleteFare(id), 'Could not delete trip');
     show('Deleted');
+    // Both delete routes — the trips sheet and the edit sheet — meet here, so
+    // one line covers them and an accidental delete announces itself.
+    playSound('deleted');
   };
 
   const canAdd = parseAmount(amount) !== null;

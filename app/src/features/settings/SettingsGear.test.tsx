@@ -70,6 +70,10 @@ vi.mock('@/lib/theme', () => ({
 
 // Imported after the mocks are registered so the components pick them up.
 const { SettingsGear } = await import('./SettingsGear');
+// NOT mocked, unlike the theme: the feedback switches are plain booleans over
+// localStorage with no document-level state, so the sheet is tested against the
+// real module. It caches, hence the reset below.
+const { readFeedbackPreferences, setFeedbackPreference } = await import('@/lib/feedback');
 
 function renderGear() {
   return render(
@@ -100,6 +104,10 @@ beforeEach(() => {
   accentRef.current = 'amber';
   hueRef.current = 250;
   boundaryRef.current = 180;
+  // The module caches across tests in this file; put every switch back on.
+  setFeedbackPreference('sounds', true);
+  setFeedbackPreference('keyClicks', true);
+  setFeedbackPreference('haptics', true);
 });
 
 describe('SettingsGear', () => {
@@ -245,6 +253,68 @@ describe('SettingsGear', () => {
     // Keyboard: arrow keys re-tint live too, and the key release persists.
     fireEvent.keyUp(slider, { key: 'ArrowRight' });
     expect(commitHueMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the three Feedback switches between Colour and Quick fares, all on by default', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    const switches = within(dialog).getAllByRole('switch');
+    expect(switches.map((control) => control.getAttribute('aria-label'))).toEqual([
+      'Sounds',
+      'Key clicks',
+      'Haptics',
+    ]);
+    // He asked for this, so it works before he has ever opened Settings.
+    switches.forEach((control) => expect(control).toBeChecked());
+
+    const colour = within(dialog).getByRole('group', { name: 'Colour' });
+    const presets = within(dialog).getByRole('group', { name: 'Quick fare presets' });
+    const feedback = within(dialog).getByText('Feedback');
+    expect(colour.compareDocumentPosition(feedback) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(feedback.compareDocumentPosition(presets) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('renders a stored off switch as off', async () => {
+    const user = userEvent.setup();
+    setFeedbackPreference('keyClicks', false);
+    renderGear();
+
+    const dialog = await openSheet(user);
+    expect(within(dialog).getByRole('switch', { name: 'Key clicks' })).not.toBeChecked();
+    // Key clicks is its own switch, not a sub-setting: the master is untouched.
+    expect(within(dialog).getByRole('switch', { name: 'Sounds' })).toBeChecked();
+  });
+
+  it('toggles each switch independently and remembers it', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    await user.click(within(dialog).getByRole('switch', { name: 'Sounds' }));
+    expect(within(dialog).getByRole('switch', { name: 'Sounds' })).not.toBeChecked();
+    expect(readFeedbackPreferences()).toEqual({
+      sounds: false,
+      keyClicks: true,
+      haptics: true,
+    });
+
+    await user.click(within(dialog).getByRole('switch', { name: 'Haptics' }));
+    expect(readFeedbackPreferences().haptics).toBe(false);
+
+    // And back, so nothing is one-way.
+    await user.click(within(dialog).getByRole('switch', { name: 'Sounds' }));
+    expect(within(dialog).getByRole('switch', { name: 'Sounds' })).toBeChecked();
+    expect(readFeedbackPreferences().sounds).toBe(true);
+  });
+
+  it('says out loud that haptics do nothing on an iPhone', async () => {
+    const user = userEvent.setup();
+    renderGear();
+
+    const dialog = await openSheet(user);
+    expect(within(dialog).getByText(/iPhone does not support this/)).toBeInTheDocument();
   });
 
   it('hides the add pill at the cap of four presets', async () => {

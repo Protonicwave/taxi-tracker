@@ -7,6 +7,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { cn } from '@/lib/cn';
+import { hapticsEnabled } from '@/lib/feedback';
+import { playSound } from '@/lib/sfx';
 
 export type KeypadKey =
   | '0'
@@ -262,9 +264,29 @@ export const Keypad = memo(function Keypad({
       release();
     }, LIT_MS);
 
+    // The tick, and ⌫'s falling variant of it — the same call with a different
+    // name, not a second code path, because mistaking a delete for a digit is
+    // an error he cannot see while driving. `playSound` owns the switches (the
+    // master, and Key clicks above these two), so there is no preference read
+    // here, and it is synchronous, swallows everything and schedules against
+    // the audio clock rather than the frame, so it cannot hold up the digit
+    // below it or fail a fare. Before `onKey` deliberately: this is the pad's
+    // own feedback, in the same task as the light, and neither should be
+    // waiting on whatever the parent does with the press.
+    playSound(key === 'back' ? 'backspace' : 'tick');
+
     onKey(key);
 
-    if (!prefersReducedMotion() && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    // The pad has buzzed on every press since long before Settings had a
+    // switch for it; `hapticsEnabled()` is that switch, and it is a cached
+    // synchronous read rather than a hook precisely so it cannot re-render the
+    // twelve keys mid-press. Last on purpose: the digit is already reported.
+    if (
+      hapticsEnabled() &&
+      !prefersReducedMotion() &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.vibrate === 'function'
+    ) {
       navigator.vibrate(7);
     }
   };
