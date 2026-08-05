@@ -11,6 +11,7 @@ import {
 import { useAuth } from '@/features/auth/useAuth';
 import { amountToInput, applyKey, formatAmount, parseAmount } from '@/features/trips/amount';
 import { cn } from '@/lib/cn';
+import { type FeedbackSwitch, useFeedbackPreferences } from '@/lib/feedback';
 import {
   DAY_BOUNDARY_MAX_MINUTES,
   DAY_BOUNDARY_MIN_MINUTES,
@@ -45,6 +46,35 @@ const ACCENT_OPTIONS: readonly { value: AccentPreference; label: string }[] = [
   { value: 'rose', label: 'Rose' },
   { value: 'graphite', label: 'Graphite' },
   { value: 'custom', label: 'Custom' },
+];
+
+/**
+ * The Feedback switches, in the mockup's order — loudest thing first, then the
+ * taste call, then the one that is honest rather than useful. Key clicks is
+ * visibly its own row, not a sub-setting of Sounds, because it is the one most
+ * likely to come back as "turn that off".
+ *
+ * The Haptics caption says out loud that his phone ignores it. The keypad has
+ * vibrated on every press for months and iOS Safari has never supported
+ * `navigator.vibrate`, so the alternative is a switch that silently does
+ * nothing on the only device that matters.
+ */
+const FEEDBACK_OPTIONS: readonly { value: FeedbackSwitch; label: string; caption: string }[] = [
+  {
+    value: 'sounds',
+    label: 'Sounds',
+    caption: 'A sound when a fare is saved, when a save fails, and when a trip is deleted.',
+  },
+  {
+    value: 'keyClicks',
+    label: 'Key clicks',
+    caption: 'A faint tick under the keypad and the quick fares. The quietest sound in the app.',
+  },
+  {
+    value: 'haptics',
+    label: 'Haptics',
+    caption: 'A short buzz under each key. iPhone does not support this, so there it does nothing.',
+  },
 ];
 
 /**
@@ -120,6 +150,7 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
   const [themePreference, setThemePreference] = useThemePreference();
   const [accent, setAccent] = useAccentPreference();
   const [hue, previewHue, commitHue] = useCustomHue();
+  const [feedback, setFeedback] = useFeedbackPreferences();
 
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [amount, setAmount] = useState('');
@@ -376,6 +407,28 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
                   </div>
                 )}
               </div>
+            </div>
+
+            <p className="mx-0.5 mt-3.5 mb-2 text-[11px] font-extrabold tracking-[0.16em] text-ink-2 uppercase">
+              Feedback
+            </p>
+            <div className="fbblock">
+              {FEEDBACK_OPTIONS.map(({ value, label, caption }) => (
+                <div key={value} className="fbrow">
+                  <div className="fblab">
+                    <b>{label}</b>
+                    <span>{caption}</span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={feedback[value]}
+                    aria-label={label}
+                    onClick={() => setFeedback(value, !feedback[value])}
+                    className="fbtoggle"
+                  />
+                </div>
+              ))}
             </div>
 
             <p className="mx-0.5 mt-3.5 mb-1 text-[11px] font-extrabold tracking-[0.16em] text-ink-2 uppercase">

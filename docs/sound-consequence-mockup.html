@@ -1,0 +1,690 @@
+<title>Sound — the consequence ladder</title>
+<style>
+  /* ============================================================
+     Taxi Tracker — sound design, take 2: SOUND MARKS CONSEQUENCE.
+
+     The thesis, in one line: a sound is earned when he cannot see
+     the confirmation, when something is committed, or when
+     something failed. Everything else in the app stays silent, and
+     the silence is what makes the four sounds mean anything.
+
+     Four sounds, ranked by weight:
+       1  Saved    the signature — money is recorded
+       2  Failed   the warning   — money is NOT recorded  ← the one
+                                   the first exploration was missing
+       3  Deleted  the undo      — money has been taken away
+       4  Tick     the texture   — a key registered (⌫ is its own)
+
+     Every sound is SYNTHESISED live with the Web Audio API. No
+     files, no bundle weight, nothing for the service worker to
+     cache, works fully offline — which is how it would ship.
+
+     Tokens are the light-theme literals from app/src/styles/index.css,
+     verbatim; the keypad anatomy (18px squircle keys, accent flood,
+     red ⌫, recessed tray, quick-fare column) follows .keypad-key
+     and the 160ms/250ms launch tokens.
+     ============================================================ */
+  :root{
+    color-scheme: light;
+    --bg:#E7E5E0; --bg-2:#F3F2EE;
+    --panel:#FFFFFF; --panel-2:#F4F3F0; --panel-3:#EFEDE8;
+    --line:#ECEAE4;
+    --ink:#1E1B16; --ink-2:#615D54; --muted:#A8A499;
+    --amber:#D99400; --amber-bright:#FFC02A; --amber-soft:#FBEECB;
+    --teal:#1F9488; --green:#1E9A60; --red:#DA5A44;
+    --frame:#121115;
+    --acc:var(--amber);
+    --key-a:#FFFFFF; --key-b:#F5F3EE;
+    --key-top:rgba(255,255,255,.95); --key-rim:rgba(30,28,20,.18);
+    --e1:0 1px 2px rgba(30,28,20,.04), 0 2px 8px -3px rgba(30,28,20,.08);
+    --e2:0 2px 4px rgba(30,28,20,.05), 0 12px 26px -12px rgba(30,28,20,.16);
+    --e3:0 26px 60px -24px rgba(30,28,20,.30), 0 10px 26px -16px rgba(30,28,20,.20);
+    --tray:inset 0 1px 3px rgba(30,28,20,.07), inset 0 -1px 0 rgba(255,255,255,.5);
+    --fast:120ms; --base:220ms; --slow:420ms;
+    --ease:cubic-bezier(.22,.61,.36,1);
+    --spring:cubic-bezier(.34,1.4,.5,1);
+    --launch:cubic-bezier(.12,1.5,.3,1);
+    --launch-down:cubic-bezier(.42,0,.28,1.06);
+    --up:160ms; --down:250ms;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(130% 80% at 50% -8%, var(--bg-2), var(--bg) 62%);
+    color:var(--ink); min-height:100vh;
+    -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+    padding:34px 16px 64px;
+  }
+  .mono{font-family:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+
+  /* ---------- intro ---------- */
+  .intro{max-width:620px;margin:0 auto;text-align:center}
+  .badge{display:inline-flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--amber);font-weight:800;background:color-mix(in srgb,var(--amber) 14%,transparent);padding:6px 13px;border-radius:100px}
+  .intro h1{font-size:26px;margin:15px 0 7px;letter-spacing:-.02em;text-wrap:balance;font-weight:750}
+  .intro p{margin:0 auto;max-width:540px;color:var(--ink-2);font-size:13.5px;line-height:1.62}
+  .intro p b{color:var(--ink)}
+  .hint{display:inline-flex;align-items:center;gap:8px;margin-top:15px;font-size:12px;font-weight:750;color:var(--amber);
+    background:var(--panel);border:1px solid color-mix(in srgb,var(--amber) 22%,var(--line));padding:8px 14px;border-radius:100px;box-shadow:var(--e1)}
+
+  /* ---------- stage ---------- */
+  .stage{display:flex;gap:38px;justify-content:center;align-items:flex-start;flex-wrap:wrap;margin:30px auto 0;max-width:980px}
+
+  /* ---------- phone ---------- */
+  .phone{width:392px;max-width:100%;background:var(--frame);border-radius:52px;padding:12px;box-shadow:var(--e3);position:relative}
+  .phone::before{content:"";position:absolute;inset:5px;border-radius:48px;border:1px solid rgba(255,255,255,.06);pointer-events:none}
+  .screen{background:var(--bg);border-radius:40px;overflow:hidden;position:relative;height:742px;display:flex;flex-direction:column}
+  .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:122px;height:25px;background:var(--frame);border-radius:0 0 17px 17px;z-index:40}
+  .statusbar{display:flex;justify-content:space-between;align-items:center;padding:12px 26px 2px;font-size:12px;font-weight:650}
+  .statusbar .r{display:flex;gap:6px;align-items:center;opacity:.9}
+  .app{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 13px 13px;position:relative}
+
+  .apphead{display:flex;justify-content:space-between;align-items:center;padding:5px 4px 7px;flex:0 0 auto}
+  .apphead .date{font-size:14px;font-weight:650;letter-spacing:-.01em}
+  .apphead .date small{display:block;font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.02em;margin-top:1px}
+  .hgroup{display:flex;align-items:center;gap:6px}
+  .spk{width:30px;height:30px;border-radius:50%;border:0;background:var(--panel);color:var(--amber);display:grid;place-items:center;
+    font-size:14px;cursor:pointer;box-shadow:var(--e1);transition:all var(--fast) var(--ease)}
+  .spk.off{color:var(--muted);background:var(--panel-2);box-shadow:none}
+  .gear{width:29px;height:29px;border-radius:50%;border:0;background:transparent;color:var(--muted);font-size:16px;cursor:pointer}
+
+  /* hero */
+  .meter{flex:0 0 auto;position:relative;overflow:hidden;border-radius:24px;padding:13px 20px 11px;text-align:center;width:100%;
+    border:1px solid color-mix(in srgb,var(--amber) 16%,var(--line));font:inherit;color:inherit;cursor:pointer;
+    background:linear-gradient(165deg,#FFFFFF 0%,#FFFCF4 100%);
+    box-shadow:0 2px 4px rgba(30,28,20,.05), 0 18px 36px -16px rgba(217,148,0,.22);
+    transition:scale var(--fast) var(--ease)}
+  .meter:active{scale:.99}
+  .meter::before{content:"";position:absolute;inset:-20%;pointer-events:none;
+    background:radial-gradient(60% 80% at 100% 0%, rgba(255,192,42,.24), transparent 60%),
+               radial-gradient(52% 62% at 6% 104%, rgba(255,196,46,.13), transparent 60%)}
+  .meter .lbl{position:relative;margin:0;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--amber);font-weight:800}
+  .meter .big{position:relative;font-size:38px;font-weight:700;line-height:1.05;color:var(--amber);margin-top:3px;letter-spacing:-.015em}
+  .meter .big .p{font-size:20px;color:color-mix(in srgb,var(--amber) 58%,var(--muted));margin-right:2px}
+  .meter .trips{position:relative;margin-top:5px;font-size:11px;font-weight:750;color:var(--ink-2)}
+
+  /* console */
+  .console{flex:1;display:flex;flex-direction:column;min-height:0;margin-top:8px;
+    background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:12px 14px 15px;box-shadow:var(--e2)}
+  .seg{display:flex;gap:4px;background:var(--panel-2);border-radius:14px;padding:4px;flex:0 0 auto}
+  .seg button{flex:1;border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:750;color:var(--ink-2);
+    padding:8px 6px;border-radius:11px;cursor:pointer;transition:all var(--fast) var(--ease)}
+  .seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:var(--e1)}
+
+  .amt-wrap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:10px 0 4px;flex:0 0 auto}
+  .amt-line{grid-column:2;display:flex;align-items:baseline;justify-content:center;line-height:1}
+  .amt-line .sym{font-size:20px;font-weight:700;color:var(--muted);margin-right:2px}
+  .amt-line .pd{font-size:44px;font-weight:700;letter-spacing:-.01em;color:var(--muted)}
+  .amt-line .sep,.amt-line .pn{font-size:26px;font-weight:700;color:var(--muted)}
+  .amt-line .sep{margin:0 1px;vertical-align:.24em}
+  .amt-line .pn{vertical-align:.52em}
+  .amt-wrap.live .pd{color:var(--acc)}
+  .amt-wrap.live .sym,.amt-wrap.live .sep,.amt-wrap.live .pn{color:color-mix(in srgb,var(--acc) 58%,var(--muted))}
+  .amt-rule{height:3px;width:40px;margin:0 auto 9px;border-radius:100px;background:var(--line);flex:0 0 auto;
+    transition:background var(--base) var(--ease),width var(--base) var(--ease)}
+  .amt-rule.on{width:72px;background:var(--acc)}
+
+  .mzone{grid-column:3;justify-self:end;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .mseg{display:inline-flex;gap:3px;background:var(--panel-2);border-radius:100px;padding:3px;box-shadow:inset 0 1px 2px rgba(30,28,20,.06)}
+  .mseg button{border:0;background:transparent;font:inherit;font-size:15px;line-height:1;cursor:pointer;width:34px;height:30px;border-radius:100px;
+    display:grid;place-items:center;filter:grayscale(.45) opacity(.5);transition:all var(--fast) var(--ease)}
+  .mseg button[aria-pressed="true"]{background:#fff;box-shadow:var(--e1);filter:none;outline:1.5px solid var(--mc);outline-offset:-1.5px}
+  .mcap{font-size:9px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--mc)}
+
+  /* keypad — .keypad-key anatomy: flat squircle, accent flood, red ⌫ */
+  /* the tray absorbs the console's leftover height, as `.today-frame` does */
+  .tray{display:flex;flex:1;gap:10px;min-height:250px;margin-top:9px;background:var(--panel-2);border-radius:18px;padding:11px;box-shadow:var(--tray)}
+  .digits{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:9px}
+  .key{position:relative;overflow:hidden;border:0;font:inherit;font-weight:650;font-size:22px;color:var(--ink);cursor:pointer;
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent;transform-origin:50% 50%;
+    --flood:var(--acc);border-radius:18px;
+    background:linear-gradient(180deg,var(--key-a),var(--key-b));
+    box-shadow:inset 0 1px 0 var(--key-top), inset 0 -1px 0 var(--key-rim), var(--e1);
+    transition:transform var(--down) var(--launch-down), color var(--fast) var(--ease)}
+  .key::after{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;pointer-events:none;opacity:0;
+    background:linear-gradient(180deg,color-mix(in srgb,var(--flood) 88%,white),var(--flood));
+    transition:opacity var(--down) var(--ease)}
+  .key .g{position:relative;z-index:2;display:block;transition:transform 300ms var(--launch-down) 30ms,color var(--fast) var(--ease)}
+  .key.back{--flood:var(--red);color:var(--ink-2);font-size:20px}
+  .key.lit{transform:scale(1.14);box-shadow:inset 0 1px 0 var(--key-top),0 10px 18px -6px rgba(30,28,20,.42);
+    transition:transform var(--up) var(--launch);color:#fff}
+  .key.lit::after{opacity:1;transition:opacity 90ms var(--ease)}
+  .key.lit .g{transform:scale(1.06);color:#fff}
+  .qcol{flex:0 0 27%;display:flex;flex-direction:column;gap:8px;padding-left:10px;border-left:1px solid var(--line)}
+  .qf{flex:1;border:0;font:inherit;font-size:16px;font-weight:750;color:var(--amber);cursor:pointer;border-radius:100px;
+    background:var(--amber-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--amber) 22%,transparent);
+    transition:transform var(--fast) var(--ease)}
+  .qf:active{transform:scale(.94)}
+  .qf .pnd{color:color-mix(in srgb,var(--amber) 55%,var(--muted));font-size:12px;margin-right:1px}
+
+  .add{width:100%;margin-top:10px;border:0;border-radius:16px;padding:15px;font:inherit;font-size:15px;font-weight:800;
+    color:#241703;cursor:pointer;flex:0 0 auto;background:linear-gradient(180deg,var(--amber-bright),var(--amber));
+    box-shadow:0 8px 20px -8px rgba(227,154,0,.70);
+    transition:transform var(--fast) var(--ease),filter var(--fast) var(--ease),background var(--base) var(--ease)}
+  .add:disabled{filter:grayscale(.55) opacity(.5);cursor:default;box-shadow:none}
+  .add:not(:disabled):active{transform:scale(.98)}
+  .add.ok{background:linear-gradient(180deg,#3FBE7C,var(--green));color:#fff;box-shadow:none}
+  .add.bad{background:linear-gradient(180deg,#E8735E,var(--red));color:#fff;box-shadow:none}
+
+  /* toast — the app's real failure channel (persist → show(...)) */
+  /* rides above the Add button, where the app's toast rides above the tab bar */
+  .toast{position:absolute;left:14px;right:14px;bottom:78px;z-index:30;display:flex;align-items:center;gap:9px;
+    padding:11px 14px;border-radius:14px;background:#1F1B14;color:#F4EFE3;font-size:12.5px;font-weight:700;
+    box-shadow:var(--e3);transform:translateY(14px);opacity:0;pointer-events:none;
+    transition:transform var(--base) var(--spring),opacity var(--base) var(--ease)}
+  .toast.up{transform:translateY(0);opacity:1}
+  .toast.err{background:#3B1712;color:#FFD9D0;box-shadow:0 20px 40px -20px rgba(218,90,68,.6)}
+
+  /* trips sheet — where a delete actually happens */
+  .veil{position:absolute;inset:0;z-index:20;background:color-mix(in srgb,#16130C 45%,transparent);opacity:0;pointer-events:none;
+    transition:opacity var(--base) var(--ease)}
+  .veil.on{opacity:1;pointer-events:auto}
+  .sheet{position:absolute;left:0;right:0;bottom:0;z-index:21;background:var(--bg);border-radius:26px 26px 0 0;padding:12px 14px 18px;
+    box-shadow:0 -20px 50px -20px rgba(30,28,20,.35);transform:translateY(102%);transition:transform var(--slow) var(--ease)}
+  .sheet.on{transform:translateY(0)}
+  .grab{width:38px;height:4px;border-radius:100px;background:var(--muted);opacity:.45;margin:0 auto 12px}
+  .sheet h3{margin:0 0 10px;font-size:13px;font-weight:800;letter-spacing:-.01em}
+  .sheet h3 span{float:right;color:var(--amber)}
+  .trip{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);
+    border-radius:16px;padding:11px 12px;margin-bottom:6px;box-shadow:var(--e1);transition:opacity var(--base) var(--ease),transform var(--base) var(--ease)}
+  .trip.gone{opacity:0;transform:translateX(-18px) scale(.96)}
+  .trip .amt{font-size:16px;font-weight:800}
+  .trip .meta{flex:1;font-size:11px;font-weight:700;color:var(--muted)}
+  .trip .del{border:0;background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red);font:inherit;font-size:12px;font-weight:800;
+    padding:8px 12px;border-radius:100px;cursor:pointer;transition:transform var(--fast) var(--ease)}
+  .trip .del:active{transform:scale(.93)}
+  .closex{width:100%;margin-top:6px;border:0;background:var(--panel-2);color:var(--ink-2);font:inherit;font-size:13px;font-weight:750;
+    padding:12px;border-radius:14px;cursor:pointer}
+
+  /* ---------- board ---------- */
+  .board{width:352px;max-width:100%}
+  .board h2{font-size:15px;font-weight:800;letter-spacing:-.01em;margin:0 0 4px}
+  .board .sub{font-size:12px;color:var(--muted);font-weight:650;margin:0 0 16px;line-height:1.55}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--e1);padding:14px 15px;margin-bottom:13px}
+  .card > .h{font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+
+  /* the ladder */
+  .rung{display:flex;gap:11px;align-items:flex-start;padding:11px 0;position:relative}
+  .rung + .rung{border-top:1px solid var(--line)}
+  .rung .n{width:26px;height:26px;flex:0 0 auto;border-radius:9px;display:grid;place-items:center;font-size:12px;font-weight:800;
+    background:var(--panel-2);color:var(--muted)}
+  .rung.t1 .n{background:var(--amber);color:#241703}
+  .rung.t2 .n{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)}
+  .rung.t3 .n{background:color-mix(in srgb,var(--ink-2) 14%,transparent);color:var(--ink-2)}
+  .rung .b{flex:1;min-width:0}
+  .rung .nm{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:800}
+  .rung .nm em{font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .rung .why{margin:4px 0 0;font-size:11.5px;line-height:1.5;color:var(--ink-2);font-weight:600}
+  .rung .why b{color:var(--ink)}
+  .rung .lvl{display:flex;gap:2px;margin-top:7px}
+  .rung .lvl i{width:16px;height:3px;border-radius:100px;background:var(--line)}
+  .rung .lvl i.on{background:var(--acc)}
+  .rung.t2 .lvl i.on{background:var(--red)}
+  .rung.t3 .lvl i.on{background:var(--ink-2)}
+  .rung .go{border:0;background:var(--panel-2);color:var(--ink);font:inherit;font-size:11px;font-weight:800;padding:8px 12px;border-radius:100px;
+    cursor:pointer;flex:0 0 auto;box-shadow:var(--e1);transition:transform var(--fast) var(--ease)}
+  .rung .go:active{transform:scale(.93)}
+
+  /* silent list */
+  .silent{display:flex;flex-wrap:wrap;gap:6px}
+  .silent span{font-size:11px;font-weight:700;color:var(--muted);background:var(--panel-2);border-radius:100px;padding:6px 11px}
+  .silent span::before{content:"🔇 ";opacity:.6}
+
+  /* switches */
+  .sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
+  .sw + .sw{border-top:1px solid var(--line)}
+  .sw .lab b{display:block;font-size:12.5px;font-weight:750}
+  .sw .lab span{font-size:10.5px;color:var(--muted);font-weight:650;line-height:1.4;display:block;margin-top:1px}
+  .toggle{width:46px;height:27px;border-radius:100px;border:0;background:var(--panel-3);position:relative;cursor:pointer;flex:0 0 auto;
+    transition:background var(--base) var(--ease)}
+  .toggle::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;
+    box-shadow:0 1px 3px rgba(30,28,20,.3);transition:transform var(--base) var(--spring)}
+  .toggle[aria-pressed="true"]{background:var(--green)}
+  .toggle[aria-pressed="true"]::after{transform:translateX(19px)}
+  .toggle.warn[aria-pressed="true"]{background:var(--red)}
+  .vol{display:flex;align-items:center;gap:10px;padding-top:11px;margin-top:5px;border-top:1px solid var(--line)}
+  .vol span{font-size:14px;color:var(--muted)}
+  .vol input{flex:1;accent-color:var(--amber)}
+
+  .note{font-size:11.5px;line-height:1.55;color:var(--ink-2);margin:0}
+  .note + .note{margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
+  .note b{color:var(--ink)}
+  .note code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;background:var(--panel-2);border-radius:5px;padding:1px 5px}
+
+  .foot{max-width:840px;margin:38px auto 0;text-align:center;font-size:12.5px;line-height:1.65;color:var(--ink-2)}
+  .foot b{color:var(--ink)}
+  .foot code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+  .foot .row{display:flex;gap:13px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+  .foot .pill{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 14px;box-shadow:var(--e1);
+    font-size:11.5px;line-height:1.5;max-width:250px;text-align:left}
+  .foot .pill b{display:block;margin-bottom:3px;font-size:11px}
+
+  @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation:none !important;transition:none !important} }
+</style>
+
+<div class="intro">
+  <span class="badge">🔊 Exploration · Sound, take 2</span>
+  <h1>Sound marks consequence — everything else stays silent</h1>
+  <p>Four sounds, ranked by weight: a fare <b>saved</b>, a save that <b>failed</b>, a trip <b>deleted</b>, and a faint <b>tick</b> under the keys. Nothing else in the app makes a noise, and that silence is what makes these four mean something. Every sound is <b>synthesised live</b> — no files, no bundle weight, fully offline.</p>
+  <div class="hint">👆 Type a fare and hit <b style="margin:0 3px">Add</b> — audio unlocks on the first touch</div>
+</div>
+
+<div class="stage">
+  <div class="phone">
+    <div class="notch"></div>
+    <div class="screen">
+      <div class="statusbar"><span class="mono">9:41</span>
+        <span class="r"><span>5G</span><span>􀛨</span><span class="mono">84%</span></span></div>
+      <div class="app" id="app"></div>
+    </div>
+  </div>
+
+  <div class="board">
+    <h2>The consequence ladder</h2>
+    <p class="sub">Loudness follows stakes, not frequency. The sound he hears most often is the quietest one in the app.</p>
+
+    <div class="card">
+      <div class="rung t1">
+        <span class="n">1</span>
+        <div class="b">
+          <div class="nm">Saved <em>signature</em></div>
+          <p class="why">The only sound with any warmth in it. He logs a fare as the passenger climbs out — <b>eyes anywhere but the screen</b>. This is the one sound that says the money exists.</p>
+          <div class="lvl"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+        </div>
+        <button class="go" data-play="save">Play</button>
+      </div>
+      <div class="rung t2">
+        <span class="n">2</span>
+        <div class="b">
+          <div class="nm">Failed <em>warning</em></div>
+          <p class="why">The one the first pass was missing, and arguably the most important. A rejected write is the only real failure the app has — <b>silence there means he drives off believing it saved</b>. Low and long, never shrill: he is driving.</p>
+          <div class="lvl"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+        </div>
+        <button class="go" data-play="error">Play</button>
+      </div>
+      <div class="rung t3">
+        <span class="n">3</span>
+        <div class="b">
+          <div class="nm">Deleted <em>consequence</em></div>
+          <p class="why">Destructive and reachable by accident — the delete button on a trip card was the last bug fixed on this branch. A darker, falling sound so a mis-tap <b>announces itself</b> instead of vanishing.</p>
+          <div class="lvl"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+        </div>
+        <button class="go" data-play="del">Play</button>
+      </div>
+      <div class="rung">
+        <span class="n">4</span>
+        <div class="b">
+          <div class="nm">Tick <em>texture</em></div>
+          <p class="why">6&nbsp;ms of nothing much, pitched a hair differently each press so four digits don't machine-gun. <b>⌫ is its own sound</b> — falling, not flat — because mistaking a delete for a digit is a real error he can't see.</p>
+          <div class="lvl"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <button class="go" data-play="key">Play</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="h">Stays silent — on purpose</p>
+      <div class="silent">
+        <span>Tab switches</span><span>Sheets opening</span><span>Calendar zoom</span><span>Period arrows</span>
+        <span>Hero count-up</span><span>Quick-fare chips</span><span>Cash / card toggle</span><span>Category chips</span>
+        <span>Scrolling</span><span>Day rollover</span>
+      </div>
+      <p class="note" style="margin-top:12px">All look-at-it actions: the screen answers instantly and he is looking straight at it. A <b>quick-fare chip only fills the amount</b> — it doesn't save anything — so it gets the tick, not the chime. Sounding these is how an app becomes a toy.</p>
+    </div>
+
+    <div class="card">
+      <p class="h">Settings — beside Appearance &amp; Colour</p>
+      <div class="sw">
+        <div class="lab"><b>Sounds</b><span>Saved · Failed · Deleted</span></div>
+        <button class="toggle" id="t-snd" aria-pressed="true" aria-label="Sounds"></button>
+      </div>
+      <div class="sw">
+        <div class="lab"><b>Key clicks</b><span>Its own switch — this is the taste call, and the one most likely to come back as "turn it off"</span></div>
+        <button class="toggle" id="t-keys" aria-pressed="true" aria-label="Key clicks"></button>
+      </div>
+      <div class="sw">
+        <div class="lab"><b>Haptics</b><span>Silent, unmissable through a cradle, no passenger hears it (needs a real phone)</span></div>
+        <button class="toggle" id="t-hap" aria-pressed="true" aria-label="Haptics"></button>
+      </div>
+      <div class="vol"><span>🔈</span><input id="vol" type="range" min="0" max="100" value="70" aria-label="Volume"><span>🔊</span></div>
+    </div>
+
+    <div class="card">
+      <p class="h">Test rig — not part of the app</p>
+      <div class="sw">
+        <div class="lab"><b>Radio playing 📻</b><span>Proves the sounds <b>mix</b> with his music instead of ducking it</span></div>
+        <button class="toggle" id="t-radio" aria-pressed="false" aria-label="Radio"></button>
+      </div>
+      <div class="sw">
+        <div class="lab"><b>Make the next save fail ⚠️</b><span>Rejected write → the <code>persist</code> catch → the failure sound</span></div>
+        <button class="toggle warn" id="t-fail" aria-pressed="false" aria-label="Fail next save"></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="note"><b>Mixing, not ducking.</b> The audio session has to be ambient/mixable. Get this wrong and every digit press interrupts his radio or CarPlay nav — the feature gets switched off inside a day. Turn the radio on above and press keys: the sounds sit <i>over</i> it.</p>
+      <p class="note"><b>The silent switch.</b> Ticks obey it. <b>Saved and Failed do not</b> — they're driving confirmations, not notifications. That needs the session category set explicitly; here it just plays.</p>
+      <p class="note"><b>Zero latency, or it's a regression.</b> Sound hangs off the same <code>pointerdown</code> the keypad press already fires — <code>press()</code> in <code>Keypad.tsx</code>, before <code>onKey</code>. It must never gate a render.</p>
+    </div>
+  </div>
+</div>
+
+<div class="foot">
+  <p><b>How it ships:</b> a small <code>lib/sfx.ts</code> — oscillators, one noise buffer and gain envelopes behind <code>sfx.play('save')</code>. No files, so nothing for the service worker to cache and nothing that can break the white-screen-safe chunk loading. The <code>AudioContext</code> resumes on the first touch. Three <code>localStorage</code> flags (<code>sounds</code>, <code>keyClicks</code>, <code>haptics</code>) live in <code>SettingsSheet</code> beside Appearance and Colour; haptics go through <code>navigator.vibrate()</code>.</p>
+  <div class="row">
+    <div class="pill"><b>👂 Eyes-off confirmation</b>The one job: know a fare registered without looking away from the road.</div>
+    <div class="pill"><b>⚠️ Failure is audible</b>The <code>persist</code> catch already shows a toast he may never see. Now it makes a noise.</div>
+    <div class="pill"><b>🤫 Silence has value</b>Ten interactions deliberately make no sound, so the four that do still mean something.</div>
+    <div class="pill"><b>📴 Offline &amp; weightless</b>Synthesised: ~0&nbsp;KB, no network, no cache entry, no new failure mode.</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  /* ============ Web Audio engine ============ */
+  var AC=null, master=null, comp=null, noiseBuf=null;
+  function ctx(){
+    if(!AC){
+      AC=new (window.AudioContext||window.webkitAudioContext)();
+      master=AC.createGain(); comp=AC.createDynamicsCompressor();
+      master.connect(comp); comp.connect(AC.destination);
+      master.gain.value=cfg.vol;
+      var n=AC.sampleRate*0.4; noiseBuf=AC.createBuffer(1,n,AC.sampleRate);
+      var d=noiseBuf.getChannelData(0);
+      for(var i=0;i<n;i++) d[i]=Math.random()*2-1;
+    }
+    if(AC.state==="suspended") AC.resume();
+    return AC;
+  }
+  /* one struck voice: fast attack, exponential decay */
+  function tone(t0,freq,o){
+    o=o||{};
+    var a=ctx(), vol=o.vol==null?.18:o.vol, dur=o.dur==null?.3:o.dur, atk=o.atk==null?.005:o.atk;
+    var osc=a.createOscillator(), g=a.createGain();
+    osc.type=o.type||"sine";
+    osc.frequency.setValueAtTime(freq,t0);
+    if(o.to) osc.frequency.exponentialRampToValueAtTime(o.to,t0+dur);
+    if(o.detune) osc.detune.setValueAtTime(o.detune,t0);
+    g.gain.setValueAtTime(.0001,t0);
+    g.gain.exponentialRampToValueAtTime(vol,t0+atk);
+    g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+    osc.connect(g).connect(master);
+    osc.start(t0); osc.stop(t0+dur+.03);
+    if(o.partial){
+      var o2=a.createOscillator(), g2=a.createGain();
+      o2.type="triangle"; o2.frequency.setValueAtTime(freq*o.partial,t0);
+      g2.gain.setValueAtTime(.0001,t0);
+      g2.gain.exponentialRampToValueAtTime(vol*(o.partialVol||.35),t0+atk);
+      g2.gain.exponentialRampToValueAtTime(.0001,t0+dur*.65);
+      o2.connect(g2).connect(master);
+      o2.start(t0); o2.stop(t0+dur+.03);
+    }
+  }
+  /* filtered noise burst — the physical half of a click or a swipe-away */
+  function burst(t0,o){
+    o=o||{};
+    var a=ctx(), src=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain();
+    src.buffer=noiseBuf;
+    f.type=o.filter||"bandpass"; f.frequency.setValueAtTime(o.freq||1600,t0); f.Q.value=o.q==null?1:o.q;
+    if(o.to) f.frequency.exponentialRampToValueAtTime(o.to,t0+(o.dur||.05));
+    g.gain.setValueAtTime(.0001,t0);
+    g.gain.exponentialRampToValueAtTime(o.vol==null?.05:o.vol,t0+.002);
+    g.gain.exponentialRampToValueAtTime(.0001,t0+(o.dur||.05));
+    src.connect(f).connect(g).connect(master);
+    src.start(t0); src.stop(t0+(o.dur||.05)+.03);
+  }
+
+  /* ============ the four sounds ============ */
+  var SFX={
+    /* 1 — SAVED. A body and a resolution: a low wooden thud (the card
+       machine's chunk) under a rising D5→A5 pair. The only warm sound. */
+    save:function(t){
+      tone(t,     150,{type:"sine",dur:.19,vol:.13,atk:.002,to:110});
+      burst(t,{filter:"bandpass",freq:2400,q:.8,dur:.03,vol:.04});
+      tone(t+.02, 587,{dur:.30,vol:.17,partial:2,partialVol:.30});
+      tone(t+.10, 880,{dur:.42,vol:.17,partial:2,partialVol:.30});
+      tone(t+.19,1319,{dur:.34,vol:.045,partial:2,partialVol:.18});
+    },
+    /* 2 — FAILED. The only DESCENDING pair, and the only one with a beat in
+       it (two voices a few cents apart). Low, slow, unmistakable — never a
+       shrill alarm, because he is at the wheel. */
+    error:function(t){
+      tone(t,     330,{type:"triangle",dur:.30,vol:.15,partial:2,partialVol:.22});
+      tone(t,     330,{type:"triangle",dur:.30,vol:.10,detune:-14});
+      tone(t+.17, 247,{type:"triangle",dur:.55,vol:.15,partial:2,partialVol:.22});
+      tone(t+.17, 247,{type:"triangle",dur:.55,vol:.10,detune:-16});
+    },
+    /* 3 — DELETED. Something sliding away: a downward noise sweep with a
+       falling body under it. Darker than everything else, and short. */
+    del:function(t){
+      burst(t,{filter:"lowpass",freq:1800,to:260,q:2,dur:.17,vol:.075});
+      tone(t,340,{type:"sine",dur:.20,vol:.10,atk:.002,to:130});
+    },
+    /* 4 — TICK. 6ms of bandpassed noise plus a whisper of tone, detuned
+       ±8% per press so a four-digit fare does not machine-gun. */
+    key:function(t){
+      var j=1+(Math.random()*.16-.08);
+      burst(t,{filter:"bandpass",freq:1900*j,q:1.4,dur:.022,vol:.045});
+      tone(t,1500*j,{type:"sine",dur:.02,vol:.02,atk:.001});
+    },
+    /* ⌫ — the same family, falling instead of flat. Deliberately audible as
+       a DIFFERENT event, which is the whole reason it exists. */
+    back:function(t){
+      burst(t,{filter:"lowpass",freq:1100,to:420,q:1.2,dur:.06,vol:.05});
+      tone(t,520,{type:"sine",dur:.07,vol:.05,atk:.001,to:330});
+    }
+  };
+  function play(n){
+    if(!cfg.snd) return;
+    if((n==="key"||n==="back") && !cfg.keys) return;
+    SFX[n](ctx().currentTime);
+  }
+  function haptic(p){ if(cfg.hap && navigator.vibrate){ try{ navigator.vibrate(p); }catch(e){} } }
+
+  /* the radio: a quiet drone standing in for his music, to prove the
+     sounds mix over it rather than ducking it */
+  var radio=null;
+  function setRadio(on){
+    var a=ctx();
+    if(on && !radio){
+      var g=a.createGain(), f=a.createBiquadFilter(), lfo=a.createOscillator(), lg=a.createGain(), os=[];
+      f.type="lowpass"; f.frequency.value=900;
+      g.gain.value=.06; f.connect(g).connect(master);
+      [110,164.8,220,329.6].forEach(function(fr,i){
+        var o=a.createOscillator(); o.type=i%2?"triangle":"sine";
+        o.frequency.value=fr; o.detune.value=(i-1.5)*7;
+        var og=a.createGain(); og.gain.value=i>1?.18:.4;
+        o.connect(og).connect(f); o.start(); os.push(o);
+      });
+      lfo.frequency.value=.13; lg.gain.value=260; lfo.connect(lg).connect(f.frequency); lfo.start();
+      radio={g:g,os:os,lfo:lfo};
+    } else if(!on && radio){
+      radio.g.gain.setTargetAtTime(0,a.currentTime,.08);
+      var r=radio; radio=null;
+      setTimeout(function(){ r.os.forEach(function(o){ try{o.stop();}catch(e){} }); try{r.lfo.stop();}catch(e){} },400);
+    }
+  }
+
+  /* ============ config ============ */
+  var cfg={ snd:true, keys:true, hap:true, vol:.70, fail:false };
+
+  /* ============ the phone ============ */
+  var CAT={ standard_fare:{label:"Standard Fare",acc:"var(--amber)"}, school_run:{label:"School Run",acc:"var(--teal)"} };
+  var MET={ cash:{label:"Cash",icon:"💷",c:"var(--green)"}, card:{label:"Card",icon:"💳",c:"var(--ink-2)"} };
+  var PRESETS=[500,750,1000,2000];
+  var S={ cat:"standard_fare", amt:"", method:"cash", flash:null, total:8340,
+          trips:[{id:1,a:1200,m:"cash",t:"18:42"},{id:2,a:750,m:"card",t:"17:05"},{id:3,a:2200,m:"cash",t:"15:20"}],
+          sheet:false, toast:null };
+  var app=document.getElementById("app");
+  var toastTimer, flashTimer;
+
+  function fmt(p){ return (p/100).toFixed(2); }
+  function pounds(p){ return String(Math.floor(p/100)); }
+  function pence(p){ return ("0"+(p%100)).slice(-2); }
+  function chip(p){ return p%100===0?String(p/100):fmt(p); }
+  function value(){ return S.amt===""?null:parseInt(S.amt,10); }
+  function applyKey(a,k){ if(k==="back") a=a.slice(0,-1); else if(a.length<5) a=(a+k).slice(0,5); return (a!=="" && parseInt(a,10)===0)?"":a; }
+
+  var KEYS=["1","2","3","4","5","6","7","8","9","00","0","back"];
+
+  function html(){
+    var v=value(), mc=MET[S.method], p=v||0;
+    return ''+
+    '<header class="apphead">'+
+      '<div class="date">Saturday<small>19 July</small></div>'+
+      '<div class="hgroup">'+
+        '<button class="spk'+(cfg.snd?"":" off")+'" id="spk" aria-label="Toggle sounds">'+(cfg.snd?"🔊":"🔇")+'</button>'+
+        '<button class="gear" aria-label="Settings">⚙</button>'+
+      '</div></header>'+
+
+    '<button class="meter" id="hero">'+
+      '<p class="lbl">Today’s takings</p>'+
+      '<div class="big mono"><span class="p">£</span>'+fmt(S.total)+'</div>'+
+      '<div class="trips">'+S.trips.length+' trips · tap to open</div>'+
+    '</button>'+
+
+    '<section class="console" aria-label="Log a fare">'+
+      '<div class="seg" role="group" aria-label="Fare category">'+
+        Object.keys(CAT).map(function(c){ return '<button data-cat="'+c+'" aria-pressed="'+(c===S.cat)+'">'+CAT[c].label+'</button>'; }).join("")+
+      '</div>'+
+      '<div class="amt-wrap'+(v?" live":"")+'">'+
+        '<div class="amt-line mono"><span class="sym">£</span><span class="pd">'+pounds(p)+'</span>'+
+          '<span class="sep">·</span><span class="pn">'+pence(p)+'</span></div>'+
+        '<div class="mzone"><div class="mseg" role="group" aria-label="Payment method">'+
+          ["cash","card"].map(function(m){ return '<button data-m="'+m+'" aria-pressed="'+(S.method===m)+'" aria-label="'+MET[m].label+'" style="--mc:'+MET[m].c+'">'+MET[m].icon+'</button>'; }).join("")+
+        '</div><div class="mcap" style="--mc:'+mc.c+'">'+mc.label+'</div></div>'+
+      '</div>'+
+      '<div class="amt-rule'+(v?" on":"")+'"></div>'+
+      '<div class="tray">'+
+        '<div class="digits" role="group" aria-label="Amount keypad">'+
+          KEYS.map(function(k){ return '<button class="key mono'+(k==="back"?" back":"")+'" data-k="'+k+'"><span class="g">'+(k==="back"?"⌫":k)+'</span></button>'; }).join("")+
+        '</div>'+
+        '<div class="qcol" role="group" aria-label="Quick fares">'+
+          PRESETS.map(function(q){ return '<button class="qf mono" data-q="'+q+'"><span class="pnd">£</span>'+chip(q)+'</button>'; }).join("")+
+        '</div>'+
+      '</div>'+
+      '<button class="add'+(S.flash==="ok"?" ok":"")+(S.flash==="bad"?" bad":"")+'" data-add'+((v||S.flash)?"":" disabled")+'>'+
+        (S.flash==="ok"?"✓ Added":S.flash==="bad"?"✕ Not saved":"Add trip")+'</button>'+
+    '</section>'+
+
+    '<div class="veil'+(S.sheet?" on":"")+'" data-close></div>'+
+    '<div class="sheet'+(S.sheet?" on":"")+'">'+
+      '<div class="grab"></div>'+
+      '<h3>Today’s trips<span class="mono">£'+fmt(S.total)+'</span></h3>'+
+      S.trips.map(function(t){
+        return '<div class="trip" data-trip="'+t.id+'"><span class="amt mono">£'+fmt(t.a)+'</span>'+
+          '<span class="meta">'+MET[t.m].icon+' '+MET[t.m].label+' · '+t.t+'</span>'+
+          '<button class="del" data-del="'+t.id+'">Delete</button></div>';
+      }).join("")+
+      (S.trips.length?"":'<p class="note" style="text-align:center;padding:14px 0">No trips left — reload to reset.</p>')+
+      '<button class="closex" data-close>Close</button>'+
+    '</div>'+
+
+    '<div class="toast'+(S.toast?" up":"")+(S.toast&&S.toast.bad?" err":"")+'">'+
+      '<span>'+(S.toast?(S.toast.bad?"⚠️":"✓"):"")+'</span><span>'+(S.toast?S.toast.msg:"")+'</span></div>';
+  }
+
+  function toast(msg,bad){
+    S.toast={msg:msg,bad:!!bad}; render();
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(function(){ S.toast=null; render(); }, bad?2600:1500);
+  }
+
+  /* Add mirrors TodayScreen.addTrip: clear the amount, fire the write, and
+     act only on a genuine rejection — which is where the failure sound goes. */
+  function addTrip(){
+    var v=value(); if(!v) return;
+    S.amt="";
+    if(cfg.fail){
+      play("error"); haptic([18,70,18,70,18]);
+      S.flash="bad"; toast("Could not save trip",true);
+    } else {
+      S.total+=v;
+      S.trips.unshift({id:Date.now(),a:v,m:S.method,t:"19:0"+(S.trips.length%10)});
+      play("save"); haptic([12,40,22]);
+      S.flash="ok"; toast("Trip added");
+    }
+    render();
+    clearTimeout(flashTimer);
+    flashTimer=setTimeout(function(){ S.flash=null; render(); },900);
+  }
+
+  function removeTrip(id,node){
+    play("del"); haptic([10,30,10]);
+    node.classList.add("gone");
+    var t=S.trips.filter(function(x){ return x.id===id; })[0];
+    setTimeout(function(){
+      if(t) S.total-=t.a;
+      S.trips=S.trips.filter(function(x){ return x.id!==id; });
+      render(); toast("Deleted");
+    },200);
+  }
+
+  /* The press mirrors Keypad.tsx: it fires on POINTERDOWN, the sound goes
+     out before anything renders, and the key stays lit for the rise plus a
+     dwell at the apex (LIT_MS) rather than snapping back off the top. */
+  var LIT_MS=260;
+  function pressKey(btn,k){
+    play(k==="back"?"back":"key");
+    if(k==="back") haptic(7);
+    btn.classList.add("lit");
+    setTimeout(function(){ btn.classList.remove("lit"); },LIT_MS);
+    S.amt=applyKey(S.amt,k);
+    paint();
+  }
+
+  /* Repainting only what a digit changes — the readout, its rule and the
+     Add button — so a press never rebuilds the pad under the thumb. */
+  function paint(){
+    var v=value(), p=v||0;
+    var w=app.querySelector(".amt-wrap"); if(!w) return;
+    w.classList.toggle("live",!!v);
+    w.querySelector(".pd").textContent=pounds(p);
+    w.querySelector(".pn").textContent=pence(p);
+    app.querySelector(".amt-rule").classList.toggle("on",!!v);
+    var add=app.querySelector(".add"); add.disabled=!(v||S.flash);
+  }
+
+  function render(){
+    app.style.setProperty("--acc",CAT[S.cat].acc);
+    app.innerHTML=html();
+    app.querySelectorAll("[data-cat]").forEach(function(b){ b.onclick=function(){ S.cat=b.dataset.cat; render(); }; });
+    app.querySelectorAll("[data-m]").forEach(function(b){ b.onclick=function(){ S.method=b.dataset.m; render(); }; });
+    app.querySelectorAll("[data-q]").forEach(function(b){ b.onclick=function(){
+      var q=parseInt(b.dataset.q,10); S.amt=(value()===q)?"":String(q); play("key"); paint(); }; });
+    app.querySelectorAll("[data-k]").forEach(function(b){
+      b.addEventListener("pointerdown",function(e){ e.preventDefault(); pressKey(b,b.dataset.k); });
+    });
+    app.querySelector("[data-add]").onclick=addTrip;
+    app.querySelector("#hero").onclick=function(){ S.sheet=true; render(); };
+    app.querySelectorAll("[data-close]").forEach(function(b){ b.onclick=function(){ S.sheet=false; render(); }; });
+    app.querySelectorAll("[data-del]").forEach(function(b){ b.onclick=function(){
+      var id=parseInt(b.dataset.del,10); removeTrip(id,b.closest(".trip")); }; });
+    var spk=app.querySelector("#spk"); spk.onclick=function(){ cfg.snd=!cfg.snd; sync(); render(); };
+  }
+
+  /* ============ board ============ */
+  var tSnd=document.getElementById("t-snd"), tKeys=document.getElementById("t-keys"),
+      tHap=document.getElementById("t-hap"), tRadio=document.getElementById("t-radio"), tFail=document.getElementById("t-fail");
+  function sync(){
+    tSnd.setAttribute("aria-pressed",cfg.snd);
+    tKeys.setAttribute("aria-pressed",cfg.keys);
+    tHap.setAttribute("aria-pressed",cfg.hap);
+    tFail.setAttribute("aria-pressed",cfg.fail);
+  }
+  tSnd.onclick=function(){ cfg.snd=!cfg.snd; sync(); render(); if(cfg.snd) play("key"); };
+  tKeys.onclick=function(){ cfg.keys=!cfg.keys; sync(); play("key"); };
+  tHap.onclick=function(){ cfg.hap=!cfg.hap; sync(); haptic(20); };
+  tFail.onclick=function(){ cfg.fail=!cfg.fail; sync(); };
+  tRadio.onclick=function(){ var on=tRadio.getAttribute("aria-pressed")!=="true";
+    tRadio.setAttribute("aria-pressed",on); setRadio(on); };
+  document.getElementById("vol").oninput=function(){ cfg.vol=this.value/100; if(master) master.gain.value=cfg.vol; };
+  /* the ladder's Play buttons audition regardless of the switches */
+  document.querySelectorAll("[data-play]").forEach(function(b){ b.onclick=function(){
+    var s=cfg.snd, k=cfg.keys; cfg.snd=true; cfg.keys=true;
+    play(b.dataset.play); cfg.snd=s; cfg.keys=k; }; });
+
+  sync(); render();
+})();
+</script>
