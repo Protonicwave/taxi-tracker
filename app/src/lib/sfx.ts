@@ -61,11 +61,44 @@ export function setSoundPreferencesSource(read: () => SoundPreferences): void {
 }
 
 /**
- * Master level for everything below. Deliberately quiet: it has to carry over
- * road noise from a cradle, but the phone's own volume control is right there
- * and a sound that startles a driver is worse than one he turns up.
+ * How loud, in four numbers.
+ *
+ * The first cut of this file was deliberately quiet, on the theory that a
+ * sound which startles a driver is worse than one he turns up. He drove with
+ * it and the verdict was the other way round: at 40mph with the radio on, the
+ * sounds were simply not there. `docs/sound-louder-mockup.html` is the bench
+ * that fixed it — it renders these voices offline and measures them — and the
+ * numbers below are its top rung, the one he chose.
+ *
+ * Measured against the first cut: Saved and Deleted gain about 15dB RMS,
+ * Failed about 12dB, and the two key sounds about 9dB. The ticks rise least on
+ * purpose: four of them fire per fare, and matching them to Saved turns typing
+ * an amount into a machine gun.
  */
-const MASTER_LEVEL = 0.6;
+const MASTER_LEVEL = 1.0;
+
+/** Multiplier on every voice's own gain. See `KEY_LEVEL` for the exception. */
+const VOICE_LEVEL = 2.8;
+
+/** The tick and the backspace, which are meant to stay under everything else. */
+const KEY_LEVEL = 1.6;
+
+/**
+ * Gain applied AFTER the limiter, where there is headroom to reclaim. This is
+ * most of the loudness: the master gain alone tops out at 1.0, which was only
+ * ~4dB above where this file started.
+ */
+const MAKEUP_LEVEL = 1.8;
+
+/**
+ * The dynamics stage, as a LIMITER rather than a compressor.
+ *
+ * It is here to stop a pile-up (a fast fare, then Add, then a delete) clipping
+ * — and it still does. What it must not do is what the Web Audio defaults do:
+ * threshold -24dB with a ratio of 12:1 squashes every peak of every sound all
+ * the time, which is the single biggest reason the first cut was inaudible.
+ */
+const LIMITER = { threshold: -4, ratio: 3, knee: 3, attack: 0.002, release: 0.18 };
 
 /** 0.4s of white noise, looped by nothing — every burst is shorter than this. */
 const NOISE_SECONDS = 0.4;
@@ -128,6 +161,33 @@ function requestAmbientSession(): void {
   }
 }
 
+/**
+ * The last node before the speaker: a soft ceiling nothing can get past.
+ *
+ * A limiter with a real attack always lets the first millisecond of a
+ * transient through, and at these levels the leading edge of Saved overshoots
+ * 0dBFS — which the destination hard-clips into an audible crackle. A `tanh`
+ * curve is unity-gain for everything quiet and rolls off only the last few dB,
+ * so the sounds stay as loud as he asked for and still cannot clip. The 0.5
+ * pre-gain halves the signal so the curve's ±1 input domain spans ±2 of
+ * headroom; measured output peaks land around -1dBFS.
+ *
+ * Returns the node to connect onward, so the caller reads as one chain.
+ */
+function ceiling(ctx: AudioContext, from: AudioNode): AudioNode {
+  const points = 1024;
+  const curve = new Float32Array(points);
+  for (let i = 0; i < points; i += 1) curve[i] = Math.tanh((i / (points - 1)) * 4 - 2);
+  const pre = ctx.createGain();
+  pre.gain.value = 0.5;
+  const shaper = ctx.createWaveShaper();
+  shaper.curve = curve;
+  shaper.oversample = '2x';
+  from.connect(pre);
+  pre.connect(shaper);
+  return shaper;
+}
+
 /** One buffer of white noise, the physical half of every click and sweep. */
 function makeNoise(ctx: AudioContext): AudioBuffer {
   const frames = Math.floor(ctx.sampleRate * NOISE_SECONDS);
@@ -159,11 +219,19 @@ function engine(): Engine | null {
     const ctx = create();
     const master = ctx.createGain();
     master.gain.value = MASTER_LEVEL;
-    // Everything routes through one compressor, so no pile-up of overlapping
+    // Everything routes through one limiter, so no pile-up of overlapping
     // sounds (a fast fare, then Add, then a delete) can ever clip.
     const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = LIMITER.threshold;
+    compressor.ratio.value = LIMITER.ratio;
+    compressor.knee.value = LIMITER.knee;
+    compressor.attack.value = LIMITER.attack;
+    compressor.release.value = LIMITER.release;
+    const makeup = ctx.createGain();
+    makeup.gain.value = MAKEUP_LEVEL;
     master.connect(compressor);
-    compressor.connect(ctx.destination);
+    compressor.connect(makeup);
+    ceiling(ctx, makeup).connect(ctx.destination);
     engineInstance = { ctx, master, noise: makeNoise(ctx) };
     requestAmbientSession();
     resume(ctx);
@@ -201,11 +269,13 @@ interface ToneOptions {
   /** A partial at this multiple of the fundamental, for body. */
   partial?: number;
   partialVol?: number;
+  /** Which loudness this voice scales with — `KEY_LEVEL` for the quiet two. */
+  g?: number;
 }
 
 /** One struck tone: a plucked envelope on an oscillator, optionally with a partial. */
 function tone(a: Engine, at: number, freq: number, o: ToneOptions = {}): void {
-  const { type = 'sine', vol = 0.18, dur = 0.3, atk = 0.005 } = o;
+  const { type = 'sine', vol = 0.18, dur = 0.3, atk = 0.005, g = VOICE_LEVEL } = o;
   const osc = a.ctx.createOscillator();
   const gain = a.ctx.createGain();
   osc.type = type;
@@ -214,7 +284,7 @@ function tone(a: Engine, at: number, freq: number, o: ToneOptions = {}): void {
   if (o.detune) osc.detune.setValueAtTime(o.detune, at);
   // Exponential ramps cannot touch zero, hence the near-silent floor.
   gain.gain.setValueAtTime(0.0001, at);
-  gain.gain.exponentialRampToValueAtTime(vol, at + atk);
+  gain.gain.exponentialRampToValueAtTime(vol * g, at + atk);
   gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   osc.connect(gain).connect(a.master);
   osc.start(at);
@@ -227,7 +297,7 @@ function tone(a: Engine, at: number, freq: number, o: ToneOptions = {}): void {
     upper.type = 'triangle';
     upper.frequency.setValueAtTime(freq * o.partial, at);
     upperGain.gain.setValueAtTime(0.0001, at);
-    upperGain.gain.exponentialRampToValueAtTime(vol * (o.partialVol ?? 0.35), at + atk);
+    upperGain.gain.exponentialRampToValueAtTime(vol * g * (o.partialVol ?? 0.35), at + atk);
     upperGain.gain.exponentialRampToValueAtTime(0.0001, at + dur * 0.65);
     upper.connect(upperGain).connect(a.master);
     upper.start(at);
@@ -244,11 +314,13 @@ interface BurstOptions {
   q?: number;
   vol?: number;
   dur?: number;
+  /** Which loudness this voice scales with — `KEY_LEVEL` for the quiet two. */
+  g?: number;
 }
 
 /** A short band of noise: what makes a click sound struck rather than beeped. */
 function burst(a: Engine, at: number, o: BurstOptions = {}): void {
-  const { filter = 'bandpass', freq = 1600, q = 1, vol = 0.05, dur = 0.05 } = o;
+  const { filter = 'bandpass', freq = 1600, q = 1, vol = 0.05, dur = 0.05, g = VOICE_LEVEL } = o;
   const src = a.ctx.createBufferSource();
   const biquad = a.ctx.createBiquadFilter();
   const gain = a.ctx.createGain();
@@ -258,7 +330,7 @@ function burst(a: Engine, at: number, o: BurstOptions = {}): void {
   biquad.Q.value = q;
   if (o.to) biquad.frequency.exponentialRampToValueAtTime(o.to, at + dur);
   gain.gain.setValueAtTime(0.0001, at);
-  gain.gain.exponentialRampToValueAtTime(vol, at + 0.002);
+  gain.gain.exponentialRampToValueAtTime(vol * g, at + 0.002);
   gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   src.connect(biquad).connect(gain).connect(a.master);
   src.start(at);
@@ -267,22 +339,33 @@ function burst(a: Engine, at: number, o: BurstOptions = {}): void {
 
 /**
  * The five voices, ported from the approved mockup
- * (`docs/sound-consequence-mockup.html`). The numbers are a starting point and
- * the ear is the contract: what matters is that Saved is the warm one, Failed
- * is the only falling pair and cannot be mistaken for it, Deleted is dark and
+ * (`docs/sound-consequence-mockup.html`) and then re-voiced upward by
+ * `docs/sound-louder-mockup.html`. The numbers are a starting point and the
+ * ear is the contract: what matters is that Saved is the warm one, Failed is
+ * the only falling pair and cannot be mistaken for it, Deleted is dark and
  * short, and the two key sounds are barely there.
+ *
+ * The re-voicing is the half of "louder" that a gain knob cannot buy. A car
+ * cabin is a low-frequency masker: engine and tyre noise sit right on top of
+ * the 150Hz thud these sounds were built around, and barely touch 2kHz. So
+ * every voice below has had energy moved UP the spectrum — the fundamentals
+ * lifted, the partials brought forward — which costs nothing on a meter and
+ * is most of what he actually gains. Judged on his phone, in the cradle,
+ * moving; a desk is not a valid test for any of these numbers.
  */
 const VOICES: Record<SoundName, (a: Engine, at: number) => void> = {
   /**
-   * SAVED — the signature. A low wooden thud (the card machine's chunk) under
-   * a rising D5→A5 pair that resolves. The only sound in the app with warmth.
+   * SAVED — the signature. A wooden thud (the card machine's chunk) under a
+   * rising D5→A5 pair that resolves. The only sound in the app with warmth.
+   * The thud used to sit at 150Hz, exactly where the cabin eats it; at 210Hz
+   * it survives the drive, and the upper partials carry the rest.
    */
   saved(a, at) {
-    tone(a, at, 150, { dur: 0.19, vol: 0.13, atk: 0.002, to: 110 });
-    burst(a, at, { freq: 2400, q: 0.8, dur: 0.03, vol: 0.04 });
-    tone(a, at + 0.02, 587, { dur: 0.3, vol: 0.17, partial: 2, partialVol: 0.3 });
-    tone(a, at + 0.1, 880, { dur: 0.42, vol: 0.17, partial: 2, partialVol: 0.3 });
-    tone(a, at + 0.19, 1319, { dur: 0.34, vol: 0.045, partial: 2, partialVol: 0.18 });
+    tone(a, at, 210, { dur: 0.19, vol: 0.11, atk: 0.002, to: 150 });
+    burst(a, at, { freq: 2400, q: 0.8, dur: 0.03, vol: 0.06 });
+    tone(a, at + 0.02, 587, { dur: 0.3, vol: 0.17, partial: 2, partialVol: 0.5 });
+    tone(a, at + 0.1, 880, { dur: 0.42, vol: 0.17, partial: 2, partialVol: 0.5 });
+    tone(a, at + 0.19, 1319, { dur: 0.34, vol: 0.081, partial: 2, partialVol: 0.4 });
   },
 
   /**
@@ -290,33 +373,41 @@ const VOICES: Record<SoundName, (a: Engine, at: number) => void> = {
    * money. The only DESCENDING pair, and the only one with a beat in it (two
    * voices a few cents apart). Low and slow, never a shrill alarm: he is at
    * the wheel, possibly with a passenger in the back.
+   *
+   * Cutting through without shouting is done with harmonics, not volume: the
+   * lead voice is a sawtooth rather than a triangle and an octave sits above
+   * each note, so it is quieter than before on paper and far harder to miss.
    */
   failed(a, at) {
-    tone(a, at, 330, { type: 'triangle', dur: 0.3, vol: 0.15, partial: 2, partialVol: 0.22 });
+    tone(a, at, 330, { type: 'sawtooth', dur: 0.3, vol: 0.11, partial: 2, partialVol: 0.22 });
     tone(a, at, 330, { type: 'triangle', dur: 0.3, vol: 0.1, detune: -14 });
-    tone(a, at + 0.17, 247, { type: 'triangle', dur: 0.55, vol: 0.15, partial: 2, partialVol: 0.22 });
+    tone(a, at, 660, { type: 'triangle', dur: 0.26, vol: 0.05 });
+    tone(a, at + 0.17, 247, { type: 'sawtooth', dur: 0.55, vol: 0.11, partial: 2, partialVol: 0.22 });
     tone(a, at + 0.17, 247, { type: 'triangle', dur: 0.55, vol: 0.1, detune: -16 });
+    tone(a, at + 0.17, 494, { type: 'triangle', dur: 0.42, vol: 0.05 });
   },
 
   /**
    * DELETED — something sliding away. A downward noise sweep with a falling
    * body under it, darker than everything else and over quickly. A mis-tap
-   * announces itself rather than vanishing.
+   * announces itself rather than vanishing. The sweep now starts higher and
+   * lands higher, so the whole gesture happens above the road.
    */
   deleted(a, at) {
-    burst(a, at, { filter: 'lowpass', freq: 1800, to: 260, q: 2, dur: 0.17, vol: 0.075 });
-    tone(a, at, 340, { dur: 0.2, vol: 0.1, atk: 0.002, to: 130 });
+    burst(a, at, { filter: 'lowpass', freq: 2600, to: 400, q: 2, dur: 0.17, vol: 0.098 });
+    tone(a, at, 420, { dur: 0.2, vol: 0.1, atk: 0.002, to: 180 });
   },
 
   /**
-   * TICK — the texture, and the quietest thing in the app. A few milliseconds
-   * of bandpassed noise with a whisper of tone, pitched ±8% at random per
-   * press so a four-digit fare does not machine-gun.
+   * TICK — the texture, and still the quietest thing in the app. A few
+   * milliseconds of bandpassed noise with a whisper of tone, pitched ±8% at
+   * random per press so a four-digit fare does not machine-gun. It rises with
+   * `KEY_LEVEL`, well under everything above it.
    */
   tick(a, at) {
     const jitter = 1 + (Math.random() * 0.16 - 0.08);
-    burst(a, at, { freq: 1900 * jitter, q: 1.4, dur: 0.022, vol: 0.045 });
-    tone(a, at, 1500 * jitter, { dur: 0.02, vol: 0.02, atk: 0.001 });
+    burst(a, at, { freq: 2600 * jitter, q: 1.4, dur: 0.022, vol: 0.045, g: KEY_LEVEL });
+    tone(a, at, 2000 * jitter, { dur: 0.02, vol: 0.02, atk: 0.001, g: KEY_LEVEL });
   },
 
   /**
@@ -324,8 +415,8 @@ const VOICES: Record<SoundName, (a: Engine, at: number) => void> = {
    * mistaking a delete for a digit is an error he cannot see while driving.
    */
   backspace(a, at) {
-    burst(a, at, { filter: 'lowpass', freq: 1100, to: 420, q: 1.2, dur: 0.06, vol: 0.05 });
-    tone(a, at, 520, { dur: 0.07, vol: 0.05, atk: 0.001, to: 330 });
+    burst(a, at, { filter: 'lowpass', freq: 1600, to: 560, q: 1.2, dur: 0.06, vol: 0.05, g: KEY_LEVEL });
+    tone(a, at, 640, { dur: 0.07, vol: 0.05, atk: 0.001, to: 400, g: KEY_LEVEL });
   },
 };
 
