@@ -1,0 +1,634 @@
+<title>Sound — loud enough for a moving car</title>
+<style>
+  /* ============================================================
+     Taxi Tracker — LOUDNESS pass on the four sounds.
+
+     The driver's verdict on the shipped sounds (PR #33): too quiet.
+     He hears them at a standstill in a quiet room; he does not hear
+     them in a moving car with the radio on. This mockup is the A/B
+     bench for fixing that, relative to app/src/lib/sfx.ts.
+
+     Everything below is the REAL engine from sfx.ts, pasted almost
+     verbatim (tone(), burst(), the five VOICES, the master → dynamics
+     → destination chain) with one thing added: a LEVEL PRESET that
+     rescales the chain. So what you hear here is what would ship,
+     not an approximation of it.
+
+     There are three separate knobs, and it matters which one does
+     the work:
+
+       1  MASTER_LEVEL   — 0.6 today. The obvious one, and the
+                           smallest win: it is already close to the
+                           ceiling once the compressor is in the way.
+       2  THE COMPRESSOR — the real gag. Today's chain uses a bare
+                           createDynamicsCompressor(), whose defaults
+                           (threshold -24dB, ratio 12) squash every
+                           peak in every sound by design. Retuned as
+                           a LIMITER (-6dB / 4:1) it stops guarding
+                           against a loudness we never reach and only
+                           catches genuine pile-ups.
+       3  THE VOICING    — road noise is LOW frequency. A car masks
+                           the 150Hz thud almost completely and barely
+                           touches 2kHz. Moving energy up the spectrum
+                           makes a sound *audible* without making it
+                           *louder* on a meter.
+
+     Tokens are the light-theme literals from app/src/styles/index.css.
+     ============================================================ */
+  :root{
+    color-scheme: light;
+    --bg:#E7E5E0; --bg-2:#F3F2EE;
+    --panel:#FFFFFF; --panel-2:#F4F3F0; --panel-3:#EFEDE8;
+    --line:#ECEAE4;
+    --ink:#1E1B16; --ink-2:#615D54; --muted:#A8A499;
+    --amber:#D99400; --amber-bright:#FFC02A; --amber-soft:#FBEECB;
+    --teal:#1F9488; --green:#1E9A60; --red:#DA5A44;
+    --e1:0 1px 2px rgba(30,28,20,.04), 0 2px 8px -3px rgba(30,28,20,.08);
+    --e2:0 2px 4px rgba(30,28,20,.05), 0 12px 26px -12px rgba(30,28,20,.16);
+    --tray:inset 0 1px 3px rgba(30,28,20,.07), inset 0 -1px 0 rgba(255,255,255,.5);
+    --fast:120ms; --base:220ms;
+    --ease:cubic-bezier(.22,.61,.36,1);
+    --spring:cubic-bezier(.34,1.4,.5,1);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(130% 80% at 50% -8%, var(--bg-2), var(--bg) 62%);
+    color:var(--ink); min-height:100vh;
+    -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+    padding:34px 16px 80px;
+  }
+  .mono{font-family:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+  .wrap{max-width:1000px;margin:0 auto}
+
+  /* ---------- intro ---------- */
+  .intro{max-width:640px;margin:0 auto;text-align:center}
+  .badge{display:inline-flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--amber);font-weight:800;background:color-mix(in srgb,var(--amber) 14%,transparent);padding:6px 13px;border-radius:100px}
+  .intro h1{font-size:27px;margin:15px 0 7px;letter-spacing:-.02em;text-wrap:balance;font-weight:750}
+  .intro p{margin:0 auto;max-width:560px;color:var(--ink-2);font-size:13.5px;line-height:1.62}
+  .intro p b{color:var(--ink)}
+  .hint{display:inline-flex;align-items:center;gap:8px;margin-top:16px;font-size:12px;font-weight:750;color:var(--amber);
+    background:var(--panel);border:1px solid color-mix(in srgb,var(--amber) 22%,var(--line));padding:8px 14px;border-radius:100px;box-shadow:var(--e1)}
+
+  /* ---------- control deck ---------- */
+  .deck{margin:28px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:16px 18px 18px;box-shadow:var(--e2)}
+  .deckrow{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+  .col{flex:1 1 300px;min-width:280px}
+  .cap{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:800;margin-bottom:9px}
+
+  /* preset ladder */
+  .ladder{display:flex;flex-direction:column;gap:7px}
+  .step{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel-2);
+    border-radius:14px;padding:10px 12px;font:inherit;cursor:pointer;transition:all var(--fast) var(--ease)}
+  .step:hover{background:var(--panel-3)}
+  .step[aria-pressed="true"]{background:#fff;border-color:color-mix(in srgb,var(--amber) 45%,var(--line));
+    box-shadow:var(--e1),0 0 0 3px color-mix(in srgb,var(--amber) 14%,transparent)}
+  .step .dot{width:9px;height:9px;border-radius:50%;background:var(--line);flex:0 0 auto;transition:all var(--fast) var(--ease)}
+  .step[aria-pressed="true"] .dot{background:var(--amber);box-shadow:0 0 0 4px color-mix(in srgb,var(--amber) 18%,transparent)}
+  .step .txt{flex:1;min-width:0}
+  .step .nm{font-size:13px;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:7px}
+  .step .sub{font-size:11px;color:var(--ink-2);margin-top:2px;line-height:1.45}
+  .step .db{font-size:12px;font-weight:800;color:var(--amber);flex:0 0 auto}
+  .tag{font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;border-radius:100px}
+  .tag.now{background:var(--panel-3);color:var(--muted)}
+  .tag.rec{background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)}
+
+  /* switches + slider */
+  .sw{display:flex;align-items:center;gap:11px;background:var(--panel-2);border:1px solid var(--line);border-radius:14px;
+    padding:11px 12px;margin-bottom:8px}
+  .sw .txt{flex:1;min-width:0}
+  .sw .nm{font-size:12.5px;font-weight:750}
+  .sw .sub{font-size:11px;color:var(--ink-2);margin-top:2px;line-height:1.45}
+  .toggle{position:relative;width:44px;height:26px;border-radius:100px;border:0;background:var(--muted);cursor:pointer;flex:0 0 auto;
+    transition:background var(--base) var(--ease)}
+  .toggle::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;
+    box-shadow:var(--e1);transition:transform var(--base) var(--spring)}
+  .toggle[aria-pressed="true"]{background:var(--amber)}
+  .toggle[aria-pressed="true"]::after{transform:translateX(18px)}
+  .slide{display:flex;align-items:center;gap:11px;padding:2px 2px 0}
+  .slide input{flex:1;accent-color:var(--amber)}
+  .slide .val{font-size:11px;font-weight:800;color:var(--ink-2);width:58px;text-align:right}
+
+  /* ---------- voice board ---------- */
+  .board{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:14px}
+  .voice{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:14px 15px 15px;box-shadow:var(--e1);
+    display:flex;flex-direction:column;gap:10px}
+  .voice header{display:flex;align-items:center;gap:9px}
+  .voice .ico{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;font-size:15px;flex:0 0 auto}
+  .voice h3{margin:0;font-size:14px;font-weight:800;letter-spacing:-.01em;flex:1}
+  .voice .rank{font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .voice p{margin:0;font-size:11.5px;line-height:1.55;color:var(--ink-2)}
+  .voice p b{color:var(--ink)}
+
+  /* the measured bar: peak level, rendered offline, not a guess */
+  .meterbar{background:var(--panel-2);border-radius:12px;padding:10px 11px;box-shadow:var(--tray)}
+  .mrow{display:flex;align-items:center;gap:9px;margin-bottom:6px}
+  .mrow:last-child{margin-bottom:0}
+  .mrow .lb{font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);width:56px;flex:0 0 auto}
+  .mrow .track{flex:1;height:8px;border-radius:100px;background:color-mix(in srgb,var(--muted) 22%,transparent);overflow:hidden}
+  .mrow .fill{display:block;height:100%;border-radius:100px;width:0;transition:width 420ms var(--ease),background 420ms var(--ease)}
+  .mrow.old .fill{background:var(--muted)}
+  .mrow.new .fill{background:linear-gradient(90deg,var(--amber-bright),var(--amber))}
+  .mrow .n{font-size:10.5px;font-weight:800;width:64px;text-align:right;flex:0 0 auto;color:var(--ink-2)}
+  .mrow.new .n{color:var(--amber)}
+
+  .play{width:100%;border:0;border-radius:14px;padding:12px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;
+    color:#241703;background:linear-gradient(180deg,var(--amber-bright),var(--amber));box-shadow:0 8px 20px -10px rgba(227,154,0,.7);
+    transition:transform var(--fast) var(--ease),filter var(--fast) var(--ease)}
+  .play:active{transform:scale(.98)}
+  .play.ghost{background:var(--panel-2);color:var(--ink-2);box-shadow:none;border:1px solid var(--line)}
+  .pair{display:flex;gap:8px}
+  .pair .play{flex:1}
+
+  /* ---------- scene ---------- */
+  .scene{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:15px 16px 16px;box-shadow:var(--e1)}
+  .scene h2{margin:0 0 4px;font-size:15px;font-weight:800;letter-spacing:-.01em}
+  .scene p{margin:0 0 11px;font-size:12px;color:var(--ink-2);line-height:1.55;max-width:640px}
+  .scenebtns{display:flex;gap:8px;flex-wrap:wrap}
+  .scenebtns .play{width:auto;flex:1 1 180px}
+
+  /* ---------- verdict / diff ---------- */
+  .note{margin-top:14px;background:linear-gradient(165deg,#FFFFFF,#FFFCF4);border:1px solid color-mix(in srgb,var(--amber) 20%,var(--line));
+    border-radius:20px;padding:16px 18px 18px;box-shadow:var(--e1)}
+  .note h2{margin:0 0 8px;font-size:15px;font-weight:800;letter-spacing:-.01em}
+  .note ul{margin:0;padding-left:19px}
+  .note li{font-size:12.5px;line-height:1.7;color:var(--ink-2)}
+  .note li b{color:var(--ink)}
+  pre{margin:11px 0 0;background:#1F1B14;color:#F4EFE3;border-radius:14px;padding:13px 15px;overflow-x:auto;
+    font-family:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;font-size:11.5px;line-height:1.65}
+  pre .add{color:#8FE3B0}
+  pre .del{color:#F0A091}
+  pre .cm{color:#9A9484}
+</style>
+
+<div class="wrap">
+  <div class="intro">
+    <span class="badge">🔊 Loudness pass</span>
+    <h1>Loud enough to hear in a moving car</h1>
+    <p>The four sounds shipped, and the verdict came back: <b>too quiet</b>. This bench plays the
+      real engine from <span class="mono">sfx.ts</span> at four levels, measures each one, and lets
+      you put road noise underneath so the test is honest. Pick the rung that wins with the
+      noise on — that is the one that ships.</p>
+    <div class="hint">🎧 Turn your volume to where his phone sits in the cradle, then start the road noise</div>
+  </div>
+
+  <div class="deck">
+    <div class="deckrow">
+      <div class="col">
+        <div class="cap">The ladder</div>
+        <div class="ladder" id="ladder"></div>
+      </div>
+
+      <div class="col">
+        <div class="cap">Test conditions</div>
+        <div class="sw">
+          <div class="txt">
+            <div class="nm">Road noise</div>
+            <div class="sub">Filtered noise at cabin-ish spectrum, plus tyre rumble. The reason
+              a level that sounds fine at a desk disappears at 40mph.</div>
+          </div>
+          <button class="toggle" id="roadToggle" aria-pressed="false" aria-label="Road noise"></button>
+        </div>
+        <div class="slide">
+          <span class="cap" style="margin:0">Speed</span>
+          <input type="range" id="roadLevel" min="0" max="100" value="55" />
+          <span class="val mono" id="roadVal">town</span>
+        </div>
+
+        <div class="sw" style="margin-top:12px">
+          <div class="txt">
+            <div class="nm">Cut through, don't just shout</div>
+            <div class="sub">Re-voices each sound upward: less 150Hz thud (which the cabin eats),
+              more 1–3kHz body (which it doesn't). Same meter reading, far more audible.</div>
+          </div>
+          <button class="toggle" id="brightToggle" aria-pressed="true" aria-label="Cut through"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <div class="scene">
+    <h2>In sequence, the way he actually uses it</h2>
+    <p>One sound in isolation always sounds loud enough. Judge it as a run: four keys, then Add —
+      with the road noise on and your hand off the volume.</p>
+    <div class="scenebtns">
+      <button class="play" data-scene="fare">£12.50 typed, then saved</button>
+      <button class="play ghost" data-scene="fail">Typed, then the save fails</button>
+      <button class="play ghost" data-scene="del">A trip deleted</button>
+    </div>
+  </div>
+
+  <div class="note">
+    <h2>What actually makes it louder</h2>
+    <ul>
+      <li><b>The compressor was the gag, not the master gain.</b> The shipped chain calls
+        <span class="mono">createDynamicsCompressor()</span> bare, so it runs the Web Audio defaults —
+        threshold <span class="mono">-24dB</span>, ratio <span class="mono">12:1</span>. That squashes
+        every peak of every sound, all the time. It was there to stop pile-ups clipping; retuned as a
+        limiter it still does that job and stops flattening the normal case.</li>
+      <li><b>Master gain alone can't get there.</b> <span class="mono">0.6 → 1.0</span> is only about
+        +4.4dB, and the ceiling is 1.0. The rest has to come from the voices and from makeup gain
+        after the limiter.</li>
+      <li><b>A car masks low frequencies, not high ones.</b> The Saved thud at 150Hz sits exactly where
+        engine and tyre noise live. Raising the whole sound raises the part he still can't hear;
+        <i>Cut through</i> spends the headroom where the cabin is quiet.</li>
+      <li><b>The ticks scale differently.</b> They were designed to be barely there. Multiplying them by
+        the same factor as Saved makes typing a fare sound like a machine gun — they get a smaller
+        share of the rise, and stay under his own <span class="mono">Key clicks</span> switch.</li>
+      <li><b>Nothing here touches the silence spec.</b> Still four sounds plus the backspace variant,
+        still synthesised, still no asset, still offline by construction.</li>
+    </ul>
+    <pre id="diff"></pre>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   THE ENGINE — app/src/lib/sfx.ts, with a preset in the chain.
+
+   tone(), burst() and VOICES are the shipped code. The only
+   additions are (a) `p`, the preset, threaded through so gains
+   and frequencies can be scaled, and (b) an offline render path
+   so every bar on this page is a measurement, not a claim.
+   ============================================================ */
+
+const NOISE_SECONDS = 0.4;
+
+/* ---- the ladder ------------------------------------------------------- */
+/* master  : MASTER_LEVEL
+   voice   : multiplier on every per-voice `vol`
+   key     : multiplier on the two key sounds (they scale slower on purpose)
+   makeup  : gain AFTER the limiter, where there is headroom to reclaim
+   comp    : null = today's bare createDynamicsCompressor() defaults        */
+const PRESETS = [
+  { id:'now',  name:'Today',        tag:'now', sub:'What shipped in PR #33. MASTER_LEVEL 0.6 into a default compressor.',
+    master:0.6, voice:1,   key:1,    makeup:1,    comp:null },
+  { id:'up',   name:'Louder',       sub:'Master to the ceiling and the compressor retuned as a limiter. The safe rung.',
+    master:1.0, voice:1.35, key:1.15, makeup:1.15, comp:{threshold:-8, ratio:6, knee:6, attack:0.003, release:0.12} },
+  { id:'much', name:'Much louder',  tag:'rec', sub:'What he asked for. Voices up 2×, limiter at -6dB, makeup after it. Still cannot clip.',
+    master:1.0, voice:2.0, key:1.35, makeup:1.45, comp:{threshold:-6, ratio:4, knee:4, attack:0.003, release:0.15} },
+  { id:'max',  name:'As loud as it goes', sub:'Everything the chain has, limiter working hard. Check this one for harshness, not for volume.',
+    master:1.0, voice:2.8, key:1.6,  makeup:1.8,  comp:{threshold:-4, ratio:3, knee:3, attack:0.002, release:0.18} },
+];
+
+let preset = PRESETS[2];
+let bright = true;
+
+/* ---- graph ------------------------------------------------------------ */
+/* The soft ceiling. A limiter with a real attack always lets the first
+   millisecond of a transient through, and at these levels Saved's leading
+   edge overshoots 0dBFS — which the destination hard-clips into a crackle.
+   A tanh curve is unity-gain for everything quiet and rolls the last few dB
+   off smoothly, so the loud rungs stay loud and nothing can ever clip.
+   `pre` halves the signal so the curve's ±1 domain covers ±2 of headroom. */
+function softClip(ctx){
+  const n = 1024, curve = new Float32Array(n);
+  for (let i = 0; i < n; i += 1) curve[i] = Math.tanh((i / (n - 1)) * 4 - 2);
+  const pre = ctx.createGain(); pre.gain.value = 0.5;
+  const shaper = ctx.createWaveShaper(); shaper.curve = curve; shaper.oversample = '2x';
+  pre.connect(shaper);
+  return { input: pre, output: shaper };
+}
+
+function buildChain(ctx, p){
+  const master = ctx.createGain();
+  master.gain.value = p.master;
+  const comp = ctx.createDynamicsCompressor();
+  if (p.comp){
+    comp.threshold.value = p.comp.threshold;
+    comp.ratio.value     = p.comp.ratio;
+    comp.knee.value      = p.comp.knee;
+    comp.attack.value    = p.comp.attack;
+    comp.release.value   = p.comp.release;
+  }
+  const makeup = ctx.createGain();
+  makeup.gain.value = p.makeup;
+  master.connect(comp); comp.connect(makeup);
+  if (p.comp){
+    const ceiling = softClip(ctx);
+    makeup.connect(ceiling.input);
+    ceiling.output.connect(ctx.destination);
+  } else {
+    makeup.connect(ctx.destination);
+  }
+  return master;
+}
+
+function makeNoise(ctx){
+  const frames = Math.floor(ctx.sampleRate * NOISE_SECONDS);
+  const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < frames; i += 1) data[i] = Math.random() * 2 - 1;
+  return buffer;
+}
+
+let live = null;
+function engine(){
+  if (live && live.presetId === preset.id) return live;
+  if (live) { try { live.ctx.close(); } catch {} }
+  const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint:'interactive' });
+  live = { ctx, master: buildChain(ctx, preset), noise: makeNoise(ctx), presetId: preset.id };
+  if (ctx.state === 'suspended') ctx.resume().catch(()=>{});
+  return live;
+}
+
+/* ---- voices (verbatim shape, scaled amplitudes) ----------------------- */
+function tone(a, at, freq, o = {}){
+  const g = o.g ?? 1;
+  const { type='sine', vol=0.18, dur=0.3, atk=0.005 } = o;
+  const osc = a.ctx.createOscillator();
+  const gain = a.ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, at);
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, at + dur);
+  if (o.detune) osc.detune.setValueAtTime(o.detune, at);
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(vol * g, at + atk);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  osc.connect(gain).connect(a.master);
+  osc.start(at); osc.stop(at + dur + 0.03);
+  if (o.partial){
+    const up = a.ctx.createOscillator(), ug = a.ctx.createGain();
+    up.type = 'triangle';
+    up.frequency.setValueAtTime(freq * o.partial, at);
+    ug.gain.setValueAtTime(0.0001, at);
+    ug.gain.exponentialRampToValueAtTime(vol * g * (o.partialVol ?? 0.35), at + atk);
+    ug.gain.exponentialRampToValueAtTime(0.0001, at + dur * 0.65);
+    up.connect(ug).connect(a.master);
+    up.start(at); up.stop(at + dur + 0.03);
+  }
+}
+
+function burst(a, at, o = {}){
+  const g = o.g ?? 1;
+  const { filter='bandpass', freq=1600, q=1, vol=0.05, dur=0.05 } = o;
+  const src = a.ctx.createBufferSource();
+  const biquad = a.ctx.createBiquadFilter();
+  const gain = a.ctx.createGain();
+  src.buffer = a.noise;
+  biquad.type = filter;
+  biquad.frequency.setValueAtTime(freq, at);
+  biquad.Q.value = q;
+  if (o.to) biquad.frequency.exponentialRampToValueAtTime(o.to, at + dur);
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(vol * g, at + 0.002);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  src.connect(biquad).connect(gain).connect(a.master);
+  src.start(at); src.stop(at + dur + 0.03);
+}
+
+/* `b` = the cut-through re-voicing: what changes when the cabin is the
+   listening room. Low body comes down, mid body comes up.                */
+const VOICES = {
+  saved(a, at, v, k, b){
+    tone(a, at, b ? 210 : 150, { dur:0.19, vol:0.13, atk:0.002, to: b ? 150 : 110, g: v * (b ? 0.85 : 1) });
+    burst(a, at, { freq:2400, q:0.8, dur:0.03, vol:0.04, g: v * (b ? 1.5 : 1) });
+    tone(a, at + 0.02, 587, { dur:0.3,  vol:0.17,  partial:2, partialVol: b ? 0.5 : 0.3,  g:v });
+    tone(a, at + 0.10, 880, { dur:0.42, vol:0.17,  partial:2, partialVol: b ? 0.5 : 0.3,  g:v });
+    tone(a, at + 0.19,1319, { dur:0.34, vol:0.045, partial:2, partialVol: b ? 0.4 : 0.18, g: v * (b ? 1.8 : 1) });
+  },
+  failed(a, at, v, k, b){
+    const t = b ? 'sawtooth' : 'triangle';
+    tone(a, at, 330, { type:t, dur:0.3, vol: b ? 0.11 : 0.15, partial:2, partialVol:0.22, g:v });
+    tone(a, at, 330, { type:'triangle', dur:0.3, vol:0.1, detune:-14, g:v });
+    tone(a, at + 0.17, 247, { type:t, dur:0.55, vol: b ? 0.11 : 0.15, partial:2, partialVol:0.22, g:v });
+    tone(a, at + 0.17, 247, { type:'triangle', dur:0.55, vol:0.1, detune:-16, g:v });
+    if (b){
+      tone(a, at,        660, { type:'triangle', dur:0.26, vol:0.05, g:v });
+      tone(a, at + 0.17, 494, { type:'triangle', dur:0.42, vol:0.05, g:v });
+    }
+  },
+  deleted(a, at, v, k, b){
+    burst(a, at, { filter:'lowpass', freq: b ? 2600 : 1800, to: b ? 400 : 260, q:2, dur:0.17, vol:0.075, g: v * (b ? 1.3 : 1) });
+    tone(a, at, b ? 420 : 340, { dur:0.2, vol:0.1, atk:0.002, to: b ? 180 : 130, g:v });
+  },
+  tick(a, at, v, k, b){
+    const jitter = 1 + (Math.random() * 0.16 - 0.08);
+    burst(a, at, { freq: (b ? 2600 : 1900) * jitter, q:1.4, dur:0.022, vol:0.045, g:k });
+    tone(a, at, (b ? 2000 : 1500) * jitter, { dur:0.02, vol:0.02, atk:0.001, g:k });
+  },
+  backspace(a, at, v, k, b){
+    burst(a, at, { filter:'lowpass', freq: b ? 1600 : 1100, to: b ? 560 : 420, q:1.2, dur:0.06, vol:0.05, g:k });
+    tone(a, at, b ? 640 : 520, { dur:0.07, vol:0.05, atk:0.001, to: b ? 400 : 330, g:k });
+  },
+};
+
+/* The key voices take `preset.key` as their multiplier and everything else
+   takes `preset.voice`; each voice picks the one it wants from its own
+   signature, so the asymmetry lives next to the sound it applies to.     */
+function playVoice(name, at){
+  try {
+    const a = engine();
+    if (a.ctx.state === 'suspended') a.ctx.resume().catch(()=>{});
+    VOICES[name](a, at ?? a.ctx.currentTime, preset.voice, preset.key, bright);
+  } catch {}
+}
+
+/* ---- measurement: render each voice offline and read the meter -------- */
+async function measure(name, p, b){
+  const rate = 44100;
+  const ctx = new OfflineAudioContext(1, Math.ceil(rate * 1.1), rate);
+  const a = { ctx, master: buildChain(ctx, p), noise: makeNoise(ctx) };
+  VOICES[name](a, 0.01, p.voice, p.key, b);
+  const buf = await ctx.startRendering();
+  const d = buf.getChannelData(0);
+  let peak = 0, sum = 0;
+  for (let i = 0; i < d.length; i += 1){ const s = Math.abs(d[i]); if (s > peak) peak = s; sum += d[i] * d[i]; }
+  const rms = Math.sqrt(sum / d.length);
+  return { peak, rms };
+}
+
+const dB = x => 20 * Math.log10(Math.max(x, 1e-6));
+/* -48dBFS → 0, 0dBFS → 100. Peak is what a phone speaker cares about. */
+const pct = x => Math.max(0, Math.min(100, (dB(x) + 48) / 48 * 100));
+
+/* ---- road noise ------------------------------------------------------- */
+let road = null;
+function roadOn(){
+  const a = engine();
+  if (road) roadOff();
+  const src = a.ctx.createBufferSource();
+  const frames = a.ctx.sampleRate * 2;
+  const buf = a.ctx.createBuffer(1, frames, a.ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  /* brown-ish noise: energy piled at the bottom, like a cabin */
+  let last = 0;
+  for (let i = 0; i < frames; i += 1){
+    const white = Math.random() * 2 - 1;
+    last = (last + 0.02 * white) / 1.02;
+    d[i] = last * 3.5;
+  }
+  src.buffer = buf; src.loop = true;
+  const lp = a.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.6;
+  const g = a.ctx.createGain();
+  /* deliberately NOT through the master — the road is the room, not the app */
+  src.connect(lp).connect(g).connect(a.ctx.destination);
+  src.start();
+  road = { src, g, ctx: a.ctx };
+  setRoadLevel();
+}
+function roadOff(){ if (!road) return; try { road.src.stop(); } catch {} road = null; }
+function setRoadLevel(){
+  const v = Number(document.getElementById('roadLevel').value);
+  const names = ['parked','idling','town','A-road','motorway'];
+  document.getElementById('roadVal').textContent = names[Math.min(4, Math.floor(v / 20.01))];
+  if (road) road.g.gain.setTargetAtTime(0.02 + (v / 100) * 0.5, road.ctx.currentTime, 0.05);
+}
+
+/* ---- the board -------------------------------------------------------- */
+const VOICE_META = [
+  { id:'saved',  name:'Saved',   rank:'1 · the signature', ico:'💷', bg:'#E9F6EF', fg:'#1E9A60',
+    copy:'The one that matters most: he is driving, he pressed Add, and this is the only confirmation he gets. <b>If one sound has to be loud, it is this one.</b>' },
+  { id:'failed', name:'Failed',  rank:'2 · the warning',   ico:'⚠️', bg:'#FBECE8', fg:'#DA5A44',
+    copy:'The only sound that prevents a real loss of money. Must survive road noise <b>and</b> still not read as an alarm with a passenger in the back.' },
+  { id:'deleted',name:'Deleted', rank:'3 · the undo',      ico:'🗑️', bg:'#F1EFEA', fg:'#615D54',
+    copy:'Dark and short. Loud enough to notice a mis-tap, never loud enough to be mistaken for Saved.' },
+  { id:'tick',   name:'Tick',    rank:'4 · the texture',   ico:'•',  bg:'#FBEECB', fg:'#D99400',
+    copy:'Rises the least. Four of these fire per fare, so the level that feels right alone is exhausting in a run. Still under <b>Key clicks</b>.' },
+  { id:'backspace',name:'Backspace',rank:'4 · the variant',ico:'⌫',  bg:'#FBEECB', fg:'#D99400',
+    copy:'The tick, falling. It exists so a delete cannot be mistaken for a digit when he cannot look at the screen.' },
+];
+
+const board = document.getElementById('board');
+board.innerHTML = VOICE_META.map(v => `
+  <div class="voice">
+    <header>
+      <div class="ico" style="background:${v.bg};color:${v.fg}">${v.ico}</div>
+      <h3>${v.name}</h3>
+      <span class="rank">${v.rank}</span>
+    </header>
+    <p>${v.copy}</p>
+    <div class="meterbar">
+      <div class="mrow old"><span class="lb">Today</span><span class="track"><span class="fill" data-old="${v.id}"></span></span><span class="n mono" data-oldn="${v.id}">–</span></div>
+      <div class="mrow new"><span class="lb">Chosen</span><span class="track"><span class="fill" data-new="${v.id}"></span></span><span class="n mono" data-newn="${v.id}">–</span></div>
+    </div>
+    <div class="pair">
+      <button class="play ghost" data-cmp="${v.id}">Today</button>
+      <button class="play" data-play="${v.id}">Play ${v.name.toLowerCase()}</button>
+    </div>
+  </div>`).join('');
+
+/* ---- ladder ----------------------------------------------------------- */
+const ladder = document.getElementById('ladder');
+function renderLadder(){
+  ladder.innerHTML = PRESETS.map(p => `
+    <button class="step" data-p="${p.id}" aria-pressed="${p.id === preset.id}">
+      <span class="dot"></span>
+      <span class="txt">
+        <span class="nm">${p.name}${p.tag === 'now' ? '<span class="tag now">shipped</span>' : ''}${p.tag === 'rec' ? '<span class="tag rec">recommended</span>' : ''}</span>
+        <span class="sub">${p.sub}</span>
+      </span>
+      <span class="db mono" data-gain="${p.id}">–</span>
+    </button>`).join('');
+}
+renderLadder();
+
+/* ---- wiring ----------------------------------------------------------- */
+async function refresh(){
+  renderLadder();
+  const base = PRESETS[0];
+  /* ladder deltas, measured on Saved — the sound the level is judged by */
+  const b0 = await measure('saved', base, false);
+  for (const p of PRESETS){
+    const m = await measure('saved', p, p.id === 'now' ? false : bright);
+    const d = dB(m.peak) - dB(b0.peak);
+    const el = document.querySelector(`[data-gain="${p.id}"]`);
+    if (el) el.textContent = p.id === 'now' ? 'baseline' : `+${d.toFixed(1)} dB`;
+  }
+  for (const v of VOICE_META){
+    const o = await measure(v.id, base, false);
+    const n = await measure(v.id, preset, bright);
+    const of = document.querySelector(`[data-old="${v.id}"]`);
+    const nf = document.querySelector(`[data-new="${v.id}"]`);
+    if (of) of.style.width = pct(o.peak) + '%';
+    if (nf) nf.style.width = pct(n.peak) + '%';
+    document.querySelector(`[data-oldn="${v.id}"]`).textContent = dB(o.peak).toFixed(1) + ' dB';
+    document.querySelector(`[data-newn="${v.id}"]`).textContent =
+      (preset.id === 'now' ? '' : '+') + (preset.id === 'now' ? '0.0' : (dB(n.peak) - dB(o.peak)).toFixed(1)) + ' dB';
+  }
+  renderDiff();
+}
+
+document.addEventListener('click', (e) => {
+  const step = e.target.closest('[data-p]');
+  if (step){ preset = PRESETS.find(p => p.id === step.dataset.p); if (road){ roadOff(); roadOn(); } refresh(); return; }
+
+  const p = e.target.closest('[data-play]');
+  if (p){ playVoice(p.dataset.play); return; }
+
+  const c = e.target.closest('[data-cmp]');
+  if (c){
+    /* A/B: today's exact numbers, then the chosen rung, 700ms apart */
+    const keep = preset, keepB = bright;
+    preset = PRESETS[0]; bright = false;
+    playVoice(c.dataset.cmp);
+    setTimeout(() => { preset = keep; bright = keepB; setTimeout(() => playVoice(c.dataset.cmp), 60); }, 750);
+    return;
+  }
+
+  const s = e.target.closest('[data-scene]');
+  if (s){ scene(s.dataset.scene); return; }
+});
+
+function scene(kind){
+  const a = engine();
+  const t = a.ctx.currentTime + 0.05;
+  if (kind === 'del'){ playVoice('deleted', t); return; }
+  /* four digits, human-paced, then the outcome */
+  [0, 0.26, 0.5, 0.78].forEach(d => playVoice('tick', t + d));
+  playVoice(kind === 'fare' ? 'saved' : 'failed', t + 1.35);
+}
+
+document.getElementById('roadToggle').addEventListener('click', (e) => {
+  const on = e.currentTarget.getAttribute('aria-pressed') === 'true';
+  e.currentTarget.setAttribute('aria-pressed', String(!on));
+  on ? roadOff() : roadOn();
+});
+document.getElementById('roadLevel').addEventListener('input', setRoadLevel);
+document.getElementById('brightToggle').addEventListener('click', (e) => {
+  bright = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  e.currentTarget.setAttribute('aria-pressed', String(bright));
+  refresh();
+});
+
+/* ---- the diff this bench is arguing for ------------------------------- */
+function renderDiff(){
+  const p = preset;
+  const el = document.getElementById('diff');
+  if (p.id === 'now'){
+    el.innerHTML = `<span class="cm">// app/src/lib/sfx.ts — unchanged. This is what he called too quiet.</span>`;
+    return;
+  }
+  el.innerHTML =
+`<span class="cm">// app/src/lib/sfx.ts</span>
+<span class="del">- const MASTER_LEVEL = 0.6;</span>
+<span class="add">+ const MASTER_LEVEL = ${p.master.toFixed(2)};</span>
+<span class="add">+ /** Multiplier on every voice. The ticks scale slower — see KEY_LEVEL. */</span>
+<span class="add">+ const VOICE_LEVEL = ${p.voice.toFixed(2)};</span>
+<span class="add">+ const KEY_LEVEL = ${p.key.toFixed(2)};</span>
+
+<span class="cm">// in engine(), where the chain is built:</span>
+  const compressor = ctx.createDynamicsCompressor();
+<span class="add">+ // A LIMITER, not a compressor: catch a genuine pile-up, leave the</span>
+<span class="add">+ // normal case alone. The defaults (-24dB, 12:1) flattened everything.</span>
+<span class="add">+ compressor.threshold.value = ${p.comp.threshold};</span>
+<span class="add">+ compressor.ratio.value = ${p.comp.ratio};</span>
+<span class="add">+ compressor.knee.value = ${p.comp.knee};</span>
+<span class="add">+ compressor.attack.value = ${p.comp.attack};</span>
+<span class="add">+ compressor.release.value = ${p.comp.release};</span>
+<span class="add">+ const makeup = ctx.createGain();</span>
+<span class="add">+ makeup.gain.value = ${p.makeup.toFixed(2)};</span>
+<span class="del">- compressor.connect(ctx.destination);</span>
+<span class="add">+ compressor.connect(makeup);</span>
+<span class="add">+ makeup.connect(ctx.destination);</span>${bright ? `
+
+<span class="cm">// plus the cut-through re-voicing in VOICES: the Saved thud moves</span>
+<span class="cm">// 150→210Hz, its partials come up, the ticks move 1900→2600Hz.</span>` : ''}`;
+}
+
+refresh();
+</script>

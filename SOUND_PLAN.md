@@ -104,11 +104,41 @@ Do not read the whole codebase. Each phase names what to read.
 build. What remains is not a phase: **five device checks in the car**, written into the PR body as
 merge gates, that only the driver can answer.
 
-**Last updated:** 2026-08-05 (Phase 6 complete: one commit of 16 files on `feat/sound-effects`,
-PR #33 open against `main`, CI green. The plan is closed.)
+**Follow-up, 2026-08-06 — the loudness pass.** Device check 3 came back **failed**: at 40mph with
+the radio on, the sounds were not there. Fixed on `feat/louder-sounds` against the bench at
+`docs/sound-louder-mockup.html`, which renders these voices offline and measures them. See the
+note at the top of the Hand-off Notes.
+
+**Last updated:** 2026-08-06 (the loudness pass, on top of a closed plan.)
 
 ### Hand-off Notes
 _(Each session appends its notes here on completion, newest at the top.)_
+
+#### Follow-up — the loudness pass (2026-08-06)
+
+**The diagnosis was wrong until it was measured.** `MASTER_LEVEL` looked like the knob; it was not.
+0.6 → 1.0 is +4.4dB and 1.0 is the ceiling. The real gag was that `engine()` called
+`ctx.createDynamicsCompressor()` **bare**, so it ran the Web Audio defaults — threshold -24dB,
+ratio 12:1 — squashing every peak of every sound all the time. Rendered offline, the shipped Saved
+peaked at **-15.3 dBFS** and the tick at -44.7. That is the whole bug.
+
+**Three levers, not one.** Master to 1.0; the compressor retuned as a limiter (-4dB, 3:1) with
+`MAKEUP_LEVEL` 1.8 after it; and a re-voicing that moves energy **up** the spectrum, because a car
+cabin masks low frequencies and barely touches 2kHz — the Saved thud 150→210Hz, the ticks
+1900→2600Hz, Failed's lead voice a sawtooth with an octave above it. The re-voicing costs nothing
+on a meter and is most of what he actually gains.
+
+**The chosen rung clipped, so it grew a ceiling.** He picked the loudest rung on the bench; measured,
+its Saved peaked at **+2.3 dBFS**, i.e. hard-clipping against the destination. A limiter with a real
+attack always lets the first millisecond of a transient through, so the fix is not a smaller number
+but a last node: `ceiling()`, a `tanh` waveshaper that is unity-gain for everything quiet and rolls
+off the last few dB. Level kept, clipping impossible. Measured on the shipped code end-to-end
+(esbuild the module, drive it from an `OfflineAudioContext` in Chrome): every voice now peaks under
+-1.6 dBFS, with RMS up **~15dB** on Saved and Deleted, ~12dB on Failed, ~9dB on the two key sounds.
+
+**The ticks scale separately and must stay that way.** `KEY_LEVEL` (1.6) is deliberately far below
+`VOICE_LEVEL` (2.8): four ticks fire per fare, and matching them to Saved makes typing an amount
+drown out the confirmation at the end of it. `sfx.test.ts` now holds that ordering.
 
 #### Phase 6 — commit and PR
 
