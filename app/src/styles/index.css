@@ -1044,6 +1044,19 @@
     grid-template-columns: repeat(7, 1fr);
     gap: 5px;
   }
+  /* The month level adds the week rail as an eighth gutter column. The two
+     tokens are the whole fit, kept together so the rail can be tuned in one
+     place: at a 375px viewport the frame's 18px side padding leaves 339px, so
+     the day cells get (339 - 36 - 7 x 3) / 7 = 40.3px each, which is the floor
+     they must not go under. The column gap tightens from 5px to 3px to buy the
+     rail its width; the row gap stays at 5px, so the grid's rhythm down the
+     screen is unchanged. */
+  .cal-grid.railed {
+    --cal-rail-w: 36px;
+    --cal-rail-gap: 3px;
+    grid-template-columns: repeat(7, 1fr) var(--cal-rail-w);
+    column-gap: var(--cal-rail-gap);
+  }
   .cal-dow {
     font-size: 9.5px;
     font-weight: 800;
@@ -1051,6 +1064,13 @@
     color: var(--color-muted);
     text-align: center;
     padding-bottom: 2px;
+  }
+  /* the rail's own header, quieter than the weekday letters: it labels a
+     gutter, it is not one of the seven columns */
+  .cal-dow.rail {
+    font-size: 8.5px;
+    letter-spacing: 0.05em;
+    color: color-mix(in srgb, var(--color-muted) 80%, transparent);
   }
   /* Day cells — exactly four states: worked = heat bin b1–b5, past day off =
      dashed outline, future = faint outline (disabled); today's amber ring
@@ -1117,6 +1137,176 @@
     box-shadow:
       0 0 0 2px var(--color-panel),
       0 0 0 3.5px var(--color-amber);
+  }
+  /* The neighbouring month's days, carried by a true Mon-to-Sun row. They wear
+     their own shade or dash so the row reads as a whole week, but faded well
+     back: the month on screen is still the subject. Inert, and `aria-hidden`
+     in the markup, so they cost the grid no tab stop and no announcement. */
+  .cal-cell.spill {
+    opacity: 0.3;
+    cursor: default;
+  }
+
+  /* The week rail: a total per row in the gutter, text with no tile chrome of
+     its own so it takes the least width it can from the day cells. Right
+     aligned, because the figures are what the eye runs down. */
+  .cal-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 1px;
+    border: 0;
+    border-radius: 7px;
+    padding: 0 0 0 3px;
+    background: transparent;
+    font-family: inherit;
+    cursor: pointer;
+    transition:
+      background var(--duration-fast) var(--ease-standard),
+      transform var(--duration-fast) var(--ease-standard);
+  }
+  .cal-rail:active {
+    transform: scale(0.94);
+    background: var(--color-panel-2);
+  }
+  .cal-rail-amt {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    color: var(--color-ink);
+  }
+  .cal-rail-date {
+    font-size: 7.5px;
+    font-weight: 750;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    color: var(--color-muted);
+  }
+  /* a week he did not work: the em dash sits back, like the empty mini month */
+  .cal-rail.empty .cal-rail-amt {
+    font-weight: 700;
+    color: color-mix(in srgb, var(--color-muted) 70%, transparent);
+  }
+
+  /* The week level: the week's seven days as rows — weekday and date, a bar,
+     the day's takings — then the comparison with the driver's usual week. The
+     bars run against the personal p90 (`--color-heat-4`, the shade the grid
+     gives a strong day, with `--color-heat-5` for one above it), never against
+     the week's own peak, so a full track means the same thing in every week
+     and the level agrees with the month grid it came from. */
+  .cal-week {
+    display: flex;
+    flex-direction: column;
+  }
+  .cal-wdays {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .cal-wday {
+    display: grid;
+    grid-template-columns: 46px 1fr 68px;
+    align-items: center;
+    gap: 9px;
+    border: 0;
+    padding: 3px 2px;
+    border-radius: 9px;
+    background: transparent;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      transform var(--duration-fast) var(--ease-standard),
+      background var(--duration-fast) var(--ease-standard);
+  }
+  .cal-wday:active:not(:disabled) {
+    transform: scale(0.98);
+    background: var(--color-panel-2);
+  }
+  .cal-wday-name {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: var(--color-ink-2);
+  }
+  .cal-wday-name span {
+    display: block;
+    font-size: 9px;
+    font-weight: 650;
+    letter-spacing: 0;
+    color: var(--color-muted);
+  }
+  .cal-wday-track {
+    display: block;
+    height: 14px;
+    border-radius: 100px;
+    background: var(--color-panel-2);
+    overflow: hidden;
+  }
+  .cal-wday-bar {
+    display: block;
+    height: 100%;
+    border-radius: 100px;
+    background: var(--color-heat-4);
+  }
+  /* a day above his p90: the grid's hottest shade, so his best days stand out
+     of the week exactly as they stand out of the month */
+  .cal-wday-bar.hot {
+    background: var(--color-heat-5);
+  }
+  .cal-wday-amt {
+    font-size: 12.5px;
+    font-weight: 800;
+    text-align: right;
+    color: var(--color-ink);
+  }
+  /* a day off: the empty dashed track of the grid's own off cell */
+  .cal-wday.off .cal-wday-track {
+    background: transparent;
+    border: 1px dashed color-mix(in srgb, var(--color-line) 80%, var(--color-muted));
+  }
+  .cal-wday.off .cal-wday-amt {
+    font-weight: 700;
+    color: var(--color-muted);
+  }
+  .cal-wday.future {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .cal-wday.today .cal-wday-name {
+    color: var(--color-amber);
+  }
+  /* The week against his usual one, when there is enough history to say. Green
+     where the week came out ahead; otherwise the quiet panel, because a week
+     below the median is the ordinary case, not a warning. */
+  .cal-wcompare {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin: 14px 0 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--color-panel-2);
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--color-ink-2);
+  }
+  .cal-wcompare b {
+    font-weight: 800;
+    color: var(--color-ink);
+  }
+  .cal-wcompare-ic {
+    flex: 0 0 auto;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .cal-wcompare.good {
+    background: color-mix(in srgb, var(--color-green) 10%, transparent);
+  }
+  .cal-wcompare.good b {
+    color: var(--color-green);
   }
 
   /* The year level: twelve mini heatmap months in a 3×4 grid. Each mini is one
