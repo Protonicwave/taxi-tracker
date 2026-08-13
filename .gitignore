@@ -1,3 +1,9 @@
+# Personal data — never commit
+# The driver's real earnings history. Used locally by the migration scripts
+# and by nothing else.
+daily_logs.csv
+daily_log.csv
+
 # Secrets — never commit
 **/serviceAccountKey.json
 .env
