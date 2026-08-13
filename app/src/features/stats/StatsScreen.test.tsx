@@ -173,6 +173,280 @@ describe('StatsCalendar — month level', () => {
   });
 });
 
+/** The rail's rows, in grid order, named by the Monday each one opens. */
+function railWeeks() {
+  return screen
+    .getAllByRole('button', { name: /^Open week of / })
+    .map((button) => button.getAttribute('aria-label'));
+}
+
+describe('StatsCalendar — the week rail', () => {
+  it('totals each true Monday-to-Sunday week beside its row', () => {
+    renderCalendar();
+
+    // July 2026 starts on a Wednesday, so the grid's first row is the week of
+    // 29 June. Every row carries a rail cell except the last, which is
+    // entirely still to come.
+    expect(railWeeks()).toEqual([
+      'Open week of 29 June',
+      'Open week of 6 July',
+      'Open week of 13 July',
+      'Open week of 20 July',
+    ]);
+
+    // £10 + £20 + £30 + £100 across 6–10 July, and today's £50 in its own week.
+    expect(screen.getByRole('button', { name: 'Open week of 6 July' })).toHaveTextContent('£160');
+    expect(screen.getByRole('button', { name: 'Open week of 20 July' })).toHaveTextContent('£50');
+
+    // A week he did not work reads as an em dash; the legacy zero row and the
+    // fuel expense leave the week of 29 June just as empty.
+    expect(screen.getByRole('button', { name: 'Open week of 13 July' })).toHaveTextContent('—');
+    expect(screen.getByRole('button', { name: 'Open week of 29 June' })).toHaveTextContent('—');
+  });
+
+  it('draws the neighbouring month’s days faded, and inert', () => {
+    const { container } = renderCalendar();
+
+    // 29 and 30 June lead the grid, 1 and 2 August close it.
+    const spill = container.querySelectorAll('.cal-cell.spill');
+    expect(spill).toHaveLength(4);
+    for (const cell of spill) {
+      expect(cell.tagName).toBe('SPAN');
+      expect(cell).toHaveAttribute('aria-hidden', 'true');
+    }
+
+    // 30 June is a past day off, so it carries the dash, but nothing names it:
+    // the grid's tab order is still July's own days.
+    expect(spill[1]).toHaveClass('off');
+    expect(screen.queryByRole('button', { name: 'Open 30 June' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open 1 August' })).toBeNull();
+  });
+
+  it('reads right when the month opens on a Monday and when it opens on a Sunday', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    // June 2026 begins on a Monday: no leading spill, and its last row is the
+    // same week of 29 June that July's grid also shows. Week totals do not sum
+    // to a month, and that is the point.
+    await user.click(screen.getByRole('button', { name: 'Previous month' }));
+    expect(railWeeks()).toEqual([
+      'Open week of 1 June',
+      'Open week of 8 June',
+      'Open week of 15 June',
+      'Open week of 22 June',
+      'Open week of 29 June',
+    ]);
+
+    // March 2026 begins on a Sunday, so its first row is six days of February.
+    for (let step = 0; step < 3; step += 1) {
+      await user.click(screen.getByRole('button', { name: 'Previous month' }));
+    }
+    expect(railWeeks()).toEqual([
+      'Open week of 23 February',
+      'Open week of 2 March',
+      'Open week of 9 March',
+      'Open week of 16 March',
+      'Open week of 23 March',
+      'Open week of 30 March',
+    ]);
+  });
+
+  it('holds up in a month before any fares exist', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    // Reachable only from the year level: the steppers clamp at December 2025.
+    await user.click(screen.getByRole('button', { name: '2026' }));
+    await user.click(screen.getByRole('button', { name: 'Previous year' }));
+    await user.click(screen.getByRole('button', { name: 'Open March 2025' }));
+
+    const weeks = screen.getAllByRole('button', { name: /^Open week of / });
+    expect(weeks).toHaveLength(6);
+    for (const week of weeks) expect(week).toHaveTextContent('—');
+  });
+
+  it('carries the leap day, and stays calm with no fares at all', () => {
+    render(<StatsCalendar transactions={[]} today="2024-02-20" />);
+
+    // February 2024 begins on a Thursday and runs to the 29th, so the grid is
+    // five rows and only the last, from 26 February, is wholly in the future.
+    expect(railWeeks()).toEqual([
+      'Open week of 29 January',
+      'Open week of 5 February',
+      'Open week of 12 February',
+      'Open week of 19 February',
+    ]);
+    // The leap day is there, and reads as future like the rest of the month.
+    expect(screen.getByRole('button', { name: 'Open 29 February' })).toHaveClass('future');
+  });
+});
+
+describe('StatsCalendar — week level', () => {
+  /** Open the month grid's rail cell for a week, by the Monday it names. */
+  async function openWeek(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(screen.getByRole('button', { name: `Open week of ${name}` }));
+  }
+
+  it('carries the week’s figures under the shared hero, and its own crumbs', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+    await openWeek(user, '6 July');
+
+    // £10 + £20 + £30 + £100 over four of the week's days.
+    expect(screen.getByText('£160.00')).toBeInTheDocument();
+    expect(screen.getByText('4 days worked')).toBeInTheDocument();
+    expect(screen.getByText('£40 a day')).toBeInTheDocument();
+
+    const nav = screen.getByRole('navigation', { name: 'Calendar zoom' });
+    expect(within(nav).getByRole('button', { name: '2026' })).toBeEnabled();
+    expect(within(nav).getByRole('button', { name: 'July' })).toBeEnabled();
+    expect(within(nav).getByRole('button', { name: '6 to 12 Jul' })).toBeDisabled();
+
+    // Seven rows, Monday first: worked days carry their takings, past days off
+    // say so, and both open the day level.
+    expect(screen.getByRole('button', { name: 'Open Monday 6 July, £10.00' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Open Friday 10 July, £100.00' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Open Thursday 9 July, day off' })).toBeEnabled();
+    expect(screen.getAllByRole('button', { name: /^Open \w+day \d+ July, / })).toHaveLength(7);
+  });
+
+  it('climbs to the month holding the week’s Sunday when it straddles one', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+    await openWeek(user, '29 June');
+
+    // 29 June to 5 July: the month crumb names July, the month the row was
+    // tapped in, and going up lands back there rather than in June.
+    const nav = screen.getByRole('navigation', { name: 'Calendar zoom' });
+    expect(within(nav).getByRole('button', { name: '29 Jun to 5 Jul' })).toBeDisabled();
+    await user.click(within(nav).getByRole('button', { name: 'July' }));
+    expect(screen.getByText('5 days worked')).toBeInTheDocument();
+  });
+
+  it('steps a week at a time across month and year boundaries, clamped both ends', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    // The week containing today is the forward clamp.
+    await openWeek(user, '20 July');
+    expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
+
+    // Back over the month boundary: 20 July, 13 July, 6 July, 29 June.
+    for (let step = 0; step < 3; step += 1) {
+      await user.click(screen.getByRole('button', { name: 'Previous week' }));
+    }
+    const nav = screen.getByRole('navigation', { name: 'Calendar zoom' });
+    expect(within(nav).getByRole('button', { name: '29 Jun to 5 Jul' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next week' })).toBeEnabled();
+
+    // The week of the first fare (1 December 2025) is the backward clamp, and
+    // stepping out of it forward crosses the year.
+    const monthNav = screen.getByRole('navigation', { name: 'Calendar zoom' });
+    await user.click(within(monthNav).getByRole('button', { name: 'July' }));
+    for (let step = 0; step < 7; step += 1) {
+      await user.click(screen.getByRole('button', { name: 'Previous month' }));
+    }
+    await openWeek(user, '1 December');
+    expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
+    // The £80 of 5 December, in the hero and again in its own row.
+    expect(screen.getAllByText('£80.00')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Open Friday 5 December, £80.00' })).toBeEnabled();
+  });
+
+  it('shows only the days that have happened in the week he is in', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+    await openWeek(user, '20 July');
+
+    // Today is Wednesday 22 July, so Thursday on is still to come: named, but
+    // inert, and carrying no figure.
+    const ahead = screen.getByRole('button', { name: 'Thursday 23 July, still to come' });
+    expect(ahead).toBeDisabled();
+    expect(ahead).toHaveTextContent('—');
+    expect(screen.getAllByRole('button', { name: /still to come$/ })).toHaveLength(4);
+    expect(screen.getByRole('button', { name: 'Open Wednesday 22 July, £50.00' })).toHaveClass(
+      'today',
+    );
+  });
+
+  it('opens a day from a row, and the week crumb is not in the day’s trail', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+    await openWeek(user, '6 July');
+    await user.click(screen.getByRole('button', { name: 'Open Friday 10 July, £100.00' }));
+
+    // The trail names where you are, not the path you took: three crumbs.
+    const nav = screen.getByRole('navigation', { name: 'Calendar zoom' });
+    expect(within(nav).getAllByRole('button')).toHaveLength(3);
+    expect(
+      within(nav).getByRole('button', { name: formatWeekdayDay(parseISODate('2026-07-10')) }),
+    ).toBeDisabled();
+    expect(screen.getByText('1 trip')).toBeInTheDocument();
+  });
+
+  it('stays calm on a week he did not work, and withholds a thin comparison', async () => {
+    const user = userEvent.setup();
+    const { container } = renderCalendar();
+    await openWeek(user, '13 July');
+
+    expect(screen.getByText('£0.00')).toBeInTheDocument();
+    expect(screen.getByText('0 days worked')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /, day off$/ })).toHaveLength(7);
+
+    // Six worked days in all is nowhere near four prior worked weeks, so the
+    // benchmark is withheld rather than drawn from the sample it has.
+    expect(container.querySelector('.cal-wcompare')).toBeNull();
+  });
+});
+
+/**
+ * The usual-week benchmark, wired into the level. One worked day per week for
+ * eight weeks, so the weeks' totals are exactly the fares: £100, £200, £300,
+ * £400 and £500 through June, then £450, £200 and £120 through July. The
+ * nearest-rank median of everything before a July week is therefore £300,
+ * which the three cases below read against.
+ */
+describe('StatsCalendar — the usual week', () => {
+  const WEEKS_FIXTURE: readonly Transaction[] = [
+    fare('w1', '2026-06-01', 100),
+    fare('w2', '2026-06-08', 200),
+    fare('w3', '2026-06-15', 300),
+    fare('w4', '2026-06-22', 400),
+    fare('w5', '2026-06-29', 500),
+    fare('w6', '2026-07-06', 450),
+    fare('w7', '2026-07-13', 200),
+    fare('w8', '2026-07-20', 120),
+  ];
+
+  /** Land on the week level for a Monday, and hand back the comparison line. */
+  async function comparisonFor(name: string): Promise<Element | null> {
+    const user = userEvent.setup();
+    const { container } = render(<StatsCalendar transactions={WEEKS_FIXTURE} today={TODAY} />);
+    await user.click(screen.getByRole('button', { name: `Open week of ${name}` }));
+    return container.querySelector('.cal-wcompare');
+  }
+
+  it('says how far above the usual week a finished week landed', async () => {
+    const line = await comparisonFor('6 July');
+    expect(line).toHaveTextContent('£150 above your usual week (£300 over the last 5).');
+    expect(line).toHaveClass('good');
+  });
+
+  it('says how far below, without dressing it as a warning', async () => {
+    const line = await comparisonFor('13 July');
+    expect(line).toHaveTextContent('£100 below your usual week (£300 over the last 6).');
+    expect(line).not.toHaveClass('good');
+  });
+
+  it('reads the week still running as progress, not as a shortfall', async () => {
+    // Today is Wednesday: three days in, a comparison with a whole week would
+    // read as bad news every Monday.
+    const line = await comparisonFor('20 July');
+    expect(line).toHaveTextContent('Week still running — £120 of a usual £300.');
+  });
+});
+
 describe('StatsCalendar — year level', () => {
   it('opens from the year crumb with the year hero and twelve minis', async () => {
     const user = userEvent.setup();
@@ -480,6 +754,18 @@ describe('StatsCalendar — the payment split strip', () => {
     expect(screen.queryByText(/recorded from/)).toBeNull();
   });
 
+  it('re-targets to the week, which is only another date range', async () => {
+    const user = userEvent.setup();
+    renderSplit();
+
+    // The week of 20 July holds one worked day, all of it recorded: £30 cash
+    // of £40, so the strip answers for the week rather than for July.
+    await user.click(screen.getByRole('button', { name: 'Open week of 20 July' }));
+    expect(
+      screen.getByRole('button', { name: 'How it was paid: 75% cash, 25% card' }),
+    ).toBeInTheDocument();
+  });
+
   it('re-targets in place at the year and day levels', async () => {
     const user = userEvent.setup();
     const { container } = renderSplit();
@@ -580,9 +866,7 @@ describe('StatsScreen', () => {
     expect(screen.queryByText('Earnings overview')).toBeNull();
     // The calendar lands on the real current month — its crumb sits current.
     const nav = screen.getByRole('navigation', { name: 'Calendar zoom' });
-    expect(
-      within(nav).getByRole('button', { name: formatMonthLong(new Date()) }),
-    ).toBeDisabled();
+    expect(within(nav).getByRole('button', { name: formatMonthLong(new Date()) })).toBeDisabled();
     expect(
       within(nav).getByRole('button', { name: String(new Date().getFullYear()) }),
     ).toBeEnabled();

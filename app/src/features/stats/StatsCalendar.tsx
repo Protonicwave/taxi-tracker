@@ -14,8 +14,10 @@ import {
   toISODate,
 } from '@/lib/date';
 import { useCountUp } from '@/ui/useCountUp';
+import { MonthGrid } from './MonthGrid';
 import { PaymentSheet } from './PaymentSheet';
 import { PaymentSplitStrip } from './PaymentSplitStrip';
+import { WeekBody } from './WeekBody';
 import {
   computeCalendar,
   summariseDay,
@@ -24,10 +26,17 @@ import {
   summariseYear,
   type CalendarData,
   type CalendarDaySummary,
-  type CalendarMonthSummary,
   type CalendarYearMonth,
   type CalendarYearSummary,
 } from './calendarSelection';
+import {
+  computeWeekBounds,
+  computeWeekIndex,
+  summariseMonthWeeks,
+  summariseUsualWeek,
+  summariseWeek,
+  type CalendarWeekIndex,
+} from './weekSelection';
 
 /**
  * The Stats tab's body: one zoomable calendar under one shared hero block
@@ -35,30 +44,32 @@ import {
  * flanking it, the supporting line beneath), identical at every zoom level
  * so zooming never rearranges the screen. The month level is the landing
  * view — the hero above a full grid of the driver's days, each shaded at his
- * own quartile bins. Steppers flick sideways through months (across year
- * boundaries, clamped first-fare → today) and the breadcrumb zooms up. The
- * year crumb swaps the grid for twelve mini heatmap months, the hero's ‹ ›
- * flicking years clamped to years with data. A day tap lands on the day
- * level: the hero carries the day's takings and trips count, then the
- * category split when both kinds of fare are present and the day's fares as
- * read-only cards. Between the hero and the body sits the payment split strip,
- * rendered once and re-targeted at each level's own date range, so it never
- * mounts and unmounts as the driver zooms; tapping it, where it is an answer,
- * opens the "How it was paid" sheet over the level. Everything else renders inside the
- * stage, which fills the
- * height the Stats frame leaves between hero and tab bar — so a tap never
- * changes the screen's shape, and only the day level's fare list ever
- * scrolls, inside itself.
+ * own quartile bins, with a rail of Monday-to-Sunday week takings down its
+ * right-hand gutter (see `MonthGrid`). Steppers flick sideways through months
+ * (across year boundaries, clamped first-fare → today) and the breadcrumb
+ * zooms up. The year crumb swaps the grid for twelve mini heatmap months, the
+ * hero's ‹ › flicking years clamped to years with data. A rail total drops
+ * into the week level, which sits between month and day: the same hero over
+ * the week's seven days as rows, and how the week compares with the driver's
+ * usual one (see `WeekBody`). A day tap lands on the day level: the hero
+ * carries the day's takings and trips count, then the category split when both
+ * kinds of fare are present and the day's fares as read-only cards. Between
+ * the hero and the body sits the payment split strip, rendered once and
+ * re-targeted at each level's own date range, so it never mounts and unmounts
+ * as the driver zooms; tapping it, where it is an answer, opens the "How it
+ * was paid" sheet over the level. Everything else renders inside the stage,
+ * which fills the height the Stats frame leaves between hero and tab bar — so
+ * a tap never changes the screen's shape, and only the day level's fare list
+ * ever scrolls, inside itself.
  */
 
 /** Which zoom level is showing, and where in time it sits. */
 type CalendarView =
   | { readonly level: 'year'; readonly year: number }
   | { readonly level: 'month'; readonly year: number; readonly month: number }
+  /** Keyed by the week's Monday, `YYYY-MM-DD` — the week itself is derived. */
+  | { readonly level: 'week'; readonly weekStart: string }
   | { readonly level: 'day'; readonly date: string };
-
-/** Monday-first column headers, matching the selectors' week shape. */
-const WEEKDAY_HEADERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /** The calendar day `delta` days away, crossing month and year boundaries. */
 function shiftDay(date: string, delta: number): string {
@@ -73,6 +84,21 @@ function monthEnd(year: number, month: number): string {
   return `${String(year)}-${String(month).padStart(2, '0')}-${String(last).padStart(2, '0')}`;
 }
 
+/**
+ * A week said in one crumb's worth of type: `20 to 26 Jul`, or `29 Jun to 5
+ * Jul` where it straddles a month. The month is named once when both ends
+ * share it, which is six weeks in seven and the shorter label.
+ */
+function formatWeekRange(weekStart: string, weekEnd: string): string {
+  const from = parseISODate(weekStart);
+  const to = parseISODate(weekEnd);
+  const lead =
+    weekStart.slice(0, 7) === weekEnd.slice(0, 7)
+      ? String(from.getDate())
+      : `${String(from.getDate())} ${formatMonthShort(from)}`;
+  return `${lead} to ${String(to.getDate())} ${formatMonthShort(to)}`;
+}
+
 export function StatsCalendar({
   transactions,
   today,
@@ -82,6 +108,11 @@ export function StatsCalendar({
   today: string;
 }) {
   const calendar = useMemo(() => computeCalendar(transactions, today), [transactions, today]);
+
+  // The week totals behind the month grid's rail. Memoised beside the calendar
+  // it derives from, not folded into it: `computeCalendar`'s pass runs on every
+  // Firestore snapshot, and this one walks worked days rather than fares.
+  const weekIndex = useMemo(() => computeWeekIndex(calendar), [calendar]);
 
   // Stats lands on the month containing today — the driver's daily question is
   // about now, with the breadcrumb offering the year. To land on the year level
@@ -96,8 +127,8 @@ export function StatsCalendar({
   // together from the view, so the one hero element and the one strip below
   // re-target in place as zooms and flicks change what they show.
   const { hero, range, label, body } = useMemo(
-    () => buildLevel(calendar, view, setView),
-    [calendar, view],
+    () => buildLevel(calendar, weekIndex, view, setView),
+    [calendar, weekIndex, view],
   );
 
   // Memoised beside `computeCalendar`: cheap (it walks worked days, not fares)
@@ -165,6 +196,7 @@ interface LevelContent {
  */
 function buildLevel(
   calendar: CalendarData,
+  weekIndex: CalendarWeekIndex,
   view: CalendarView,
   setView: (view: CalendarView) => void,
 ): LevelContent {
@@ -177,10 +209,7 @@ function buildLevel(
         crumbs: [{ label: String(view.year) }],
         total: summary.total,
         sub: (
-          <HeroSubLine
-            daysWorked={summary.daysWorked}
-            avgPerWorkedDay={summary.avgPerWorkedDay}
-          />
+          <HeroSubLine daysWorked={summary.daysWorked} avgPerWorkedDay={summary.avgPerWorkedDay} />
         ),
         prev: {
           label: 'Previous year',
@@ -219,7 +248,7 @@ function buildLevel(
       setView({
         level: 'month',
         year: Math.floor(index / 12),
-        month: ((index % 12) + 12) % 12 + 1,
+        month: (((index % 12) + 12) % 12) + 1,
       });
     };
     return {
@@ -235,10 +264,7 @@ function buildLevel(
         ],
         total: summary.total,
         sub: (
-          <HeroSubLine
-            daysWorked={summary.daysWorked}
-            avgPerWorkedDay={summary.avgPerWorkedDay}
-          />
+          <HeroSubLine daysWorked={summary.daysWorked} avgPerWorkedDay={summary.avgPerWorkedDay} />
         ),
         prev: {
           label: 'Previous month',
@@ -258,9 +284,75 @@ function buildLevel(
       range: { from: `${summary.key}-01`, to: monthEnd(view.year, view.month) },
       label: formatMonthYear(parseISODate(`${summary.key}-01`)),
       body: (
-        <MonthBody
-          summary={summary}
+        <MonthGrid
+          rows={summariseMonthWeeks(calendar, weekIndex, view.year, view.month)}
           monthName={monthName}
+          onOpenDay={(date) => {
+            setView({ level: 'day', date });
+          }}
+          onOpenWeek={(weekStart) => {
+            setView({ level: 'week', weekStart });
+          }}
+        />
+      ),
+    };
+  }
+
+  if (view.level === 'week') {
+    const summary = summariseWeek(calendar, view.weekStart);
+    const weekBounds = computeWeekBounds(calendar);
+    const range = formatWeekRange(summary.weekStart, summary.weekEnd);
+    // The crumbs climb from the week's Sunday, not its Monday: a week
+    // straddling a month belongs to both, and going up should land on the
+    // month the driver just came down from, which is the one holding the row
+    // he tapped.
+    const sunday = parseISODate(summary.weekEnd);
+    const year = sunday.getFullYear();
+    const month = sunday.getMonth() + 1;
+    return {
+      hero: {
+        crumbs: [
+          {
+            label: String(year),
+            go: () => {
+              setView({ level: 'year', year });
+            },
+          },
+          {
+            label: formatMonthLong(sunday),
+            go: () => {
+              setView({ level: 'month', year, month });
+            },
+          },
+          { label: range },
+        ],
+        total: summary.total,
+        sub: (
+          <HeroSubLine daysWorked={summary.daysWorked} avgPerWorkedDay={summary.avgPerWorkedDay} />
+        ),
+        prev: {
+          label: 'Previous week',
+          disabled: !weekBounds.hasData || summary.weekStart <= weekBounds.earliestWeek,
+          onStep: () => {
+            setView({ level: 'week', weekStart: shiftDay(summary.weekStart, -7) });
+          },
+        },
+        next: {
+          label: 'Next week',
+          disabled: summary.weekStart >= weekBounds.currentWeek,
+          onStep: () => {
+            setView({ level: 'week', weekStart: shiftDay(summary.weekStart, 7) });
+          },
+        },
+      },
+      range: { from: summary.weekStart, to: summary.weekEnd },
+      label: range,
+      body: (
+        <WeekBody
+          summary={summary}
+          scale={calendar.benchmarks.quartiles?.p90 ?? 0}
+          usual={summariseUsualWeek(weekIndex, summary.weekStart)}
+          today={calendar.today}
           onOpenDay={(date) => {
             setView({ level: 'day', date });
           }}
@@ -522,53 +614,6 @@ function MiniMonth({ month, onOpen }: { month: CalendarYearMonth; onOpen: () => 
         {month.total > 0 ? formatGBPWhole(month.total) : '—'}
       </span>
     </button>
-  );
-}
-
-/** The month level's body: the untouched day grid inside the stage. */
-function MonthBody({
-  summary,
-  monthName,
-  onOpenDay,
-}: {
-  summary: CalendarMonthSummary;
-  /** The month's long name, for the day cells' accessible labels. */
-  monthName: string;
-  onOpenDay: (date: string) => void;
-}) {
-  return (
-    <div className="cal-stage">
-      <div className="cal-grid">
-        {WEEKDAY_HEADERS.map((letter, index) => (
-          <span key={`dow-${String(index)}`} className="cal-dow" aria-hidden="true">
-            {letter}
-          </span>
-        ))}
-        {Array.from({ length: summary.leadingBlanks }, (_, index) => (
-          <span key={`blank-${String(index)}`} aria-hidden="true" />
-        ))}
-        {summary.cells.map((cell) => (
-          <button
-            key={cell.date}
-            type="button"
-            className={cn(
-              'cal-cell',
-              cell.bin !== null && `b${String(cell.bin)}`,
-              cell.state === 'off' && 'off',
-              cell.state === 'future' && 'future',
-              cell.isToday && 'today',
-            )}
-            disabled={cell.state === 'future'}
-            aria-label={`Open ${String(cell.day)} ${monthName}`}
-            onClick={() => {
-              onOpenDay(cell.date);
-            }}
-          >
-            {cell.day}
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 
