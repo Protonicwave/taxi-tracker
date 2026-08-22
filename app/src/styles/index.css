@@ -2562,6 +2562,71 @@
     box-shadow: 0 8px 20px -8px rgba(30, 154, 96, 0.6);
   }
 
+  /* ---- split Add row: one half per payment method ---- */
+  /* The console is a no-scroll screen with no spare vertical budget, so the two
+     halves have to occupy exactly the row the single Add button occupied: its
+     17px padding twice, plus one 17px line at the root line height. The stacked
+     kicker and word sit inside that, they do not set it. */
+  .add-split-row {
+    position: relative;
+    display: flex;
+    gap: 8px;
+  }
+  .add-split-half {
+    display: flex;
+    flex: 1 1 0;
+    min-height: calc(17px * 2 + 17px * 1.5);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+  }
+  /* Names the action above the method, so a half reads as one thing to press
+     rather than two: a setting and a save. */
+  .add-split-kicker {
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    opacity: 0.62;
+  }
+  .add-split-word {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+  .add-split-icon {
+    font-size: 16px;
+  }
+  /* Covers the halves for the flash instead of replacing them; see the
+     component. Inherits its green from `.add-button-ok`. */
+  .add-split-ok {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: var(--radius-btn);
+    inset: 0;
+    font-size: 16px;
+    font-weight: 800;
+    animation: add-split-ok-in var(--duration-base) var(--ease-spring) both;
+  }
+  @keyframes add-split-ok-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
   /* ---- segmented control active pill ---- */
   .seg-active {
     background: var(--color-seg-active);
