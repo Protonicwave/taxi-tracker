@@ -2562,6 +2562,71 @@
     box-shadow: 0 8px 20px -8px rgba(30, 154, 96, 0.6);
   }
 
+  /* ---- split Add row: one half per payment method ---- */
+  /* The console is a no-scroll screen with no spare vertical budget, so the two
+     halves have to occupy exactly the row the single Add button occupied: its
+     17px padding twice, plus one 17px line at the root line height. The stacked
+     kicker and word sit inside that, they do not set it. */
+  .add-split-row {
+    position: relative;
+    display: flex;
+    gap: 8px;
+  }
+  .add-split-half {
+    display: flex;
+    flex: 1 1 0;
+    min-height: calc(17px * 2 + 17px * 1.5);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+  }
+  /* Names the action above the method, so a half reads as one thing to press
+     rather than two: a setting and a save. */
+  .add-split-kicker {
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    opacity: 0.62;
+  }
+  .add-split-word {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+  .add-split-icon {
+    font-size: 16px;
+  }
+  /* Covers the halves for the flash instead of replacing them; see the
+     component. Inherits its green from `.add-button-ok`. */
+  .add-split-ok {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: var(--radius-btn);
+    inset: 0;
+    font-size: 16px;
+    font-weight: 800;
+    animation: add-split-ok-in var(--duration-base) var(--ease-spring) both;
+  }
+  @keyframes add-split-ok-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
   /* ---- segmented control active pill ---- */
   .seg-active {
     background: var(--color-seg-active);
@@ -3027,55 +3092,6 @@
   .toast.is-visible {
     transform: translate(-50%, 0);
     opacity: 1;
-  }
-
-  /* ---- inline payment toggle on the console amount row (cash / card) ----
-     Two icon buttons on a recessed panel-2 track riding in the amount row's
-     right cell, with a live caption naming the current method. The selected
-     option lifts onto a panel pill outlined in its meaning-colour (--mc: cash
-     green, card neutral ink — set inline, deliberately not the category accent).
-     Zero added height — it sits in whitespace already on the amount row. */
-  .pay-zone {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-  }
-  .pay-seg {
-    display: inline-flex;
-    gap: 3px;
-    background: var(--color-panel-2);
-    border-radius: 100px;
-    padding: 3px;
-    box-shadow: inset 0 1px 2px rgba(30, 28, 20, 0.06);
-  }
-  .pay-seg-btn {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 30px;
-    border-radius: 100px;
-    font-size: 15px;
-    line-height: 1;
-    filter: grayscale(0.45) opacity(0.5);
-    transition:
-      background var(--duration-fast) var(--ease-standard),
-      box-shadow var(--duration-fast) var(--ease-standard),
-      filter var(--duration-fast) var(--ease-standard);
-  }
-  .pay-seg-btn[aria-pressed='true'] {
-    background: var(--color-panel);
-    box-shadow: var(--shadow-e1);
-    filter: none;
-    outline: 1.5px solid var(--mc);
-    outline-offset: -1.5px;
-  }
-  .pay-cap {
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--mc);
   }
 }
 

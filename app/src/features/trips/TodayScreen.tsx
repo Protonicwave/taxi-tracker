@@ -10,17 +10,15 @@ import { cn } from '@/lib/cn';
 import { formatDayMonth, formatWeekday, parseISODate } from '@/lib/date';
 import { playSound } from '@/lib/sfx';
 import { useShiftNow } from '@/lib/useShiftNow';
-import { Button } from '@/ui/Button';
 import { Keypad, type KeypadKey } from '@/ui/Keypad';
 import { Meter } from '@/ui/Meter';
 import { Segmented } from '@/ui/Segmented';
 import { useShowToast } from '@/ui/toast-context';
+import { AddTripActions } from './AddTripActions';
 import { AmountDisplay } from './AmountDisplay';
 import { AmountRule } from './AmountRule';
 import { amountToInput, applyKey, parseAmount } from './amount';
 import { CATEGORY_OPTIONS } from './categoryOptions';
-import { readLastMethod, writeLastMethod } from './lastMethod';
-import { PaymentToggle } from './PaymentToggle';
 import { QuickFares } from './QuickFares';
 import { SyncIndicator } from './SyncIndicator';
 import { selectTodayEntries } from './todaySelection';
@@ -67,10 +65,6 @@ export function TodayScreen() {
 
   const [category, setCategory] = useState<FareCategory>('standard_fare');
   const [amount, setAmount] = useState('');
-  // The payment method is sticky: it opens on the last method used and is
-  // written back on every change, so a normal day needs no taps. Add clears
-  // the amount but never the method.
-  const [method, setMethodState] = useState<PaymentMethod>(readLastMethod);
   // The rack focus is about everything the pressed key is *not*: the other keys
   // and the quick fares, which are a sibling of the keypad rather than a child
   // of it. So the flag lives on the tray they share, and this screen owns it,
@@ -95,7 +89,10 @@ export function TodayScreen() {
   // The day's trip list lives behind the hero, in a bottom sheet.
   const [tripsOpen, setTripsOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [justAdded, setJustAdded] = useState(false);
+  // The method just saved, which names the confirmation over the save row;
+  // null while idle. It is the flash, not a memory: nothing reads it back on
+  // the next fare, so the method never carries from one trip to the next.
+  const [savedMethod, setSavedMethod] = useState<PaymentMethod | null>(null);
   // The card whose amount is playing the just-saved flash, cleared one-shot.
   const [justSavedId, setJustSavedId] = useState<string | null>(null);
   const successTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -131,16 +128,12 @@ export function TodayScreen() {
     });
   };
 
-  // Set the method and remember it for next launch (sticky across relaunches).
-  const setMethod = (next: PaymentMethod) => {
-    setMethodState(next);
-    writeLastMethod(next);
-  };
-
-  const addTrip = () => {
+  // The method is an argument, never state: it comes off the half he pressed
+  // and goes straight into the write, so there is no default to get wrong and
+  // nothing to persist between fares.
+  const addTrip = (method: PaymentMethod) => {
     const value = parseAmount(amount);
     if (value === null) return;
-    // Clear only the amount; the method stays put so the next fare inherits it.
     setAmount('');
     persist(
       addFare({ date: shiftDay, amount: value, category, paymentMethod: method }),
@@ -153,10 +146,12 @@ export function TodayScreen() {
     // adds the failure sound on top; it cannot retract this one, just as it
     // cannot retract the toast.
     playSound('saved');
-    // Flash the button green with a tick at the point of action, then reset.
-    setJustAdded(true);
+    // Flash the save row green at the point of action, naming what landed, then
+    // reset. He is pulling away from a kerb, so he is told which method was
+    // recorded rather than left to trust the half he hit.
+    setSavedMethod(method);
     clearTimeout(successTimer.current);
-    successTimer.current = setTimeout(() => setJustAdded(false), 900);
+    successTimer.current = setTimeout(() => setSavedMethod(null), 900);
   };
 
   const saveEdit = (id: string, changes: FareChanges) => {
@@ -242,14 +237,9 @@ export function TodayScreen() {
           onChange={setCategory}
         />
 
-        {/* Three columns keep the amount optically centred while the sticky
-            method toggle rides in the right cell (zero added height). */}
-        <div className="mt-2.5 mb-1 grid grid-cols-[1fr_auto_1fr] items-center">
-          <AmountDisplay value={amount} className="col-start-2" />
-          <div className="col-start-3 justify-self-end">
-            <PaymentToggle value={method} onChange={setMethod} />
-          </div>
-        </div>
+        {/* Nothing rides beside the amount any more, so the row is simply the
+            readout, centred. */}
+        <AmountDisplay value={amount} className="mt-2.5 mb-1" />
         <AmountRule value={amount} category={category} />
 
         {/* The card-machine: digit grid and quick-fare column on one recessed tray. */}
@@ -267,13 +257,11 @@ export function TodayScreen() {
           />
         </div>
 
-        <Button
-          className={cn('mt-2.5', justAdded && 'add-button-ok')}
-          disabled={!canAdd && !justAdded}
-          onClick={addTrip}
-        >
-          {justAdded ? '✓ Added' : 'Add trip'}
-        </Button>
+        <AddTripActions
+          enabled={canAdd || savedMethod !== null}
+          onAdd={addTrip}
+          savedMethod={savedMethod}
+        />
       </section>
 
       {tripsOpen && (

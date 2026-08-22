@@ -109,6 +109,10 @@ type User = ReturnType<typeof userEvent.setup>;
 /** The tappable takings hero (its accessible name is its visible content). */
 const heroButton = () => screen.getByRole('button', { name: /today.s takings/i });
 
+/** The save half for a method; each half is one press that saves and records it. */
+const addHalf = (method: 'cash' | 'card' = 'cash') =>
+  screen.getByRole('button', { name: `Add trip, paid by ${method}` });
+
 /** Open the trips sheet from the hero and return its dialog. */
 async function openTrips(user: User) {
   await user.click(heroButton());
@@ -124,7 +128,6 @@ const tripsSheetGone = () =>
 /**
  * Node's experimental built-in localStorage shadows jsdom's here and resolves
  * to undefined, so provide a plain in-memory Storage (as the theme tests do).
- * A fresh store each test isolates the sticky payment method between them.
  */
 function stubLocalStorage() {
   const store = new Map<string, string>();
@@ -215,7 +218,7 @@ describe('TodayScreen', () => {
     // Card-machine entry: digits fill from the right as pennies, so 5 then 0 is £0.50.
     await user.click(screen.getByRole('button', { name: '5' }));
     await user.click(screen.getByRole('button', { name: '0' }));
-    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+    await user.click(addHalf());
 
     expect(addFareMock).toHaveBeenCalledWith({
       date: TODAY,
@@ -226,54 +229,76 @@ describe('TodayScreen', () => {
     expect(screen.getByText('Trip added')).toBeInTheDocument();
   });
 
-  it('defaults the payment toggle to cash and flips it to card', async () => {
+  it('saves with the method of the half pressed, and names it in the confirmation', async () => {
     const user = userEvent.setup();
     renderScreen();
 
-    const toggle = screen.getByRole('group', { name: 'Payment method' });
-    expect(within(toggle).getByRole('button', { name: 'Cash' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(within(toggle).getByRole('button', { name: 'Card' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-
-    await user.click(within(toggle).getByRole('button', { name: 'Card' }));
-    expect(within(toggle).getByRole('button', { name: 'Card' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(within(toggle).getByRole('button', { name: 'Cash' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-  });
-
-  it('adds a fare with the chosen method, keeps the method, and remembers it across a remount', async () => {
-    const user = userEvent.setup();
-    const { unmount } = renderScreen();
-
-    await user.click(screen.getByRole('button', { name: 'Card' }));
     await user.click(screen.getByRole('button', { name: '5' }));
     await user.click(screen.getByRole('button', { name: '0' }));
-    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+    await user.click(addHalf('card'));
 
-    // The selected method rides along on the write.
+    // The pressed half is the method: it travels straight into the write.
     expect(addFareMock).toHaveBeenCalledWith({
       date: TODAY,
       amount: 0.5,
       category: 'standard_fare',
       paymentMethod: 'card',
     });
-    // Add clears the amount but never the method — it stays on card.
-    expect(screen.getByRole('button', { name: 'Card' })).toHaveAttribute('aria-pressed', 'true');
+    // He is told what landed rather than left to trust the half he hit, and
+    // both halves stay mounted underneath the confirmation.
+    expect(screen.getByText(/Added/)).toHaveTextContent('card');
+    expect(addHalf('cash')).toBeInTheDocument();
+    expect(addHalf('card')).toBeInTheDocument();
+  });
 
-    // Sticky: a fresh mount opens on the remembered method.
+  it('carries no method between fares, and remembers none across a remount', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderScreen();
+
+    await user.click(screen.getByRole('button', { name: '5' }));
+    await user.click(screen.getByRole('button', { name: '0' }));
+    await user.click(addHalf('card'));
+
+    // Nothing on the screen holds a method, so a card fare cannot bias the
+    // next one: the following cash press writes cash.
+    await user.click(screen.getByRole('button', { name: '5' }));
+    await user.click(screen.getByRole('button', { name: '0' }));
+    await user.click(addHalf('cash'));
+    expect(addFareMock).toHaveBeenLastCalledWith({
+      date: TODAY,
+      amount: 0.5,
+      category: 'standard_fare',
+      paymentMethod: 'cash',
+    });
+
+    // And nothing was remembered for the next launch either: a fresh mount
+    // opens with the same two halves and no method chosen.
     unmount();
     renderScreen();
-    expect(screen.getByRole('button', { name: 'Card' })).toHaveAttribute('aria-pressed', 'true');
+    expect(addHalf('cash')).toBeInTheDocument();
+  });
+
+  it('leaves no payment method setting on the console', () => {
+    renderScreen();
+
+    // The method is the button he presses now, so there is nothing to set:
+    // the old toggle and its group are gone from the screen entirely.
+    expect(screen.queryByRole('group', { name: 'Payment method' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cash' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Card' })).not.toBeInTheDocument();
+  });
+
+  it('keeps both halves disabled until the amount is saveable', async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    expect(addHalf('cash')).toBeDisabled();
+    expect(addHalf('card')).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: '5' }));
+    expect(addHalf('cash')).toBeEnabled();
+    expect(addHalf('card')).toBeEnabled();
+    expect(addFareMock).not.toHaveBeenCalled();
   });
 
   it('renders the quick-fare chips from the subscribed presets', () => {
@@ -293,7 +318,7 @@ describe('TodayScreen', () => {
     await user.click(chip);
     expect(chip).toHaveAttribute('aria-pressed', 'true');
 
-    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+    await user.click(addHalf());
     expect(addFareMock).toHaveBeenCalledWith({
       date: TODAY,
       amount: 5,
@@ -312,7 +337,7 @@ describe('TodayScreen', () => {
     await user.click(screen.getByRole('button', { name: '0' }));
     expect(chip).toHaveAttribute('aria-pressed', 'false');
 
-    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+    await user.click(addHalf());
     expect(addFareMock).toHaveBeenCalledWith({
       date: TODAY,
       amount: 50,
@@ -624,7 +649,7 @@ describe('TodayScreen — sound', () => {
     // Watched only from here, so what reaches the audio layer below is Saved
     // itself and not a tick from one of the digits above.
     const factory = watchAudioLayer();
-    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+    await user.click(addHalf());
 
     expect(consequences()).toEqual(['saved']);
     // Not merely requested: the engine actually went for a context.
@@ -641,7 +666,7 @@ describe('TodayScreen — sound', () => {
 
     await user.click(screen.getByRole('button', { name: '5' }));
     await user.click(screen.getByRole('button', { name: '0' }));
-    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+    await user.click(addHalf());
 
     await waitFor(() => expect(screen.getByText('Could not save trip')).toBeInTheDocument());
     // Saved fired at the point of action, as the toast did, and the rejection
@@ -709,7 +734,7 @@ describe('TodayScreen — sound', () => {
 
     await user.click(screen.getByRole('button', { name: '5' }));
     await user.click(screen.getByRole('button', { name: '0' }));
-    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+    await user.click(addHalf());
     await openTrips(user);
     await user.click(screen.getByRole('button', { name: 'Delete School Run of £8.00' }));
 
@@ -796,7 +821,7 @@ describe('TodayScreen — the shift day', () => {
 
     await user.click(screen.getByRole('button', { name: '5' }));
     await user.click(screen.getByRole('button', { name: '0' }));
-    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+    await user.click(addHalf());
 
     expect(addFareMock).toHaveBeenCalledWith({
       date: FRIDAY,
@@ -818,7 +843,7 @@ describe('TodayScreen — the shift day', () => {
 
     await user.click(screen.getByRole('button', { name: '5' }));
     await user.click(screen.getByRole('button', { name: '0' }));
-    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+    await user.click(addHalf());
     expect(addFareMock).toHaveBeenCalledWith({
       date: SATURDAY,
       amount: 0.5,
@@ -875,7 +900,7 @@ describe('TodayScreen — the shift day', () => {
 
     await user.click(screen.getByRole('button', { name: '5' }));
     await user.click(screen.getByRole('button', { name: '0' }));
-    await user.click(screen.getByRole('button', { name: 'Add trip' }));
+    await user.click(addHalf());
     expect(addFareMock).toHaveBeenCalledWith({
       date: SATURDAY,
       amount: 0.5,
