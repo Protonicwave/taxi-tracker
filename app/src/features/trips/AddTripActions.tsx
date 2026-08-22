@@ -1,6 +1,5 @@
 import { FARE_PAYMENT_METHODS, PAYMENT_META } from '@/domain/payment';
 import type { PaymentMethod } from '@/domain/transaction';
-import { cn } from '@/lib/cn';
 import { Button } from '@/ui/Button';
 
 interface AddTripActionsProps {
@@ -36,10 +35,12 @@ export function AddTripActions({ enabled, onAdd, savedMethod }: AddTripActionsPr
         return (
           <Button
             key={method}
-            // The padding has to come through as a utility: `Button` sets
-            // `p-[17px]` for a single line of text, and a Tailwind utility
-            // always beats the component class that sizes this stacked half.
-            className={cn('add-split-half', 'p-1')}
+            // `Button` sets `p-[17px]` for a single line of text, which is
+            // too much for a stacked half and would push the row taller than
+            // the single button it replaces. A plain `p-1` cannot undo it —
+            // both are utilities, `cn` is a join not a merge, so source order
+            // decides and the arbitrary value wins — hence the important flag.
+            className="add-split-half p-1!"
             disabled={!enabled}
             aria-label={`Add trip, paid by ${meta.label.toLowerCase()}`}
             onClick={() => onAdd(method)}
