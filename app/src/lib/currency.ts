@@ -1,5 +1,3 @@
-/** GBP formatting helpers. Pure and unit-tested. */
-
 const GBP_2DP = new Intl.NumberFormat('en-GB', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,

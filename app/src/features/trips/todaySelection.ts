@@ -17,12 +17,9 @@ export interface TodaySelection {
 }
 
 /**
- * Project the full transaction stream down to today's loggable fares: income
- * only, dated today, in a fare category (historical `fuel`/`expense` records
- * are excluded from the driver's daily loop). Pure, so it is unit-tested.
- *
- * `transactions` is expected newest-first (as the data layer provides), and the
- * order is preserved. The total is summed in pennies to avoid float drift.
+ * Select today's income in a fare category; legacy `fuel` and `expense`
+ * records are excluded. Expects `transactions` newest first and keeps that
+ * order. The total is summed in pennies to avoid float drift.
  */
 export function selectTodayEntries(
   transactions: readonly Transaction[],
@@ -41,9 +38,7 @@ export function selectTodayEntries(
       amount: transaction.amount,
       category: transaction.category,
       createdAt: transaction.createdAt,
-      // Only carry the method when the fare actually recorded one; legacy fares
-      // stay method-less (exactOptionalPropertyTypes forbids an explicit
-      // undefined here).
+      // exactOptionalPropertyTypes forbids an explicit undefined here.
       ...(transaction.paymentMethod !== undefined
         ? { paymentMethod: transaction.paymentMethod }
         : {}),

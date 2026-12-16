@@ -1,8 +1,4 @@
-/**
- * Auth with local (IndexedDB/localStorage) persistence, so signing in once
- * survives reloads and app restarts. The driver effectively never sees the
- * sign-in screen again after the first time.
- */
+/** Local persistence, so a sign-in survives reloads and app restarts. */
 import {
   browserLocalPersistence,
   browserPopupRedirectResolver,

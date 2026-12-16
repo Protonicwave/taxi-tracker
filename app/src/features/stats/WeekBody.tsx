@@ -4,19 +4,8 @@ import { formatMonthLong, formatMonthShort, formatWeekday, parseISODate } from '
 import type { CalendarUsualWeek, CalendarWeekDay, CalendarWeekSummary } from './weekSelection';
 
 /**
- * The week level's body: the week's seven days as rows — weekday and date, a
- * bar, the day's takings — then how the week compares with the driver's usual
- * one.
- *
- * The bars are drawn against the personal p90, never the week's own best day.
- * A self-scaled bar would give every week a full track and so say nothing: a
- * quiet week would look exactly like a busy one. Against the p90 a full track
- * always means the same thing — one of his top days — so weeks can be read
- * against each other, and the bars agree with the month grid's shading, which
- * comes off the same scale.
- *
- * Rows open the day level, as the grid's cells do. Days still to come are
- * faint and inert; a past day off shows an empty dashed track.
+ * Bars are scaled to the personal p90, not the week's best day, so a quiet
+ * week looks quiet and the bars agree with the month grid's shading.
  */
 export function WeekBody({
   summary,
@@ -26,11 +15,10 @@ export function WeekBody({
   onOpenDay,
 }: {
   summary: CalendarWeekSummary;
-  /** The personal p90 in GBP: the takings a full bar stands for. */
+  /** The personal p90 in GBP, which a full bar stands for. */
   scale: number;
-  /** The usual-week benchmark, or `null` where it is withheld. */
   usual: CalendarUsualWeek | null;
-  /** The driver's working day, which decides whether the week has finished. */
+  /** The working day, which decides whether the week has finished. */
   today: string;
   onOpenDay: (date: string) => void;
 }) {
@@ -42,8 +30,7 @@ export function WeekBody({
             <WeekDayRow key={day.date} day={day} scale={scale} onOpen={onOpenDay} />
           ))}
         </div>
-        {/* Nothing to compare on a week he did not work: the seven dashed rows
-            have already said it, and a figure would only labour the point. */}
+        {/* An unworked week shows no comparison. */}
         {usual !== null && summary.daysWorked > 0 ? (
           <UsualWeekLine summary={summary} usual={usual} today={today} />
         ) : null}
@@ -52,14 +39,8 @@ export function WeekBody({
   );
 }
 
-/** Monday-first row labels, matching the selectors' week shape. */
 const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-/**
- * One day of the week: its name and date, the bar, and the takings flush
- * right. The three states are the grid's own — worked, past day off, still to
- * come — so a day reads the same however the driver reached it.
- */
 function WeekDayRow({
   day,
   scale,
@@ -73,8 +54,8 @@ function WeekDayRow({
   const worked = day.state === 'worked';
   const future = day.state === 'future';
 
-  // A share of the p90, clamped both ways: a day above it fills the track
-  // rather than overflowing, and any worked day keeps a visible stub.
+  // Clamped so a day above p90 fills the track and any worked day keeps a
+  // visible stub.
   const width = worked && scale > 0 ? Math.max(4, Math.min(100, (day.total / scale) * 100)) : 0;
 
   const named = `${formatWeekday(date)} ${String(day.day)} ${formatMonthLong(date)}`;
@@ -115,14 +96,9 @@ function WeekDayRow({
 }
 
 /**
- * The week against the driver's usual one. A finished week says how far above
- * or below it landed; the week he is still in says what he has so far against
- * the same figure, because a part week is not a short week and comparing them
- * would read as bad news every Monday.
- *
- * The sample size is named rather than assumed: the benchmark looks back over
- * eight worked weeks but settles for as few as four, and the line should not
- * claim more history than it has.
+ * A week still running shows its total so far rather than a gap, which would
+ * read as a shortfall every Monday. The sample size is shown because it can
+ * be as few as four weeks.
  */
 function UsualWeekLine({
   summary,
@@ -134,8 +110,8 @@ function UsualWeekLine({
   today: string;
 }) {
   const running = summary.weekEnd > today;
-  // Compared in whole pounds, as it is written: a 40p gap is "level", not "£0
-  // above", which would read as a rounding error rather than an answer.
+  // Compared in whole pounds as displayed, so a 40p gap reads as level rather
+  // than "£0 above".
   const gap = Math.round(usual.difference);
   const good = gap >= 0;
   const over = `${formatGBPWhole(usual.usual)} over the last ${String(usual.sampleSize)}`;

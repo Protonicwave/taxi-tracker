@@ -6,17 +6,15 @@ import { initFeedback } from '@/lib/feedback';
 import { initTheme } from '@/lib/theme';
 import '@/styles/index.css';
 
-// Recover from asset-load failures that escape React entirely — a failed entry
-// bundle or module preload that would blank the page before React can mount.
+// Catches asset-load failures outside React, such as a failed entry bundle or
+// module preload, which would blank the page before React mounts.
 installChunkLoadRecovery();
 
-// The boot script in index.html stamped the stored theme before first paint;
-// this re-applies it (idempotent), syncs the browser theme-colour and starts
-// the live OS listener that keeps Auto in step mid-session.
+// index.html's boot script already applied the theme before first paint. This
+// syncs the theme-colour meta and starts the OS listener for Auto.
 initTheme();
 
-// Hands the sound engine its stored switches. No audio is created here — the
-// engine stays inert until something actually asks it to play, on a gesture.
+// No audio is created until a gesture asks for a sound.
 initFeedback();
 
 const rootElement = document.getElementById('root');

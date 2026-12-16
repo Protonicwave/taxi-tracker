@@ -2,37 +2,20 @@ import { FARE_CATEGORIES } from '@/domain/category';
 import type { FareCategory, PaymentMethod, Transaction } from '@/domain/transaction';
 import { parseISODate } from '@/lib/date';
 
-/**
- * Pure selectors for the calendar Stats tab: per-day fare aggregation, the
- * driver's personal quartile bins, month/year summaries, navigation bounds and
- * the cash/card split of any date range.
- *
- * Everything derives from one pass over the live transaction stream via
- * {@link computeCalendar}, which is pure and memoisable on
- * `(transactions, today)`. The summarisers (`summariseMonth`, `summariseYear`,
- * `summariseDay`) are cheap pure functions over its result, so a screen memoises
- * the calendar once and derives whichever level it is showing.
- *
- * A worked day is a calendar day with at least one fare of amount > 0 — the
- * legacy migration imported explicit zero-amount rows as day-off markers, and
- * those must never count as worked, shade a cell or enter the quartiles. Money
- * is summed in pennies throughout.
- */
+// A worked day has at least one fare with amount > 0. Imported legacy data
+// uses zero-amount rows as day-off markers, and those must never count as
+// worked, shade a cell or enter the quartiles.
 
-/** How many of the driver's most recent worked days feed the personal scale. */
+/** How many of the most recent worked days feed the personal scale. */
 export const BENCHMARK_WINDOW = 90;
 
-/** Heat bin under the personal scale: 1 (quietest) … 5 (above p90). */
+/** Heat bin under the personal scale: 1 (quietest) to 5 (above p90). */
 export type HeatBin = 1 | 2 | 3 | 4 | 5;
 
-/**
- * How a calendar cell reads: `worked` (bin shade), `off` (past day with no
- * fares — dashed), `future` (after today — faint, not tappable). Today's ring
- * is carried separately as `isToday`, layered on top of whichever state holds.
- */
+/** Today is carried separately as `isToday`, on top of any state. */
 export type CalendarCellState = 'worked' | 'off' | 'future';
 
-/** The personal quartile cuts, in GBP, over the last 90 worked days. */
+/** The personal quartile cuts, in GBP. */
 export interface CalendarQuartiles {
   readonly p25: number;
   readonly median: number;
@@ -40,187 +23,147 @@ export interface CalendarQuartiles {
   readonly p90: number;
 }
 
-/** The driver's personal shading scale. Never configured, only derived. */
 export interface CalendarBenchmarks {
-  /** Worked days in the sample (at most {@link BENCHMARK_WINDOW}). */
   readonly sampleSize: number;
-  /** The quartile cuts, or `null` when there are no worked days at all. */
+  /** `null` when there are no worked days at all. */
   readonly quartiles: CalendarQuartiles | null;
 }
 
 /**
- * A day's takings in GBP split by how the fare was paid. `none` holds fares
- * carrying no method — legacy and pre-feature rows, never guessed at — so the
- * three values sum to the day's total while only `cash` and `card` are ever
- * reported as an answer.
+ * A day's takings in GBP by payment method. `none` holds fares with no method
+ * recorded, so the three values sum to the day's total.
  */
 export type PaymentTakings = Readonly<Record<PaymentMethod | 'none', number>>;
 
-/** One worked day's aggregated takings, ready for any zoom level. */
 export interface CalendarWorkedDay {
   readonly date: string;
-  /** The day's takings in GBP. */
   readonly total: number;
-  /** Fares logged that day (amount > 0 rows only). */
   readonly trips: number;
-  /** Per-category takings in GBP; the values sum to {@link total}. */
   readonly byCategory: Readonly<Record<FareCategory, number>>;
-  /** Takings by payment method in GBP; the values sum to {@link total}. */
   readonly byMethod: PaymentTakings;
-  /** The day's heat bin under the personal scale. */
   readonly bin: HeatBin;
-  /** The day's fares, oldest first — the day view lists them chronologically. */
+  /** Oldest first. */
   readonly fares: readonly Transaction[];
 }
 
 /**
- * Where navigation may reach: steppers clamp to `[earliest…, current…]` at each
- * grain and never step into the future. With no data every bound collapses to
- * today, so the calendar still renders (one empty month) and cannot navigate.
+ * Navigation never steps past today. With no data every bound collapses to
+ * today, so the calendar renders one empty month and cannot navigate.
  */
 export interface CalendarBounds {
   readonly hasData: boolean;
-  /** Earliest worked day, `YYYY-MM-DD`; today when there is no data. */
   readonly earliestDay: string;
-  /** Earliest month with data, `YYYY-MM`. */
   readonly earliestMonth: string;
-  /** Earliest year with data. */
   readonly earliestYear: number;
   readonly today: string;
-  /** The month containing today, `YYYY-MM`. */
   readonly currentMonth: string;
   readonly currentYear: number;
 }
 
-/** Everything the calendar derives from the stream, computed in one pass. */
 export interface CalendarData {
   readonly today: string;
-  /** Worked days keyed by ISO date, ascending insertion order. */
+  /** Keyed by ISO date in ascending insertion order. */
   readonly workedDays: ReadonlyMap<string, CalendarWorkedDay>;
   readonly benchmarks: CalendarBenchmarks;
   readonly bounds: CalendarBounds;
   /**
-   * The earliest worked date holding at least one fare with a payment method,
-   * or `null` when no fare has one. Derived from the data, never configured:
-   * tag an old fare by hand and the boundary moves on its own.
+   * The earliest worked date with a fare that records a payment method, or
+   * `null` when none does. Derived from the data, so tagging an old fare moves
+   * it.
    */
   readonly methodFrom: string | null;
 }
 
-/** One cell of a month grid (or a year mini-month — same shape, same states). */
 export interface CalendarMonthCell {
   readonly date: string;
-  /** 1-based day of the month, the number inside the cell. */
   readonly day: number;
   readonly state: CalendarCellState;
-  /** The heat bin when worked, `null` otherwise. */
   readonly bin: HeatBin | null;
-  /** The day's takings in GBP, 0 when not worked. */
   readonly total: number;
   readonly isToday: boolean;
 }
 
-/** A month, ready to render: header totals plus one cell per day. */
 export interface CalendarMonthSummary {
   readonly year: number;
   /** 1-based month (Jan = 1). */
   readonly month: number;
   /** `YYYY-MM`. */
   readonly key: string;
-  /** The month's takings in GBP. */
   readonly total: number;
   readonly daysWorked: number;
-  /** Mean takings per worked day in GBP, 0 with none. */
   readonly avgPerWorkedDay: number;
-  /** Grid cells before day 1 in a Monday-first week (0–6). */
+  /** Grid cells before day 1 in a Monday-first week (0 to 6). */
   readonly leadingBlanks: number;
-  /** One cell per day of the month, in day order. */
   readonly cells: readonly CalendarMonthCell[];
 }
 
-/** A month inside the year view: the same summary plus the faint-future flag. */
 export interface CalendarYearMonth extends CalendarMonthSummary {
-  /** Strictly after the month containing today — faint and not tappable. */
+  /** Strictly after the month containing today. */
   readonly isFuture: boolean;
 }
 
-/** A year, ready to render: header totals plus twelve mini months. */
 export interface CalendarYearSummary {
   readonly year: number;
-  /** The year's takings in GBP. */
   readonly total: number;
   readonly daysWorked: number;
-  /** Mean takings per worked day in GBP, 0 with none. */
   readonly avgPerWorkedDay: number;
   /** Exactly twelve months, January first. */
   readonly months: readonly CalendarYearMonth[];
 }
 
-/** A single day, ready for the day level's headline and fare cards. */
 export interface CalendarDaySummary {
   readonly date: string;
   readonly state: CalendarCellState;
   readonly isToday: boolean;
-  /** The day's takings in GBP, 0 on a day off. */
   readonly total: number;
   readonly trips: number;
-  /** Per-category takings in GBP (all zero on a day off). */
   readonly byCategory: Readonly<Record<FareCategory, number>>;
-  /** The day's fares, oldest first; empty on a day off. */
+  /** Oldest first; empty on a day off. */
   readonly fares: readonly Transaction[];
 }
 
 /**
- * The cash/card answer for a date range, already reduced to one of four states.
- * The gate is a date, never a threshold: a range is judged purely by where its
- * worked days sit relative to {@link CalendarData.methodFrom}.
+ * The cash/card answer for a date range, judged by where its worked days sit
+ * relative to {@link CalendarData.methodFrom}.
  *
- * - `covered` — every worked day in the range is on or after the boundary.
- * - `narrowed` — the range straddles it, so the answer covers only the part on
- *   or after it, and says which dates that is.
- * - `locked` — every worked day predates the boundary (or there is none yet).
- * - `absent` — the range holds no worked days at all.
+ * - `covered`: every worked day is on or after the boundary.
+ * - `narrowed`: the range straddles it, so the answer covers only the part on
+ *   or after it.
+ * - `locked`: every worked day predates the boundary, or there is none yet.
+ * - `absent`: the range holds no worked days.
  */
 export type PaymentSplitState = 'covered' | 'narrowed' | 'locked' | 'absent';
 
-/** A real answer: exact over the covered range, never a partial percentage. */
 export interface PaymentSplitAnswer {
   readonly state: 'covered' | 'narrowed';
-  /** First covered worked date, `YYYY-MM-DD`. */
+  /** First covered worked date. */
   readonly from: string;
-  /** Last covered worked date, `YYYY-MM-DD`. */
+  /** Last covered worked date. */
   readonly to: string;
-  /** Worked days inside the covered range. */
   readonly days: number;
-  /** Covered takings paid in cash, GBP. */
   readonly cash: number;
-  /** Covered takings paid by card, GBP. */
   readonly card: number;
   /**
-   * `cash + card` in GBP. Deliberately not the period total: covered fares that
-   * carry no method are not in it, and on a narrowed range neither is anything
-   * before the boundary.
+   * `cash + card`, not the period total: it excludes covered fares with no
+   * method and, on a narrowed range, anything before the boundary.
    */
   readonly recordedTotal: number;
-  /** Whole percent, rounded; 0 when nothing is recorded. */
+  /** Whole percent; 0 when nothing is recorded. */
   readonly cashPercent: number;
-  /** The remainder, so the two always sum to 100 (or both are 0). */
+  /** The remainder, so the two sum to 100, or both are 0. */
   readonly cardPercent: number;
 }
 
-/** No answer to give: everything in range predates recording. */
 export interface PaymentSplitLocked {
   readonly state: 'locked';
-  /** The boundary to name, or `null` when no fare carries a method yet. */
+  /** `null` when no fare records a method yet. */
   readonly methodFrom: string | null;
 }
 
-/** Nothing worked in range: the strip holds its seat and says nothing. */
 export interface PaymentSplitAbsent {
   readonly state: 'absent';
 }
 
-/** The result of {@link summarisePaymentSplit}. */
 export type PaymentSplit = PaymentSplitAnswer | PaymentSplitLocked | PaymentSplitAbsent;
 
 const FARE_CATEGORY_SET = new Set<string>(FARE_CATEGORIES);
@@ -229,7 +172,7 @@ function isFareCategory(category: string): category is FareCategory {
   return FARE_CATEGORY_SET.has(category);
 }
 
-/** Money is summed in pennies throughout, then divided out, to avoid float drift. */
+/** Money is summed in pennies to avoid float drift. */
 function toPennies(amount: number): number {
   return Math.round(amount * 100);
 }
@@ -246,7 +189,6 @@ function toGBPByCategory(pennies: Record<FareCategory, number>): Record<FareCate
   return gbp;
 }
 
-/** The payment buckets mid-aggregation, in pennies. */
 type MethodPennies = Record<PaymentMethod | 'none', number>;
 
 function emptyByMethodPennies(): MethodPennies {
@@ -257,7 +199,6 @@ function toGBPByMethod(pennies: MethodPennies): PaymentTakings {
   return { cash: pennies.cash / 100, card: pennies.card / 100, none: pennies.none / 100 };
 }
 
-// ── Calendar helpers ───────────────────────────────────────────────────────
 // Local calendar dates only, so nothing shifts across a timezone boundary.
 // Weeks run Monday to Sunday, matching the month grid's column headers.
 
@@ -269,32 +210,27 @@ function monthKeyOf(iso: string): string {
   return iso.slice(0, 7);
 }
 
-/** `YYYY-MM` for a 1-based year/month. */
 function ymKey(year: number, month: number): string {
   return `${String(year)}-${String(month).padStart(2, '0')}`;
 }
 
-/** `YYYY-MM-DD` for a 1-based year/month/day. */
 function ymdKey(year: number, month: number, day: number): string {
   return `${ymKey(year, month)}-${String(day).padStart(2, '0')}`;
 }
 
-/** Days in a 1-based month of a year. */
+/** Days in a 1-based month. */
 function daysInMonth(year: number, month: number): number {
   return new Date(year, month, 0).getDate();
 }
 
-/** Weekday index with Monday as 0 … Sunday as 6. */
+/** Monday is 0, Sunday is 6. */
 function weekdayIndex(iso: string): number {
   return (parseISODate(iso).getDay() + 6) % 7;
 }
 
-// ── Benchmarks and bins ────────────────────────────────────────────────────
-
 /**
- * Nearest-rank percentile over ascending values: the smallest value with at
- * least `p` of the sample at or below it. Always an observed value, so the
- * cuts are exact pennies and the bin comparisons never chase float error.
+ * Nearest-rank percentile over ascending values. It always returns an
+ * observed value, so the cuts are exact pennies.
  */
 function percentile(sorted: readonly number[], p: number): number {
   const index = Math.max(0, Math.ceil(p * sorted.length) - 1);
@@ -302,11 +238,8 @@ function percentile(sorted: readonly number[], p: number): number {
 }
 
 /**
- * The heat bin for a day's takings under the personal scale: below p25 / below
- * median / below p75 / up to p90 (inclusive) / above p90. With no history at
- * all there is no scale, so every amount reads as typical (bin 3) — in
- * practice unreachable from {@link computeCalendar}, since a worked day
- * implies a non-empty sample.
+ * Bins split below p25, below median, below p75, up to and including p90, and
+ * above p90. With no scale every amount reads as typical (bin 3).
  */
 export function binForAmount(benchmarks: CalendarBenchmarks, amount: number): HeatBin {
   const quartiles = benchmarks.quartiles;
@@ -319,8 +252,6 @@ export function binForAmount(benchmarks: CalendarBenchmarks, amount: number): He
   return 5;
 }
 
-// ── The single pass over the stream ────────────────────────────────────────
-
 /** A worked day mid-aggregation, in pennies. */
 interface DayAccumulator {
   pennies: number;
@@ -331,21 +262,12 @@ interface DayAccumulator {
 }
 
 /**
- * Aggregate the live stream into everything the calendar renders from: worked
- * days (with per-category splits and the day's fares), the personal quartile
- * benchmarks over the last {@link BENCHMARK_WINDOW} worked days, and the
- * navigation bounds. Pure and memoisable on `(transactions, today)`.
+ * Aggregate fare income with amount > 0, dated on or before `today`.
  *
- * Only fare income counts (income in a fare category), and only rows with
- * amount > 0 — the legacy zero-amount day-off markers are dropped, as is
- * anything dated after `today` (the calendar never shows future takings).
- *
- * `today` is required and has no default on purpose. It is the caller's
- * *working* day, which depends on the shared boundary setting — something a
- * pure selector cannot reach. A `toISODate(new Date())` default would be a
- * second, boundary-blind source of "what day is it now", and it would be
- * silent: the calendar would simply disagree with Today for the small hours.
- * The one home for that question is `shiftDate` in `lib/date`.
+ * `today` has no default on purpose: it is the working day from `shiftDate`
+ * in `lib/date`, which depends on the day boundary setting. A
+ * `toISODate(new Date())` default would make the calendar disagree with Today
+ * between midnight and the boundary.
  */
 export function computeCalendar(transactions: readonly Transaction[], today: string): CalendarData {
   const accumulators = new Map<string, DayAccumulator>();
@@ -374,7 +296,6 @@ export function computeCalendar(transactions: readonly Transaction[], today: str
     accumulator.byMethod[transaction.paymentMethod ?? 'none'] += pennies;
     accumulator.fares.push(transaction);
 
-    // The boundary rides the same pass: the earliest counted fare with a method.
     if (transaction.paymentMethod && (methodFrom === null || transaction.date < methodFrom)) {
       methodFrom = transaction.date;
     }
@@ -382,7 +303,6 @@ export function computeCalendar(transactions: readonly Transaction[], today: str
 
   const dates = [...accumulators.keys()].sort();
 
-  // The personal scale: daily takings over the most recent worked days.
   const sample = dates.slice(-BENCHMARK_WINDOW);
   const sortedPennies = sample
     .map((date) => accumulators.get(date)?.pennies ?? 0)
@@ -431,12 +351,9 @@ export function computeCalendar(transactions: readonly Transaction[], today: str
   return { today, workedDays, benchmarks, bounds, methodFrom };
 }
 
-// ── Summarisers (cheap pure derivations over the calendar) ─────────────────
-
 /**
- * One month of the calendar: header totals and a cell per day with its state,
- * bin and today flag. Works for any month — one before the data reads as all
- * days off, one after today as all future.
+ * Works for any month: one before the data reads as all days off, one after
+ * today as all future.
  */
 export function summariseMonth(
   calendar: CalendarData,
@@ -477,10 +394,6 @@ export function summariseMonth(
   };
 }
 
-/**
- * One year of the calendar: twelve mini months (January first) with the faint
- * months after today flagged, plus the year's own totals.
- */
 export function summariseYear(calendar: CalendarData, year: number): CalendarYearSummary {
   const months: CalendarYearMonth[] = Array.from({ length: 12 }, (_, index) => ({
     ...summariseMonth(calendar, year, index + 1),
@@ -503,11 +416,6 @@ export function summariseYear(calendar: CalendarData, year: number): CalendarYea
   };
 }
 
-/**
- * One day of the calendar, for the day level: the headline figures, the
- * category split, and the day's fares oldest first. A day off carries zeros
- * and no fares; a date after today reads as `future`.
- */
 export function summariseDay(calendar: CalendarData, date: string): CalendarDaySummary {
   const worked = calendar.workedDays.get(date);
   return {
@@ -522,11 +430,8 @@ export function summariseDay(calendar: CalendarData, date: string): CalendarDayS
 }
 
 /**
- * How an inclusive date range was paid, as one of the four {@link PaymentSplit}
- * states. Works at any zoom: a year, a month or a single day is just a range.
- *
- * Only fares carrying a method are ever counted, so the answer is exact or it
- * is withheld. Nothing is inferred from the amount, the category or the date.
+ * How an inclusive date range was paid. Only fares that record a method are
+ * counted, so the answer is exact or withheld.
  */
 export function summarisePaymentSplit(
   calendar: CalendarData,
@@ -541,7 +446,7 @@ export function summarisePaymentSplit(
   let cashPennies = 0;
   let cardPennies = 0;
 
-  // Worked days are keyed ascending, so the first and last covered fall out.
+  // Worked days are keyed ascending, which gives first and last covered.
   for (const day of calendar.workedDays.values()) {
     if (day.date < from || day.date > to) continue;
     workedDays += 1;
@@ -556,7 +461,7 @@ export function summarisePaymentSplit(
   if (workedDays === 0) return { state: 'absent' };
   if (coveredDays === 0) return { state: 'locked', methodFrom };
 
-  // Round cash and take card as the remainder, so the pair always sums to 100.
+  // Card is the remainder, so the pair always sums to 100.
   const recordedPennies = cashPennies + cardPennies;
   const cashPercent =
     recordedPennies === 0 ? 0 : Math.round((cashPennies / recordedPennies) * 100);

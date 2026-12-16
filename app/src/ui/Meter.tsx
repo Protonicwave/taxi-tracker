@@ -4,61 +4,43 @@ import { formatAmount } from '@/lib/currency';
 import { RevealContext } from './reveal-context';
 import { useCountUp } from './useCountUp';
 
-/** The Today total's reveal key: fires its count-up once per app open. */
 const REVEAL_KEY = 'today-total';
 
 interface MeterProps {
-  /** Eyebrow label, e.g. "Today's takings". */
   label: string;
-  /** Total takings, in GBP. */
+  /** In GBP. */
   amount: number;
-  /** Number of trips behind the total. */
   tripCount: number;
-  /** True until the day's figures are ready — drives the dim → reveal moment. */
+  /** Dims the card until the figures land, then triggers the reveal. */
   loading: boolean;
-  /**
-   * When set, the whole card becomes a button that opens the day's trip list:
-   * the trips line gains a chevron and the card presses down on tap. Without
-   * it the meter stays the plain presentational card.
-   */
+  /** Makes the whole card a button with a chevron on the trips line. */
   onOpen?: () => void;
 }
 
 /**
- * The light, amber-forward takings hero, with a first-appearance count-up on
- * the total. While loading it sits softly dimmed (never a hard £0); the moment
- * the day's figures land the card settles, the glow blooms once, and the figure
- * sweeps up to today's total with the pennies rolling live. It fires once per
- * open — a tab switch back remounts the meter but does not replay it, and
- * neither does opening or closing the trips sheet (the meter never unmounts).
+ * The takings hero. Its count-up, settle and glow bloom play once per app
+ * open, not on a tab remount.
  */
 export function Meter({ label, amount, tripCount, loading, onOpen }: MeterProps) {
   const revealStore = useContext(RevealContext);
 
-  // Whether THIS mount owes the reveal, captured once before the hook marks the
-  // key, so the chrome rides exactly the same moment as the count-up sweep. On a
-  // remount after the reveal has played the store already holds the key, so this
-  // is false and the card simply rests — no dim wake-up, no bloom.
+  // Captured before useCountUp marks the key, so the card chrome and the
+  // count-up reveal together.
   const [owesReveal] = useState(() => revealStore !== null && !revealStore.has(REVEAL_KEY));
 
   const display = formatAmount(useCountUp(amount, { key: REVEAL_KEY, enabled: !loading }));
 
-  // The settle + bloom start when the data lands, then stay on: `hero-arrive`
-  // holds the card settled and the glow resumes its breathing after the bloom.
   const revealing = owesReveal && !loading;
 
-  // `shrink-0` matters in the Today tab's fixed flex column: `overflow-hidden`
-  // zeroes a flex item's automatic minimum height, so without it a short
-  // viewport silently crushes and clips the hero instead of tripping the
-  // frame's scroll guard.
+  // `overflow-hidden` zeroes a flex item's automatic minimum height, so without
+  // `shrink-0` a short viewport clips the hero instead of scrolling.
   const className = cn(
     'meter-card relative shrink-0 overflow-hidden rounded-[var(--radius-meter)] px-[22px] pt-4 pb-3.5 text-center',
     loading && 'is-loading',
     revealing && 'arrive',
   );
 
-  // Spans throughout (with explicit display classes) so the same markup is
-  // valid inside the interactive variant's <button>.
+  // Spans only, so the markup is valid inside the <button> variant.
   const content = (
     <>
       <span className={cn('meter-glow', revealing && 'bloom')} aria-hidden="true" />

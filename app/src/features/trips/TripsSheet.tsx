@@ -5,10 +5,10 @@ import { formatGBP } from '@/lib/currency';
 import { TripList } from './TripList';
 import type { TodayEntry } from './types';
 
-/** How long the sheet's exit animation runs before the parent may unmount it. */
+/** Must match the 0.18s sheet exit animations in `styles/index.css`. */
 const EXIT_MS = 180;
 
-/** True when the user has asked the OS to reduce motion. Guarded for SSR/jsdom. */
+/** Guarded for environments without `matchMedia`, such as jsdom. */
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -18,44 +18,31 @@ function prefersReducedMotion(): boolean {
 }
 
 interface TripsSheetProps {
-  /**
-   * What the day behind the hero is called: "Today" normally, or the weekday
-   * ("Friday") while the app is still counting the night before, so the sheet
-   * never says "Today" over a list of Friday's fares.
-   */
+  /** "Today", or the shift's weekday during the night window. */
   dayLabel: string;
-  /** Today's fares, newest first (as the data layer provides). */
+  /** Today's fares, newest first. */
   entries: readonly TodayEntry[];
-  /** The live subscription's state, driving the loading/error/empty copy. */
   status: TransactionsStatus;
   /** The subscription's failure, surfaced in dev builds only. */
   error: Error | null;
-  /** Today's total takings in GBP, for the count line. */
+  /** Today's total takings in GBP. */
   total: number;
-  /** The fare whose amount plays the just-saved flash, if any (one-shot). */
+  /** The fare whose amount plays the just-saved flash, if any. */
   justSavedId: string | null;
   /**
-   * True while the edit sheet is stacked above this one. The trips sheet then
-   * stands down from the document — no Escape, no tab trap — so the top sheet
-   * alone answers the keyboard; both resume the moment it leaves.
+   * True while the edit sheet is stacked above. This sheet then ignores Escape
+   * and Tab so only the top sheet handles the keyboard.
    */
   suspended: boolean;
-  /** Open the editor for a fare. */
   onEdit: (id: string) => void;
-  /** Delete a fare. */
   onDelete: (id: string) => void;
-  /** Dismiss the sheet. */
   onClose: () => void;
 }
 
 /**
- * The day's trip list as a bottom sheet, opened by tapping the takings hero.
- * A floating rounded panel on the sheet surface: "Today" heading with the
- * entry count and day total, the existing compact-card list — the only thing
- * that scrolls — and a full-width Done. Tapping a card opens the trip editor
- * stacked above (this sheet stays put beneath it); swipe-to-delete keeps
- * working inside. Every way out — Done, backdrop, Escape — plays the shared
- * exit animation before the parent unmounts it; reduced motion skips it.
+ * The day's trip list as a bottom sheet, opened from the takings meter. The
+ * trip editor stacks above it. Every way out plays the exit animation before
+ * the parent unmounts the sheet, except under reduced motion.
  */
 export function TripsSheet({
   dayLabel,
@@ -69,15 +56,13 @@ export function TripsSheet({
   onDelete,
   onClose,
 }: TripsSheetProps) {
-  // While true the exit animation is playing and nothing is interactable.
+  // True while the exit animation plays; nothing is interactive.
   const [closing, setClosing] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   /**
-   * Play the exit animation, then run the commit — which is what unmounts the
-   * sheet via the parent — once the exit ends. Under reduced motion the commit
-   * runs at once. The timeout is deliberately never cleared: it carries the
-   * user's action, which must still land even if the sheet is torn down early.
+   * Run the action after the exit animation. The timeout is never cleared: the
+   * action must land even if the sheet is torn down early.
    */
   const dismiss = (action: () => void) => {
     if (closing) return;
@@ -89,8 +74,7 @@ export function TripsSheet({
     setTimeout(action, EXIT_MS);
   };
 
-  // Kept in refs so the mount effect installs one handler that always sees the
-  // latest close callback and stacking state.
+  // Refs let the mount effect install one handler that sees the latest props.
   const dismissRef = useRef<() => void>(() => {});
   dismissRef.current = () => dismiss(onClose);
   const suspendedRef = useRef(suspended);
@@ -101,10 +85,8 @@ export function TripsSheet({
     const previouslyFocused = document.activeElement as HTMLElement | null;
     dialog?.focus();
 
-    // Trap Tab within the sheet and close on Escape, so keyboard and
-    // screen-reader users cannot wander into the inert content behind it.
-    // While the edit sheet is stacked above, that sheet runs its own trap and
-    // this one must not double-handle the same keystrokes.
+    // Trap Tab and close on Escape. While the edit sheet is stacked above, it
+    // runs its own trap and this one must not double-handle keystrokes.
     const onKeyDown = (event: KeyboardEvent) => {
       if (suspendedRef.current) return;
       if (event.key === 'Escape') {
@@ -129,7 +111,6 @@ export function TripsSheet({
     };
 
     document.addEventListener('keydown', onKeyDown);
-    // Lock background scroll while the sheet is open.
     const { body } = document;
     const previousOverflow = body.style.overflow;
     body.style.overflow = 'hidden';
@@ -141,9 +122,8 @@ export function TripsSheet({
     };
   }, []);
 
-  // When the edit sheet closes, focus normally lands back on the tapped card.
-  // If that card was just deleted the restore has nowhere to go, so pull focus
-  // back onto the sheet to keep keyboard users inside the trap.
+  // If the edit sheet closes after deleting its card, focus has nowhere to
+  // return, so pull it back onto this sheet to keep it inside the trap.
   useEffect(() => {
     if (!suspended && document.activeElement === document.body) {
       dialogRef.current?.focus();

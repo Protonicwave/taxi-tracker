@@ -4,23 +4,11 @@ import { formatGBPWhole } from '@/lib/currency';
 import { formatMonthLong, formatMonthShort, parseISODate } from '@/lib/date';
 import type { CalendarWeekDay, CalendarWeekRow } from './weekSelection';
 
-/**
- * The month level's body: the driver's days as a seven-column grid, each shaded
- * at his own quartile bins, with a slim rail of Monday-to-Sunday week takings
- * down an eighth gutter column.
- *
- * The rows are true weeks, so the first and last reach into the neighbouring
- * month. Those spill days are drawn faded rather than left blank, and that is
- * the whole explanation of the rail: the total beside a row lines up with a row
- * the driver can see all of. It also means the rail does not sum to the month,
- * which is correct — the rail answers "what did that week earn".
- *
- * Spill days are decoration. They carry their shade or day-off dash but are not
- * buttons, not focusable and hidden from screen readers, so the grid's tab order
- * and its announcements are exactly the month's own days, as before.
- */
+// Rows are full Monday-to-Sunday weeks, so the first and last reach into the
+// neighbouring months. Those spill days are drawn faded so each rail total
+// matches a row the user can see whole. Spill days are inert and hidden from
+// screen readers, so tab order and announcements cover only the month's days.
 
-/** Monday-first column headers, matching the selectors' week shape. */
 const WEEKDAY_HEADERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 export function MonthGrid({
@@ -29,7 +17,6 @@ export function MonthGrid({
   onOpenDay,
   onOpenWeek,
 }: {
-  /** Every week touching the month, from the selectors, Monday first. */
   rows: readonly CalendarWeekRow[];
   /** The month's long name, for the day cells' accessible labels. */
   monthName: string;
@@ -61,12 +48,6 @@ export function MonthGrid({
   );
 }
 
-/**
- * One day of the grid. Days of the month keep exactly the four states they
- * always had — worked shades at bins b1–b5, past day off dashed, future faint
- * and disabled, today's ring over whichever holds. A spill day wears the same
- * states at low opacity as an inert span.
- */
 function DayCell({
   day,
   monthName,
@@ -108,11 +89,8 @@ function DayCell({
 }
 
 /**
- * One week's takings in the rail: whole pounds over the week's start date, text
- * in the gutter with no tile of its own so it costs the day cells as little
- * width as possible. A week the driver did not work shows an em dash, matching
- * the year level's empty months; a week entirely still to come shows nothing at
- * all and holds its place silently.
+ * An unworked week shows a dash, matching the year level's empty months. A
+ * week entirely in the future renders an empty placeholder.
  */
 function RailCell({ row, onOpen }: { row: CalendarWeekRow; onOpen: (weekStart: string) => void }) {
   if (row.isFuture) return <span aria-hidden="true" />;

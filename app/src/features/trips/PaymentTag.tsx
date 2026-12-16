@@ -9,10 +9,8 @@ interface PaymentTagProps {
 }
 
 /**
- * A quiet method tag on a trip card's meta line: icon + label in the method's
- * meaning-colour over a soft wash of it (`--mc` set inline: cash green, card
- * neutral ink — never the category accent). A legacy fare with no recorded
- * method shows a muted "—" with a hairline ring and no fill, never a guess.
+ * The payment method tag on a trip card, in the method's colour (`--mc`). A
+ * legacy fare with no recorded method shows a muted dash rather than a guess.
  */
 export function PaymentTag({ method }: PaymentTagProps) {
   if (method === undefined) {

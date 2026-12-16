@@ -38,7 +38,6 @@ interface TabBarProps {
   onChange: (tab: Tab) => void;
 }
 
-/** The bottom tab bar switching between Today and Stats. */
 export function TabBar({ active, onChange }: TabBarProps) {
   return (
     <nav

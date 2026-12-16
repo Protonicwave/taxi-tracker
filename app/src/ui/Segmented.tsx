@@ -14,7 +14,6 @@ interface SegmentedProps<T extends string> {
   disabled?: boolean;
 }
 
-/** A pill-style segmented control. Generic over its string value union. */
 export function Segmented<T extends string>({
   options,
   value,

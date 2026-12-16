@@ -19,7 +19,7 @@ export function authErrorMessage(error: unknown): string {
   }
 }
 
-/** Codes for pop-up flows the user cancelled themselves — not worth showing. */
+/** The user cancelled the pop-up, so there is nothing to show. */
 export function isBenignAuthError(error: unknown): boolean {
   const code = authErrorCode(error);
   return code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request';

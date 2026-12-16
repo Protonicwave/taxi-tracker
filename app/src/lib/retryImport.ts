@@ -1,10 +1,7 @@
 /**
- * Wrap a dynamic-import factory with a small retry-and-backoff, so a transient
- * network blip or the brief window during a service-worker swap does not fail the
- * import outright. Returns a promise `React.lazy` can consume; only once every
- * attempt has failed does it reject, letting the error boundary take over.
- *
- * Pure and framework-free: no React, no module state, fully unit-testable.
+ * Retry a dynamic-import factory with a fixed backoff, so a network blip or a
+ * service-worker swap does not fail a `React.lazy` import outright. Rejects
+ * only after every attempt fails, leaving the error boundary to take over.
  */
 export function retryImport<T>(
   factory: () => Promise<T>,

@@ -1,24 +1,15 @@
 /**
- * Shared recovery logic for failed asset loads — the single source of truth for
- * both the React error boundary and the pre-React global guard in `main.tsx`, so
- * the two can never disagree or double-reload. A failed dynamic import (a
- * code-split chunk that a deploy has removed from cache and server, or a
- * transient network blip) is recoverable by a fresh page load: this module
- * detects such failures and performs one guarded, invisible reload per session.
+ * Recovery from failed chunk loads, shared by the React error boundary and the
+ * pre-React guard in `main.tsx` so the two cannot double-reload. A missing
+ * chunk is fixed by a fresh page load, allowed once per session.
  */
 
-/**
- * sessionStorage key marking that this session has already spent its one-shot
- * recovery reload. Session-scoped so a genuinely broken build cannot reload-loop,
- * yet a fresh launch (new session) starts clean.
- */
+/** Per session, so a broken build cannot loop but a new launch starts clean. */
 const RELOAD_FLAG_KEY = 'taxi-tracker:chunk-reloaded';
 
 /**
- * Substrings that identify a chunk / dynamic-import load failure across browsers:
- * Chrome/Node ('Failed to fetch dynamically imported module'), Firefox ('error
- * loading dynamically imported module'), Safari ('Importing a module script
- * failed'), and the classic webpack/Vite 'ChunkLoadError' name.
+ * Chunk-load failure messages: Vite/webpack name, then Chrome, Firefox and
+ * Safari wording.
  */
 const CHUNK_ERROR_PATTERNS = [
   'ChunkLoadError',
@@ -27,7 +18,6 @@ const CHUNK_ERROR_PATTERNS = [
   'Importing a module script failed',
 ];
 
-/** True when the given value looks like a chunk / dynamic-import load failure. */
 export function isChunkLoadError(error: unknown): boolean {
   const parts: string[] = [];
   if (error instanceof Error) {
@@ -35,7 +25,7 @@ export function isChunkLoadError(error: unknown): boolean {
   } else if (typeof error === 'string') {
     parts.push(error);
   } else if (error !== null && typeof error === 'object') {
-    // A few browsers surface a plain object with name/message rather than an Error.
+    // Some browsers surface a plain object rather than an Error.
     const maybe = error as { name?: unknown; message?: unknown };
     if (typeof maybe.name === 'string') parts.push(maybe.name);
     if (typeof maybe.message === 'string') parts.push(maybe.message);
@@ -49,34 +39,28 @@ function defaultReload(): void {
 }
 
 /**
- * Reload the page once per session to recover from a chunk-load failure, guarded
- * by a sessionStorage flag so a still-broken app cannot loop. Returns true if it
- * triggered a reload, false if the one shot was already spent (so the caller can
- * fall back to a visible retry). `reload` is injectable for testing.
+ * Reload once per session. Returns false if the reload was already spent, so
+ * the caller can fall back to a visible retry.
  */
 export function reloadOnceForChunkError(reload: () => void = defaultReload): boolean {
   let alreadyReloaded = false;
   try {
     alreadyReloaded = sessionStorage.getItem(RELOAD_FLAG_KEY) === '1';
   } catch {
-    // sessionStorage can be unavailable (private mode); treat as not-yet-reloaded.
+    // sessionStorage can be unavailable in private mode.
   }
   if (alreadyReloaded) return false;
   try {
     sessionStorage.setItem(RELOAD_FLAG_KEY, '1');
   } catch {
-    // If the flag cannot be persisted we cannot guard against a loop, so we must
-    // not reload — let the visible retry fallback take over instead.
+    // Without the flag a reload could loop, so leave it to the visible retry.
     return false;
   }
   reload();
   return true;
 }
 
-/**
- * Clear the one-shot flag once the app has loaded successfully, so a later update
- * failure in the same session can recover with its own single reload.
- */
+/** Call after a successful load so a later failure gets its own reload. */
 export function clearChunkReloadFlag(): void {
   try {
     sessionStorage.removeItem(RELOAD_FLAG_KEY);
@@ -85,7 +69,6 @@ export function clearChunkReloadFlag(): void {
   }
 }
 
-/** True for a resource-load `error` event from a script or module preload/stylesheet. */
 function isAssetLoadErrorEvent(event: Event): boolean {
   const target = event.target;
   if (target instanceof HTMLScriptElement) {
@@ -98,11 +81,9 @@ function isAssetLoadErrorEvent(event: Event): boolean {
 }
 
 /**
- * Recover from asset-load failures that escape React entirely — a failed entry
- * bundle or module preload that would blank the page before React can mount, or a
- * rejected dynamic import that no boundary caught. Registers two narrow window
- * listeners that trigger the same one-shot reload as the error boundary, and
- * deliberately ignores ordinary runtime errors and rejections.
+ * Catch asset-load failures that escape React, such as a failed entry bundle
+ * before mount or an uncaught dynamic-import rejection. Ordinary runtime
+ * errors are ignored.
  */
 export function installChunkLoadRecovery(): void {
   // Resource-load errors do not bubble, so listen in the capture phase.

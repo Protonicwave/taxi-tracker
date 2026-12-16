@@ -1,10 +1,6 @@
 /**
- * Firestore with an IndexedDB-backed cache so reads and writes work offline
- * and sync when the connection returns. Multi-tab support keeps the cache
- * consistent if the app is open in more than one tab.
- *
- * Kept separate from `auth.ts` so the Firestore SDK is only pulled in by the
- * data layer (and thus the lazily-loaded authed app), not by the sign-in shell.
+ * Persistent IndexedDB cache for offline reads and writes. The multi-tab
+ * manager keeps the cache consistent across open tabs.
  */
 import {
   initializeFirestore,

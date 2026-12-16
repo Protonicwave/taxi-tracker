@@ -1,15 +1,12 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens — the single source of truth, taken from docs/mockup.html
- * (committed light/white theme). Components reference these semantic tokens
- * through Tailwind utilities (bg-panel, text-ink, ...) or the component
- * classes below — never raw hex.
+ * Design tokens. Components use them through Tailwind utilities or the
+ * component classes below, never raw hex.
  *
- * `static` so every token is emitted even when only referenced at runtime
- * (accentVar builds `var(--color-teal)` in inline styles, which the compiler
- * cannot see — without `static` that variable was tree-shaken away and every
- * School Run accent silently resolved to nothing).
+ * `static` emits every token even when it is only referenced at runtime:
+ * accentVar builds `var(--color-teal)` in inline styles, which the compiler
+ * cannot see.
  */
 @theme static {
   /* Surfaces */
@@ -38,14 +35,12 @@
   --color-red: #da5a44;
   --color-teal: #1f9488;
 
-  /* The night marker, while the app is still counting the night before. A cool
-     blue-violet, deliberately neither the accent nor any meaning colour above,
-     so it survives every accent preset. Darkened from the mockup's #5b6bb5,
-     which reads at only 3.96:1 on the app canvas; this clears 5:1 there. */
+  /* The night marker: neither the accent nor a meaning colour, so it survives
+     every accent preset. Clears 5:1 on the app canvas. */
   --color-night: #4d5b9a;
 
-  /* Heat ramp — five ordered steps of the amber hue for the Stats calendar,
-     binned at the driver's own quartiles (see calendarSelection.ts). */
+  /* Heat ramp for the Stats calendar, binned at the user's own quartiles (see
+     calendarSelection.ts). */
   --color-heat-1: #faf0d6;
   --color-heat-2: #f5dea3;
   --color-heat-3: #edc367;
@@ -76,60 +71,44 @@
   --radius-btn: 16px;
   --radius-tile: 16px;
 
-  /*
-   * Elevation — warm-tinted shadows so raised panels read as belonging to the
-   * greige canvas rather than floating on flat white. Three planes: e1 (rows /
-   * cards), e2 (the input console), e3 (deepest lift). Consume them as the
-   * elevation shadow utilities or by name inside component classes.
-   */
+  /* Elevation: warm-tinted shadows. e1 for rows and cards, e2 for the input
+     console, e3 for the deepest lift. */
   --shadow-e1: 0 1px 2px rgba(30, 28, 20, 0.04), 0 2px 8px -3px rgba(30, 28, 20, 0.08);
   --shadow-e2: 0 2px 4px rgba(30, 28, 20, 0.05), 0 12px 26px -12px rgba(30, 28, 20, 0.16);
   --shadow-e3: 0 26px 60px -24px rgba(30, 28, 20, 0.3), 0 10px 26px -16px rgba(30, 28, 20, 0.2);
   /* The frosted tab bar's soft upward lift as content scrolls under it. */
   --shadow-tab-bar: 0 -12px 30px -22px rgba(30, 28, 20, 0.3);
 
-  /*
-   * Re-lit surfaces — every colour a component paints that must differ between
-   * themes lives here, so dark mode is purely the override block below. Light
-   * values are the exact literals these surfaces always used.
-   */
-  /* The hero (meter card): gradient stops, amber-tinted border, warm drop and
-     the two corner glow radials. */
+  /* Colours that differ between themes live here, so dark mode is only the
+     override block below. */
+  /* The meter card hero. */
   --color-hero-a: #ffffff;
   --color-hero-b: #fffcf4;
   --color-hero-line: color-mix(in srgb, var(--color-amber) 16%, var(--color-line));
   --color-glow-1: rgba(255, 192, 42, 0.24);
   --color-glow-2: rgba(255, 196, 46, 0.13);
   --shadow-hero: 0 2px 4px rgba(30, 28, 20, 0.05), 0 18px 36px -16px rgba(217, 148, 0, 0.22);
-  /* Keypad keys and the recessed tray they sit in. A key is a flat surface: `a`
-     to `b` is the gentle vertical fill, `top` is the hairline lip along the top
-     edge and `rim` the hairline along the bottom, and elevation comes from the
-     app's shared --shadow-e1 rather than anything private to the pad.
-
-     It used to be a hand-built dome, which needed a third body stop and a gloss
-     colour on top of these. That went on 2026-07-29 and the tokens went with it;
-     see the note on `.keypad-key` for why. */
+  /* Keypad keys and their tray. `top` is the hairline lip along the top edge
+     and `rim` the hairline along the bottom; elevation comes from
+     --shadow-e1. */
   --color-key-a: #ffffff;
   --color-key-b: #f5f3ee;
   --color-key-top: rgba(255, 255, 255, 0.95);
   --color-key-rim: rgba(30, 28, 20, 0.18);
-  /* The shadow a key casts once it lifts off the tray. */
+  /* The rack focus scrim behind a pressed key. */
   --color-key-cast: rgba(30, 28, 20, 0.42);
   --shadow-key-press: inset 0 2px 6px rgba(30, 28, 20, 0.2);
   /* How far a pressed key comes off the tray. Unitless: every distance in the
-     press scales off it, so re-tuning the whole effect is this one number.
-     1 would be a subtle lift; 4.5 is the signed-off cradle-distance value. */
+     press scales off it. */
   --keypad-pop: 4.5;
   --shadow-tray: inset 0 1px 3px rgba(30, 28, 20, 0.07), inset 0 -1px 0 rgba(255, 255, 255, 0.5);
-  /* The segmented control's lifted active pill (light: the panel white; dark
-     lifts lighter than the panel instead). */
+  /* The segmented control's active pill. */
   --color-seg-active: #ffffff;
   /* The sheet backdrop veil and the sheet panel's upward shadow. */
   --color-veil: color-mix(in srgb, var(--color-meter-bg) 45%, transparent);
   --shadow-sheet: 0 -20px 50px -20px rgba(30, 28, 20, 0.35);
-  /* The edit and Settings sheets' surface. Light: the canvas greige they have
-     always used; dark lifts to the raised bg-2 (the trips panel's surface) so
-     the sheet reads raised off the veiled near-black instead of melting in. */
+  /* The edit and Settings sheets' surface. Dark mode lifts it to bg-2 so the
+     sheet stands off the veil. */
   --color-sheet: #e7e5e0;
   /* The frosted tab bar's translucent fill. */
   --color-tab-frost: color-mix(in srgb, var(--color-panel) 66%, transparent);
@@ -140,56 +119,31 @@
   /* The Add button's green "Added" flash: top gradient stop and its ink. */
   --color-add-ok-a: #3fbe7c;
   --color-add-ok-ink: #ffffff;
-  /* The Add button's resting ink and amber drop shadow — the exact literals
-     it always painted (both themes), lifted to tokens so an accent block can
-     re-tint them. The accent blocks below override with the mockup's
-     derivations; with no accent stamped these values never move. */
+  /* The Add button's resting ink and shadow, as tokens so the accent blocks
+     can re-tint them. */
   --color-add-ink: #241703;
   --shadow-add: 0 8px 20px -8px rgba(227, 154, 0, 0.7);
 
-  /*
-   * Motion — one shared ease, one overshoot-and-settle spring, and three
-   * durations, reused across the redesign so timings stay consistent. The
-   * easings are exposed as timing-function utilities; the durations are
-   * consumed by name inside component classes and arbitrary utilities.
-   */
+  /* Motion: one shared ease, one spring and three durations. */
   --ease-standard: cubic-bezier(0.22, 0.61, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
   --duration-fast: 120ms;
   --duration-base: 220ms;
   --duration-slow: 420ms;
-  /* The keypad launch: a harder overshoot than --ease-spring, so a pressed key
-     reads as thrown off the tray rather than eased up off it. Kept as its own
-     set because retuning the launch must not disturb every other spring in the
-     app.
+  /* The keypad launch. A harder overshoot than --ease-spring, kept separate
+     so retuning it leaves the other springs alone.
 
-     The rise and the fall are NOT symmetrical, and that asymmetry is the point.
+     The rise is long but on a very steep curve, so the key leaves rest fast.
+     Perceived latency comes from the first frames, not the duration:
+     shortening the rise would make it slower off the mark.
 
-     A LONGER RISE THAT LEAVES REST FASTER, and this is the line most likely to
-     be "fixed" by someone who has not read it. The attack runs 160ms, up from
-     110, but on a much steeper curve: initial slope 12.5 against the old 4.6.
-     That is 0.078 of the travel in the first millisecond against 0.042, so the
-     key comes off the tray roughly 1.9× faster than it used to despite the
-     longer duration. Perceived latency is set by how fast the key leaves rest in
-     the first frames, not by how long the animation runs. Shortening the rise
-     back to "restore responsiveness" would make it SLOWER off the mark, not
-     quicker.
+     The fall ends past 1, so the cap dips into the tray on landing and
+     settles back; that dip is the impact. The glyph leaves 30ms late and
+     falls over 300ms, lagging on the way up and catching up at the apex.
 
-     The fall has its own easing now, and it deliberately ends past 1 — the cap
-     dips a hair into the tray on landing and settles back out. That dip is the
-     impact; it is what stops the return reading as a creep home. It used to run
-     on --ease-standard, which is fastest at the very start, so the key was
-     snatched off the apex and then crawled — backwards for something with
-     weight.
-
-     The glyph is no longer welded to the cap: it leaves 30ms late and falls over
-     300ms, so it lags on the way up and catches up during the hang. That
-     follow-through does more for the feel than any of the timings.
-
-     HOW LONG THE KEY SPENDS UP IS NOT HERE. That is LIT_MS in `Keypad.tsx`, the
-     rise plus a dwell at the apex, and it is deliberately LONGER than the rise —
-     they were equal from PR #26 to PR #27, which is exactly why the pop plotted
-     as a triangle wave and read as rigid. Do not re-couple them. (2026-07-29) */
+     How long the key stays up is LIT_MS in `Keypad.tsx`: the rise plus a
+     dwell at the apex. Keep it longer than the rise, or the pop reads as a
+     rigid triangle wave. */
   --ease-launch: cubic-bezier(0.12, 1.5, 0.3, 1);
   --duration-launch-up: 160ms;
   --duration-launch-down: 250ms;
@@ -199,15 +153,9 @@
 }
 
 /*
- * Dark theme — the approved docs/dark-mode-mockup.html, exactly. Not an
- * inversion: the meter aesthetic promoted to every surface. Warm near-black
- * canvas, ink swapped for bone, amber brightened one step so it glows, raised
- * surfaces lighter and amber-lit, recessed ones darker, shadows deepened to
- * true black. Engages only when the theme engine stamps `data-theme="dark"`
- * on <html>; with no attribute the light values above are untouched. Sits
- * outside the cascade layers so it always beats the emitted theme defaults.
- * The `--color-meter-*` family stays as is — the meter palette is already
- * dark by design.
+ * Dark theme, engaged by `data-theme="dark"` on <html>. Unlayered so it beats
+ * the emitted theme defaults. The `--color-meter-*` tokens are already dark
+ * and are not overridden.
  */
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -238,12 +186,10 @@
   --color-red: #ff7e66;
   --color-teal: #3bc7b7;
 
-  /* Lifted well clear of the dark canvas — 7.5:1 on the app background and
-     6.5:1 on a panel — while holding the same cool blue-violet. */
+  /* 7.5:1 on the app background and 6.5:1 on a panel. */
   --color-night: #8f9ce0;
 
-  /* Heat ramp — embers brightening out of the dark; the two hottest bins
-     carry dark ink instead of white. */
+  /* Heat ramp: the two hottest bins carry dark ink. */
   --color-heat-1: #2b2211;
   --color-heat-2: #4a3910;
   --color-heat-3: #7a5910;
@@ -251,7 +197,7 @@
   --color-heat-5: #f5ae17;
   --color-heat-ink: #1a1409;
 
-  /* Elevation — true-black equivalents of the warm light stack. */
+  /* Elevation */
   --shadow-e1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 8px -3px rgba(0, 0, 0, 0.5);
   --shadow-e2: 0 2px 4px rgba(0, 0, 0, 0.4), 0 12px 26px -12px rgba(0, 0, 0, 0.65);
   --shadow-e3: 0 26px 60px -24px rgba(0, 0, 0, 0.75), 0 10px 26px -16px rgba(0, 0, 0, 0.55);
@@ -266,9 +212,8 @@
   --shadow-hero: 0 2px 4px rgba(0, 0, 0, 0.4), 0 18px 44px -16px rgba(255, 174, 31, 0.2);
   --color-key-a: #302a20;
   --color-key-b: #221d15;
-  /* A flat key leans harder on its top lip than the old dome did, and on a
-     near-black canvas that lip is most of what separates a key from the tray.
-     Hence the light hairline above and the near-black one below. */
+  /* On a near-black canvas the top lip is most of what separates a key from
+     the tray. */
   --color-key-top: rgba(255, 255, 255, 0.08);
   --color-key-rim: rgba(0, 0, 0, 0.6);
   --color-key-cast: rgba(0, 0, 0, 0.78);
@@ -286,26 +231,16 @@
 }
 
 /*
- * Accent presets — the approved docs/accent-themes-mockup.html, exactly. An
- * accent is a family, not a colour: accent, bright, soft wash, the five
- * heat-ramp steps, the heat ink, the two glows and the re-lit hero/Add
- * surfaces, hand-tuned per theme so every ramp keeps amber's lightness
- * ladder (quartile bins stay ordered, inks stay legible). Engages only when
- * the theme engine stamps `data-accent` on <html> beside `data-theme`; with
- * no attribute the amber families above are untouched — Taxi Amber is the
- * absence of the attribute, exactly as light is the absence of data-theme.
- * Meaning never re-colours: surfaces, ink, lines, elevation, red, green,
- * School Run's teal and the meter/toast palette are identical in every
- * accent. Unlayered like the dark block so they beat the emitted theme
- * defaults; the [data-accent][data-theme='dark'] pairs beat both the light
- * accent blocks and the dark base on attribute count.
+ * Accent presets, engaged by `data-accent` on <html>. Taxi Amber is the
+ * absence of the attribute. Each accent is a family hand-tuned per theme so
+ * every heat ramp keeps amber's lightness ladder. Surfaces, ink, red, green,
+ * School Run's teal and the meter and toast palette never change. Unlayered
+ * like the dark block; the [data-accent][data-theme='dark'] pairs win on
+ * attribute count.
  */
 
-/* Shared derivations for ANY stamped accent (the engine never stamps amber —
-   the base literals above are the amber truth). The hero re-lights off the
-   accent so a cool preset doesn't sit on a warm card, and the Add button's
-   ink and drop follow the mockup's recipes. These read the accent family at
-   use-time, so the one pair serves every preset in both themes. */
+/* Shared derivations for any stamped accent; the engine never stamps amber.
+   They read the accent family at use time, so one pair serves every preset. */
 :root[data-accent] {
   --color-hero-b: color-mix(in srgb, var(--color-amber-soft) 26%, #ffffff);
   --shadow-hero:
@@ -322,7 +257,7 @@
     0 18px 44px -16px color-mix(in srgb, var(--color-amber) 24%, transparent);
 }
 
-/* Ocean — cool, steady, easy on the eyes */
+/* Ocean */
 :root[data-accent='ocean'] {
   --color-amber: #1878c8;
   --color-amber-bright: #4aa3ee;
@@ -350,7 +285,7 @@
   --color-glow-2: rgba(130, 196, 255, 0.13);
 }
 
-/* Violet — rich, plummy, a bit of luxury */
+/* Violet */
 :root[data-accent='violet'] {
   --color-amber: #7a4bd6;
   --color-amber-bright: #9e77ec;
@@ -378,7 +313,7 @@
   --color-glow-2: rgba(195, 169, 255, 0.13);
 }
 
-/* Rose — warm like amber, but pink instead of gold */
+/* Rose */
 :root[data-accent='rose'] {
   --color-amber: #d23369;
   --color-amber-bright: #f0669a;
@@ -406,7 +341,7 @@
   --color-glow-2: rgba(255, 157, 190, 0.12);
 }
 
-/* Graphite — near-neutral steel, for someone who finds colour loud */
+/* Graphite */
 :root[data-accent='graphite'] {
   --color-amber: #48657f;
   --color-amber-bright: #7b94ab;
@@ -435,20 +370,13 @@
 }
 
 /*
- * Custom — his own colour. Not a free colour picker: the hue slider is the
- * only input. Every token is an OKLCH formula (the mockup's, verbatim)
- * locking the presets' lightness/chroma ladder and leaving just the hue
- * free, so no position on the wheel can produce an illegible ramp or wrong
- * ink. The theme engine (lib/theme.ts) sets two inline variables on <html>:
- * --hue (0–360, the wheel position) and --yb (0–1, the "yellow boost" — a
- * smooth bump around hue 85°, exp(-(d/45)²) on circular hue distance,
- * lifting the whole ladder toward amber's, since yellow must stay light to
- * stay yellow; darker = brown). The defaults below only cover a stamped
- * attribute with no engine vars. Out-of-gamut chroma at extreme hues is
- * gamut-mapped by the browser (chroma clips; lightness and hue hold). On an
- * engine without oklch() support none of this parses and the amber base
- * tokens show through — the correct failure. The shared [data-accent] pair
- * above already re-lights the hero and Add button off these tokens.
+ * Custom accent: the hue slider is the only input. Every token is an OKLCH
+ * formula that fixes the presets' lightness and chroma ladder and leaves the
+ * hue free, so no hue gives an illegible ramp. lib/theme.ts sets --hue (0 to
+ * 360) and --yb (0 to 1), a "yellow boost" that lifts the ladder near hue 85,
+ * because yellow must stay light to stay yellow. The defaults below cover a
+ * stamped attribute with no engine variables. Without oklch() support none of
+ * this parses and the amber base shows through, which is the right failure.
  */
 :root[data-accent='custom'] {
   --hue: 250;
@@ -480,12 +408,8 @@
 }
 
 /*
- * Theme cross-fade — while the engine (lib/theme.ts) holds .theme-fade on
- * <html> around an Appearance switch, every colour-bearing property eases
- * over 380ms instead of snapping, so the whole app melts between themes
- * (the approved mockup's `.theming` behaviour, exactly). Wrapped in
- * no-preference so reduced motion could never fade even if the class
- * appeared — though the engine also skips adding it.
+ * Theme cross-fade while lib/theme.ts holds .theme-fade on <html>. The engine
+ * also skips the class under reduced motion.
  */
 @media (prefers-reduced-motion: no-preference) {
   :root.theme-fade *,
@@ -501,8 +425,7 @@
 }
 
 @layer base {
-  /* Native controls and scrollbars follow the theme; the dark block above
-     flips this to `dark` alongside the tokens. */
+  /* The dark block flips this to `dark`. */
   :root {
     color-scheme: light;
   }
@@ -517,11 +440,9 @@
   body {
     font-family: var(--font-sans);
     color: var(--color-ink);
-    /* Match the app canvas, not white: the greige backdrop is what shows
-       through when a phone rubber-bands past the bottom of the scroll area,
-       so keeping it white leaks a white strip on overscroll. */
+    /* Match the canvas so overscroll rubber-banding shows no white strip. */
     background: var(--color-bg);
-    /* Stop the elastic overscroll from chaining up to the page/body. */
+    /* Stop overscroll chaining up to the page. */
     overscroll-behavior: none;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -533,12 +454,8 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /*
-   * A single, consistent keyboard-focus ring across every interactive element.
-   * Only shows for keyboard users (:focus-visible), follows each element's
-   * border-radius, and sits in the base layer so a component can still opt out
-   * with an `outline-none` utility (e.g. the edit sheet's focus container).
-   */
+  /* Keyboard focus ring. In the base layer so an `outline-none` utility can
+     opt out. */
   :focus-visible {
     outline: 2px solid var(--color-amber);
     outline-offset: 2px;
@@ -546,23 +463,16 @@
 }
 
 @layer components {
-  /* ---- app canvas (depth plane 1) ---- */
-  /* The warm greige wash the whole authed app sits on; every raised panel
-     (console, hero, rows) lifts off it via the elevation tokens above. */
+  /* ---- app canvas ---- */
   .app-canvas {
     background: radial-gradient(130% 80% at 50% -8%, var(--color-bg-2), var(--color-bg) 62%);
   }
 
   /* ---- Today's one-screen frame ----
-     The Today tab is one fixed column — header, hero, console — sized to the
-     viewport with no page scrolling; the console flexes to absorb the leftover
-     height. The bottom padding clears the floating tab bar exactly (9px top
-     pad + ~48px icon-and-label content + its safe-area-aware bottom pad) plus
-     a hair of clearance, so the console ends flush above the bar. The
-     wrapper keeps `overflow-y: auto` (set as a utility alongside this class)
-     as the short-viewport guard: normally the stack fits exactly and nothing
-     scrolls, but when the viewport cannot hold the tray at its 250px minimum
-     the page scrolls rather than crushing the keys. */
+     The bottom padding clears the floating tab bar (9px top pad, about 48px of
+     content and its safe-area bottom pad). The wrapper's `overflow-y: auto`
+     utility is the short-viewport guard: when the tray cannot fit at its 250px
+     minimum, the page scrolls rather than crushing the keys. */
   .today-frame {
     display: flex;
     flex-direction: column;
@@ -570,13 +480,8 @@
   }
 
   /* ---- Stats' one-screen frame ----
-     The same shape for the Stats tab, modelled on `.today-frame`: header,
-     hero and calendar share the viewport as one fixed column, the calendar
-     stage absorbing the leftover height (see `.cal-stage`), with the same
-     tab-bar-clearing bottom pad so the stage ends flush above the bar. The
-     wrapper's `overflow-y: auto` is the same short-viewport guard: the
-     month and year stages refuse to shrink below their grids, so a viewport
-     too short for them scrolls the page rather than crushing the squares. */
+     Mirrors `.today-frame`. The month and year stages refuse to shrink below
+     their grids, so a short viewport scrolls instead. */
   .stats-frame {
     display: flex;
     flex-direction: column;
@@ -584,41 +489,11 @@
   }
 
   /* ---- frosted floating tab bar ---- */
-  /* Translucent + blurred so content shows through as it passes under.
-
-     PERF, 2026-07-28: the radius came down from 22px to 10px and `saturate(1.7)`
-     was dropped. A backdrop blur is a live pass over everything behind the
-     element, full-width, and it is the one such pass the app pays on EVERY
-     screen rather than only on the keypad — which is why it was in scope for the
-     device pass at all.
-
-     The measurement that set the value is worth recording, because it is not
-     what the plan expected. With the bar shot over real Stats content at
-     375×812 @3x in both themes, every radius from 22px down to 0 came out
-     PIXEL-IDENTICAL. The reason is that nothing is actually behind this bar:
-     `.today-frame` and `.stats-frame` both reserve `59px + max(24px,
-     safe-area-inset-bottom)` of bottom padding, which is at least the bar's own
-     height, so content stops flush at its top edge instead of scrolling under
-     it. The frames only become scrollable at all below a ~560px viewport, and
-     even fully scrolled no content element overlaps the bar. What the blur is
-     compositing today is the flat page background.
-
-     So the radius is kept, not deleted, but kept cheap. It stays because the
-     backdrop is not guaranteed flat forever — iOS rubber-band overscroll drags
-     real content under a fixed bar, and no desktop browser reproduces that, so
-     this is exactly the kind of thing the last device pass would have caught if
-     anyone had looked. 10px at 3× is 30 device pixels of blur, far more than
-     enough to reduce 12–16px text to a smear behind a 66–68% tint, and it costs
-     roughly half of what 22px did. `saturate(1.7)` went because it was acting on
-     that flat background alone — worth 0.18/255 mean difference across the whole
-     bar, which is not a picture, just a bill.
-
-     If Phase 4 finds the bar still expensive on the driver's phone, the next
-     move is already written: drop `backdrop-filter` entirely and let the
-     `@supports not` fallback below become the only bar. It is a near-solid
-     colour, it is already proven legible, and the measurement above says the
-     driver would not see the difference. That is a bigger call than a radius
-     cut, so it is not taken here. */
+  /* The frames' bottom padding stops content at the bar's top edge, so the
+     blur normally composites only the flat background. It stays for iOS
+     rubber-band overscroll, which drags real content under the bar. 10px is
+     ample at 3x and costs about half of a larger radius. If it proves too
+     expensive on device, drop `backdrop-filter` and rely on the fallback. */
   .tab-bar {
     background: var(--color-tab-frost);
     -webkit-backdrop-filter: blur(10px);
@@ -634,15 +509,14 @@
     }
   }
 
-  /* ---- meter hero card (light, amber-forward: the warmest surface, not the
-     darkest; strongest lift on screen so it reads as the hero) ---- */
+  /* ---- meter hero card ---- */
   .meter-card {
     background: linear-gradient(165deg, var(--color-hero-a) 0%, var(--color-hero-b) 100%);
     border: 1px solid var(--color-hero-line);
     box-shadow: var(--shadow-hero);
   }
-  /* Warm amber corner glow that slowly breathes and drifts, so the hero reads as
-     live/earning. Both animations sit under the global reduced-motion guard. */
+  /* Corner glow that breathes and drifts, under the global reduced-motion
+     guard. */
   .meter-glow {
     position: absolute;
     inset: -20%;
@@ -683,10 +557,9 @@
     color: var(--color-amber);
   }
 
-  /* ---- Today reveal: dim load, then a settle + glow bloom ----
-     While the day's figures load, the hero sits softly dimmed — never a hard
-     black £0. This is a static state (no animation), so it holds identically
-     under reduced motion and simply clears the instant data lands. */
+  /* ---- Today reveal ----
+     A static dimmed state while figures load, so it holds under reduced
+     motion. */
   .meter-card.is-loading .meter-digits {
     color: color-mix(in srgb, var(--color-amber) 40%, var(--color-muted));
     opacity: 0.5;
@@ -701,10 +574,7 @@
     opacity: 0.16;
     animation: none;
   }
-  /* The moment data lands: the whole card settles once while the amber glow
-     blooms and then resumes its breathing. The count-up itself lives in
-     useCountUp; these fire once per open and sit under the global
-     reduced-motion guard, which snaps straight to the settled state. */
+  /* Plays once when data lands. The count-up lives in useCountUp. */
   .meter-card.arrive {
     animation: hero-arrive 620ms var(--ease-standard) both;
   }
@@ -739,11 +609,9 @@
     }
   }
 
-  /* ---- tappable hero: the whole meter card opens the trips sheet ----
-     Resets the button chrome the card variant picks up, and presses down
-     slightly on tap. The press uses the independent `scale` property rather
-     than `transform`: the arrive animation's fill holds `transform` after the
-     reveal, and `scale` composes with it instead of being overridden. */
+  /* ---- tappable hero ----
+     The press uses the `scale` property, not `transform`: the arrive
+     animation's fill holds `transform`, and `scale` composes with it. */
   .meter-tap {
     display: block;
     width: 100%;
@@ -757,18 +625,12 @@
   }
 
   /* ---- Stats calendar: one calendar, three zoom levels ----
-     The Stats tab's body. The breadcrumb is the period picker; every level
-     renders inside the stage, which fills the height the frame leaves so a
-     tap never grows or shrinks the tab; day cells shade at the driver's own
-     quartile bins via the heat tokens. Values lifted from
-     docs/calendar-stats-mockup.html and docs/month-hero-mockup.html. */
+     The stage fills the frame's leftover height so a zoom never resizes the
+     tab. Day cells shade at the user's own quartile bins. */
 
-  /* ---- the hero block: one centred block on the Today hero's re-lit
-     surface, identical at every zoom level — breadcrumb on top, the period
-     total big and amber with the ‹ › steppers flanking it, the small-caps
-     day-rate beneath. Values lifted from docs/month-hero-mockup.html; every
-     colour comes through the theme's hero and glow tokens, so each theme
-     derives its own hero for free. */
+  /* ---- calendar hero ----
+     Identical at every zoom level, coloured through the hero and glow
+     tokens. */
   .cal-hero {
     position: relative;
     overflow: hidden;
@@ -781,7 +643,7 @@
     border: 1px solid var(--color-hero-line);
     box-shadow: var(--shadow-hero);
   }
-  /* the lamp: a faint amber wash bleeding down from the hero's top edge */
+  /* A faint wash from the hero's top edge. */
   .cal-hero::before {
     content: '';
     position: absolute;
@@ -818,9 +680,7 @@
     font-weight: 750;
     letter-spacing: 0;
   }
-  /* the supporting line rides as a centred flex row with a reserved height,
-     so the day level's Today tag never grows the hero — the block keeps one
-     size at every zoom level */
+  /* A reserved height, so the day level's Today tag never grows the hero. */
   .cal-hero-sub {
     position: relative;
     display: flex;
@@ -843,9 +703,7 @@
     color: color-mix(in srgb, var(--color-amber) 55%, transparent);
   }
 
-  /* the zoom trail, e.g. `2026 › July › Wed 22` — pill buttons, centred at
-     the top of the hero, above the lamp; the pills sit light against the
-     hero surface */
+  /* The zoom trail, for example `2026 › July › Wed 22`. */
   .cal-crumbs {
     position: relative;
     display: flex;
@@ -869,7 +727,7 @@
       background var(--duration-fast) var(--ease-standard),
       color var(--duration-fast) var(--ease-standard);
   }
-  /* the crumb for the level being shown: amber, present, not a link anywhere */
+  /* The crumb for the level being shown. */
   .cal-crumb.here {
     background: var(--color-amber-soft);
     color: var(--color-amber);
@@ -883,16 +741,12 @@
     color: var(--color-muted);
   }
 
-  /* ---- the payment split strip: one line between the hero and the stage at
-     every zoom, saying how much of the period came in as cash and how much on
-     card. Four states share one seat and one height, so flicking between a
-     recorded month, an older one and an empty one never moves the calendar
-     below: an answer (a real button, opening the sheet), the same answer
-     narrowed to its recorded range, a quiet locked line, or an invisible
-     placeholder. Values lifted from docs/cash-card-gated-mockup.html. Cash and
-     card carry their meaning colour through `--mc` set inline (green and
-     neutral ink, via `paymentColourVar`), never the category accent — so the
-     payment axis holds still under every accent preset. */
+  /* ---- payment split strip ----
+     Four states share one seat and one height, so switching periods never
+     moves the calendar: an answer that opens the sheet, the same answer
+     narrowed to its recorded range, a locked line, or an invisible
+     placeholder. Cash and card colour through `--mc`, never the category
+     accent. */
   .cal-split {
     flex: 0 0 auto;
     display: flex;
@@ -912,12 +766,11 @@
       background var(--duration-fast) var(--ease-standard),
       transform var(--duration-fast) var(--ease-standard);
   }
-  /* the quiet pressed state — the line is flat until it is touched */
   .cal-split:active {
     transform: scale(0.985);
     background: var(--color-panel-2);
   }
-  /* the narrowed range label, said on the line itself and again in the sheet */
+  /* The narrowed range label. */
   .cal-split-from {
     font-size: 10px;
     font-weight: 800;
@@ -951,7 +804,6 @@
     font-weight: 800;
     color: var(--color-muted);
   }
-  /* locked: the same seat, the same height, and nothing to tap */
   .cal-split.locked {
     cursor: default;
     font-size: 11px;
@@ -966,18 +818,15 @@
     margin-right: 5px;
     opacity: 0.55;
   }
-  /* absent: no worked days in the period at all — the seat is held, silently */
+  /* No worked days in the period: the seat is held. */
   .cal-split.gone {
     visibility: hidden;
     pointer-events: none;
   }
 
-  /* The zoom stage: fills whatever height remains between the hero and the
-     tab bar inside the Stats frame, so every level holds one size by
-     construction. At the month and year levels it refuses to shrink below
-     its grid — squares stay square and a too-short viewport scrolls the
-     page instead (the frame's guard) — and centres the grid in the
-     leftover height. */
+  /* The zoom stage fills the height between the hero and the tab bar, so
+     every level holds one size. At the month and year levels it refuses to
+     shrink below its grid, so a short viewport scrolls instead. */
   .cal-stage {
     display: flex;
     flex-direction: column;
@@ -985,33 +834,21 @@
     justify-content: center;
     margin-top: 6px;
   }
-  /* The day level's stage may shrink instead: its fare list scrolls
-     internally (see `.cal-day-cards`), so the page holds still however
-     many fares the day carries. */
+  /* The day level may shrink: its fare list scrolls internally. */
   .cal-stage.day {
     flex-shrink: 1;
     min-height: 0;
     justify-content: flex-start;
     margin-top: 0;
   }
-  /* The year level's stage is a size container so the minis can fit
-     themselves to its height (see `.cal-year`). `contain: size` zeroes the
-     stage's intrinsic height, so flex gives it exactly the leftover space;
-     the fixed floor is its short-viewport guard (the keypad tray's
-     pattern): below it the page scrolls rather than shrinking the minis
-     past legibility.
-
-     The floor came down from 450px to 420px when the split strip took its
-     ~30px seat above the stage, so the year level costs exactly what it did
-     before the strip existed rather than 30px more. Measured in Chrome at
-     375x667: 70px of overflow before the strip, 100px with it, and 70px again
-     at this floor. */
+  /* A size container so the minis fit its height (see `.cal-year`).
+     `contain: size` zeroes its intrinsic height, so flex gives it exactly the
+     leftover space; the floor is the short-viewport guard. */
   .cal-stage.year {
     container-type: size;
     min-height: 420px;
   }
 
-  /* the ‹ › stepper buttons flanking the hero's amount */
   .cal-step {
     width: 32px;
     height: 32px;
@@ -1036,21 +873,15 @@
     box-shadow: none;
   }
 
-  /* The month grid: 7 columns at its natural height — cells size themselves
-     square off the column width — centred by the stage in whatever height
-     remains, never stretched. */
+  /* Cells size themselves square off the column width. */
   .cal-grid {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
     gap: 5px;
   }
-  /* The month level adds the week rail as an eighth gutter column. The two
-     tokens are the whole fit, kept together so the rail can be tuned in one
-     place: at a 375px viewport the frame's 18px side padding leaves 339px, so
-     the day cells get (339 - 36 - 7 x 3) / 7 = 40.3px each, which is the floor
-     they must not go under. The column gap tightens from 5px to 3px to buy the
-     rail its width; the row gap stays at 5px, so the grid's rhythm down the
-     screen is unchanged. */
+  /* The month level adds the week rail as an eighth column. At a 375px
+     viewport the day cells get (339 - 36 - 7 x 3) / 7 = 40.3px each, which is
+     the floor they must not go under. */
   .cal-grid.railed {
     --cal-rail-w: 36px;
     --cal-rail-gap: 3px;
@@ -1065,16 +896,14 @@
     text-align: center;
     padding-bottom: 2px;
   }
-  /* the rail's own header, quieter than the weekday letters: it labels a
-     gutter, it is not one of the seven columns */
+  /* The rail's header labels a gutter, so it is quieter than the weekdays. */
   .cal-dow.rail {
     font-size: 8.5px;
     letter-spacing: 0.05em;
     color: color-mix(in srgb, var(--color-muted) 80%, transparent);
   }
-  /* Day cells — exactly four states: worked = heat bin b1–b5, past day off =
-     dashed outline, future = faint outline (disabled); today's amber ring
-     layers on top of whichever state holds. */
+  /* Day cells: worked (heat bins b1 to b5), past day off (dashed), future
+     (faint, disabled). Today's ring layers on top of any state. */
   .cal-cell {
     aspect-ratio: 1;
     border-radius: 9px;
@@ -1122,11 +951,9 @@
     background: var(--color-heat-5);
     color: var(--color-heat-ink);
   }
-  /* Dark only: the two hottest month cells genuinely glow — his best days
-     shine out of the near-black. Minis are excluded (too small; the glow
-     would smear into a blur). */
-  /* Derived from heat-5 (dark's #f5ae17 at 50%/60% — the exact rgba values
-     these always used), so every accent's best days glow in its own colour. */
+  /* Dark only: the two hottest cells glow, derived from heat-5 so every
+     accent glows in its own colour. Minis are excluded; the glow would
+     smear. */
   :root[data-theme='dark'] .cal-cell.b4 {
     box-shadow: 0 0 10px -4px color-mix(in srgb, var(--color-heat-5) 50%, transparent);
   }
@@ -1138,18 +965,15 @@
       0 0 0 2px var(--color-panel),
       0 0 0 3.5px var(--color-amber);
   }
-  /* The neighbouring month's days, carried by a true Mon-to-Sun row. They wear
-     their own shade or dash so the row reads as a whole week, but faded well
-     back: the month on screen is still the subject. Inert, and `aria-hidden`
-     in the markup, so they cost the grid no tab stop and no announcement. */
+  /* The neighbouring month's days in a full Mon to Sun row, faded back.
+     Inert and `aria-hidden` in the markup, so no tab stop or announcement. */
   .cal-cell.spill {
     opacity: 0.3;
     cursor: default;
   }
 
-  /* The week rail: a total per row in the gutter, text with no tile chrome of
-     its own so it takes the least width it can from the day cells. Right
-     aligned, because the figures are what the eye runs down. */
+  /* The week rail: a total per row, without tile chrome so it takes the
+     least width from the day cells. */
   .cal-rail {
     display: flex;
     flex-direction: column;
@@ -1184,18 +1008,15 @@
     line-height: 1;
     color: var(--color-muted);
   }
-  /* a week he did not work: the em dash sits back, like the empty mini month */
+  /* A week with no work. */
   .cal-rail.empty .cal-rail-amt {
     font-weight: 700;
     color: color-mix(in srgb, var(--color-muted) 70%, transparent);
   }
 
-  /* The week level: the week's seven days as rows — weekday and date, a bar,
-     the day's takings — then the comparison with the driver's usual week. The
-     bars run against the personal p90 (`--color-heat-4`, the shade the grid
-     gives a strong day, with `--color-heat-5` for one above it), never against
-     the week's own peak, so a full track means the same thing in every week
-     and the level agrees with the month grid it came from. */
+  /* The week level. Bars run against the user's personal p90, not the week's
+     own peak, so a full track means the same in every week and agrees with
+     the month grid. */
   .cal-week {
     display: flex;
     flex-direction: column;
@@ -1251,8 +1072,7 @@
     border-radius: 100px;
     background: var(--color-heat-4);
   }
-  /* a day above his p90: the grid's hottest shade, so his best days stand out
-     of the week exactly as they stand out of the month */
+  /* A day above the user's p90 takes the grid's hottest shade. */
   .cal-wday-bar.hot {
     background: var(--color-heat-5);
   }
@@ -1262,7 +1082,6 @@
     text-align: right;
     color: var(--color-ink);
   }
-  /* a day off: the empty dashed track of the grid's own off cell */
   .cal-wday.off .cal-wday-track {
     background: transparent;
     border: 1px dashed color-mix(in srgb, var(--color-line) 80%, var(--color-muted));
@@ -1278,9 +1097,8 @@
   .cal-wday.today .cal-wday-name {
     color: var(--color-amber);
   }
-  /* The week against his usual one, when there is enough history to say. Green
-     where the week came out ahead; otherwise the quiet panel, because a week
-     below the median is the ordinary case, not a warning. */
+  /* The week against the user's usual one. Green when ahead; otherwise the
+     quiet panel, because a week below the median is not a warning. */
   .cal-wcompare {
     display: flex;
     align-items: flex-start;
@@ -1309,26 +1127,19 @@
     color: var(--color-green);
   }
 
-  /* The year level: twelve mini heatmap months in a 3×4 grid. Each mini is one
-     button — month name, a tiny 7-column dot grid (decorative; the button
-     itself carries the accessible name) and the month's takings. Future months
-     are faint and not tappable; today's dot wears a thin amber ring. */
+  /* The year level: twelve mini months in a 3 by 4 grid. Each mini is one
+     button; its dot grid is decorative and the button carries the name. */
   .cal-year {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 8px 12px;
-    /* Height-fit: the twelve minis must never spill under the tab bar or the
-       hero (the approved mockup lets them bleed under its frosted bar; the
-       app must not), so on short viewports the grid narrows until its
-       natural height fits the stage — cells shrink but stay square, and
-       everything stays visible. The grid's height is linear in its width:
-       each mini row is its fixed chrome (name, takings, paddings — with the
-       three row gaps that is the 186px, sized for a worst-case year of
-       six-week months) plus six square cells that scale with the width at
-       about 1.1px of height per 1px of grid width. On tall viewports the
-       cap exceeds 100% and the grid renders full-width, exactly as shipped.
-       Where container units are unsupported they fall back to viewport
-       units, which resolves past 100% — full width, the shipped layout. */
+    /* Height fit: the minis must never spill under the tab bar or the hero,
+       so on short viewports the grid narrows until it fits the stage. Height
+       is linear in width: 186px of fixed chrome (names, totals, paddings and
+       row gaps, sized for a year of six-week months) plus about 1.1px of
+       height per 1px of width. On tall viewports the cap exceeds 100%. Where
+       container units are unsupported they fall back to viewport units, which
+       also resolves past 100%. */
     width: min(100%, calc((100cqh - 186px) / 1.1));
     margin-inline: auto;
   }
@@ -1363,8 +1174,7 @@
     grid-template-columns: repeat(7, 1fr);
     gap: 2.5px;
   }
-  /* Mini day dots — the same four states as the month grid's cells, shrunk:
-     worked = heat bin, past off = quiet panel fill, future = fainter still. */
+  /* Mini day dots: the month grid's states, shrunk. */
   .cal-mini-cell {
     aspect-ratio: 1;
     border-radius: 3px;
@@ -1401,10 +1211,9 @@
     color: var(--color-muted);
   }
 
-  /* The day level: under the shared hero (which carries the day's takings and
-     trips count), the category split when both kinds of fare are present, then
-     the day's fares as read-only cards in natural page flow. A day with no
-     fares centres the day-off note in the stage instead. */
+  /* The day level: the category split when both kinds of fare are present,
+     then the day's fares as read-only cards. A day with no fares centres the
+     day-off note instead. */
   .cal-day {
     flex: 1;
     min-height: 0;
@@ -1415,7 +1224,7 @@
     justify-content: center;
     padding-bottom: 26px;
   }
-  /* the split bar: segments sized by amount, a 2px panel seam between them */
+  /* Segments sized by amount, with a 2px panel seam between them. */
   .cal-day-split {
     display: flex;
     height: 9px;
@@ -1431,7 +1240,6 @@
   .cal-day-split-seg + .cal-day-split-seg {
     box-shadow: inset 2px 0 0 var(--color-panel);
   }
-  /* the swatched legend line under the split, centred */
   .cal-catkey {
     display: flex;
     flex-wrap: wrap;
@@ -1457,10 +1265,9 @@
     border-radius: 2px;
     flex: 0 0 auto;
   }
-  /* The day's fares: the Today card anatomy (`.card-row` and friends) inside a
-     read-only frame — no swipe, no edit. A long list scrolls inside itself so
-     the page never moves; the min-height keeps at least a card and a half in
-     view before the frame's short-viewport guard scrolls the page instead. */
+  /* The day's fares reuse the Today card anatomy, read-only. A long list
+     scrolls inside itself; the min-height keeps a card and a half in view
+     before the frame's short-viewport guard takes over. */
   .cal-day-cards {
     display: flex;
     flex-direction: column;
@@ -1475,14 +1282,13 @@
   .cal-day-card {
     position: relative;
     overflow: hidden;
-    /* Never compress inside the height-capped list — overflow scrolls instead. */
+    /* Never compress inside the height-capped list. */
     flex-shrink: 0;
     background: var(--color-panel);
     border: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
     border-radius: var(--radius-tile);
     box-shadow: var(--shadow-e1);
   }
-  /* the centred quiet note for a past day with no fares */
   .cal-day-note {
     margin-top: 12px;
     padding: 11px 12px;
@@ -1494,7 +1300,7 @@
     color: var(--color-ink-2);
     text-align: center;
   }
-  /* the live "Today" tag in the hero's supporting line on the current day */
+  /* The "Today" tag in the hero's supporting line. */
   .cal-tag {
     display: inline-flex;
     align-items: center;
@@ -1511,20 +1317,16 @@
     background: var(--color-amber-soft);
   }
 
-  /* ---- input console (depth plane 2): the trio grouped as one instrument ---- */
+  /* ---- input console ---- */
   .input-console {
     background: var(--color-panel);
     border: 1px solid var(--color-line);
     box-shadow: var(--shadow-e2);
   }
-  /* The readout, read at cradle distance: the pounds hold the container's full
-     44px and its colour, so `.amount-pounds` needs no rules of its own, while the
-     separator becomes a raised middot (a full stop at this size is nearly
-     invisible, which is the whole problem) and the pence drop to 26px and to
-     muted, sitting up on the pounds' cap height like a price tag. The decimal
-     position then reads by size contrast rather than by finding a dot. The
-     raised parts stay inside the pounds' line box, so the console keeps its
-     exact height. */
+  /* The readout is read at arm's length, where a full stop is nearly
+     invisible. The separator becomes a raised middot and the pence drop to
+     26px and muted, so the decimal position reads by size contrast. The raised
+     parts stay inside the pounds' line box, so the console keeps its height. */
   .amount-sep,
   .amount-pence {
     font-size: 26px;
@@ -1538,17 +1340,11 @@
     vertical-align: 0.52em;
     letter-spacing: 0;
   }
-  /* A readout with a real amount in it takes the driver's accent, so the fare he
-     is typing belongs with the takings total sitting above it. These are not new
-     colours: they are the hero's own two recipes, `.meter-digits` for the figure
-     and `.meter-symbol` for the small parts, one size down. Please leave them
-     spelt this way rather than "tidying" them into a token of their own — reading
-     `--color-amber` directly is what makes one rule serve all six accents and the
-     Custom hue, since every accent block overrides that token.
-     `.amount-sym` carries the £ so the stylesheet, not a `text-muted` utility,
-     owns its colour; a utility would out-specify these rules and the accent would
-     silently never arrive. An empty readout is left alone: it stays muted, which
-     is what says "nothing entered yet". */
+  /* A live readout reuses the hero's `.meter-digits` and `.meter-symbol`
+     recipes. Keep them reading `--color-amber` directly rather than a token of
+     their own: every accent block overrides it, so one rule serves all accents.
+     `.amount-sym` owns the £ colour here because a `text-muted` utility would
+     out-specify these rules and the accent would never arrive. */
   .amount-live {
     color: var(--color-amber);
   }
@@ -1560,8 +1356,7 @@
   .amount-live .amount-pence {
     color: color-mix(in srgb, var(--color-amber) 58%, var(--color-muted));
   }
-  /* The short underline under the amount; muted and narrow until a real amount is
-     entered, then it widens and takes the selected category's accent (set inline). */
+  /* The underline's active width and accent are set inline. */
   .amount-rule {
     height: 3px;
     width: 40px;
@@ -1574,130 +1369,71 @@
       width var(--duration-base) var(--ease-standard);
   }
 
-  /* ---- keypad: squircle illuminated keys sunk into a recessed tray ---- */
+  /* ---- keypad ---- */
   .keypad-tray {
     background: var(--color-panel-2);
     box-shadow: var(--shadow-tray);
   }
   .keypad-key {
-    /* The category accent, handed down from `Keypad`'s container as
-       --keypad-accent. The Settings quick-fare editor renders the pad with no
-       accent at all, so every use of it resolves through this one fallback. */
+    /* The Settings quick-fare editor renders the pad with no accent, so it
+       falls back here. */
     --key-accent: var(--keypad-accent, var(--color-amber));
-    /* What a press floods with: the accent for the digits, red for ⌫, which
-       overrides it below. Because the difference lives in a custom property,
-       ONE lit rule serves all twelve keys — there is no longer a `.is-back
-       .is-lit` rule that has to out-specify the accent one, and so no source
-       order to get wrong. */
+    /* The press flood: the accent, or red for the back key. As a custom
+       property, one lit rule serves all twelve keys. */
     --key-flood: var(--key-accent);
     color: var(--color-ink);
-    /* THE DOWN-STROKE, and this is not decoration. iOS Safari does not reliably
-       apply `:active` to a touch unless the element reads as tappable to it: a
-       directly bound touch handler, or `cursor: pointer`. React binds at the
-       root and this rule set neither, so the launch below almost certainly had
-       NO down-stroke on the phone at all — the whole press waited for `is-lit`,
-       which landed on the click, i.e. after the thumb had already lifted.
-       `.qf-chip` next door has always had it. (2026-07-28) */
+    /* Needed for the down-stroke: iOS Safari does not reliably apply `:active`
+       to a touch unless the element has a bound touch handler or
+       `cursor: pointer`, and React binds at the root. */
     cursor: pointer;
-    /* Drops the tap hesitation Safari otherwise keeps in case the tap turns out
-       to be the first half of a double-tap zoom. Panning is unaffected; the pad
-       does not scroll anyway. */
+    /* Drops Safari's double-tap-zoom hesitation. */
     touch-action: manipulation;
-    /* Safari's own grey box, painted over the key on tap. The press is a 3D
-       launch and a colour flood — a rectangle laid on top of that is noise, and
-       on the rounded cap it does not even follow the edge. */
+    /* Safari's grey tap box does not follow the rounded cap. */
     -webkit-tap-highlight-color: transparent;
-    /* Its own vanishing point, at its own centre: transform-origin is the
-       default 50% 50%, so the key rises square out of the pad towards the eye
-       with no sideways drift, whichever cell it lives in. */
+    /* The key rises straight out of its own centre with no sideways drift. */
     transform-origin: 50% 50%;
-    /* THE SHAPE, and it lives here rather than on a `rounded-full` utility in
-       `Keypad.tsx`, so the outline and the skin that fills it sit together and
-       the compact pad can soften it by overriding one number. A radius utility
-       in the JSX would beat this line without either rule looking wrong.
-
-       18px: between --radius-tile (16) and --radius-console (22), the two the
-       surrounding console already uses. NEVER a percentage — percentages
-       resolve horizontally against width and vertically against height, so the
-       moment a cell is not perfectly square the corners go elliptical and the
-       key reads as a lozenge. That was tried in the mockup and rejected on
-       sight. The key now fills its cell, which is worth about a fifth more
-       thumb target than the inscribed circle was, for no layout change at all. */
+    /* The shape lives here, not in a radius utility in `Keypad.tsx`, which
+       would silently beat this rule. Never a percentage: on a cell that is not
+       perfectly square the corners go elliptical and the key reads as a
+       lozenge. */
     --key-radius: 18px;
     border-radius: var(--key-radius);
-    /* The key at rest is a flat surface, not a ball. It used to be a hand-built
-       dome: a gloss blob, a three-stop body running lit crown → mid → shaded
-       rim, and an inset terminator along the bottom where the sphere curled
-       away from the eye. Nothing else in this app is drawn that way — the hero,
-       the trip cards, the quick fares and the calendar are all flat fills with
-       soft elevation — so the pad read as imported from somewhere else, which
-       is what the driver said about it (2026-07-29).
-
-       So: one soft vertical gradient, one hairline top lip, one hairline bottom
-       rim, and --shadow-e1, which is the app's own elevation token and not the
-       keypad's private one. Using the shared token IS the change; a hand-rolled
-       shadow of the same weight would put the pad back outside the system. */
+    /* A flat surface on the app's shared --shadow-e1, matching the other flat
+       fills in the app. A private shadow would put the pad outside the
+       system. */
     background: linear-gradient(180deg, var(--color-key-a), var(--color-key-b));
     box-shadow:
       inset 0 1px 0 var(--color-key-top),
       inset 0 -1px 0 var(--color-key-rim),
       var(--shadow-e1);
-    /* PERF: only transform and colour are animated, and only the first of those
-       matters — transform is the property the compositor moves without
-       repainting a pixel. (`opacity` was here for the rack focus dim, which the
-       tray scrim now carries on its own; a key's own opacity never changes, so
-       the entry was left describing nothing. 2026-07-28.) `background`,
-       `box-shadow` and `filter` are deliberately absent: interpolating two
-       multi-stop gradients and three blurred shadows across twelve elements
-       sixty times a second is what made the first draft of this stutter. Both
-       cues are still in the design, carried by the pre-painted flood layer
-       below.
+    /* Only transform and colour are animated. `background`, `box-shadow` and
+       `filter` are left out because interpolating them across twelve keys
+       stutters; the pre-painted flood layer below carries the pressed look. No
+       `will-change` or `backface-visibility`; see the flood layer.
 
-       Deliberately NO `will-change` and NO `backface-visibility` — see the note
-       on the flood layer. Do not add them back "for smoothness".
-
-       THE RETURN lives here, on the resting state, because a transition is read
-       off the state being moved TO: coming back down is a move to this rule.
-       Longer than the rise, and on --ease-launch-down, which ends at 1.06: the
-       cap overshoots its resting height by a hair on the way in, dipping into
-       the tray before settling back out. That is the landing, and it is the
-       point — the old --ease-standard was fastest at the very start, so the key
-       was snatched off the apex and then crept home. Not to be confused with the
-       rise's overshoot, which is a spring at the TOP; this one is a small dip at
-       the bottom and it does not bounce the key through the tray. The rise is on
-       the lit rule below, and the two must not be swapped — a slow rise and a
-       snapped return is worse than the symmetrical launch this replaced. */
+       The return is set here because a transition is read off the state being
+       moved to. --ease-launch-down ends at 1.06, so the cap dips slightly into
+       the tray before settling. The rise is on the lit rule below; do not swap
+       them. */
     transition:
       transform var(--duration-launch-down) var(--ease-launch-down),
       color var(--duration-fast) var(--ease-standard);
   }
-  /* The flood — the one pressed layer.
-     PERF: painted once and cross-faded on OPACITY over the resting skin
-     underneath, rather than transitioning `background` between two gradients.
-     The skin beneath is never repainted at all. It went flat with the key: the
-     gloss blob was the sphere's tell, so what is left is the flood colour with
-     one soft lift at the top, enough that a lit key is not a dead rectangle of
-     colour. Do not start animating `background` to save the layer.
+  /* The flood: painted once and cross-faded on opacity over the resting skin,
+     rather than transitioning `background`.
 
-     PERF, and this is the whole reason the pad was unusable on the driver's
-     iPhone X (2026-07-28, PR #24's device pass): NOTHING in the keypad carries
-     `will-change` or `backface-visibility` any more. Both pin an element into a
-     permanently promoted compositing layer — twelve keys × three layers was
-     thirty-six retained textures held for as long as the Today tab is open, on
-     a 3GB 2017 phone. Worse, a pinned layer is rasterised once and then only
-     STRETCHED by the launch's scale: on iOS that is what turned a soft shadow
-     into a hard dark disc and exposed the layer's rectangular backing store as
-     a pale square. Unpinned, Safari re-rasterises at the settled scale and the
-     artifact has nowhere to come from. `will-change` only pre-promotes; the
-     transform and opacity transitions still composite without it. */
+     Nothing in the keypad may carry `will-change` or `backface-visibility`.
+     Both pin a permanent compositing layer per element, too much memory on an
+     older iPhone. A pinned layer is also rasterised once and then stretched by
+     the launch's scale, which on iOS turned the soft shadow into a hard disc
+     and exposed the layer's backing store as a pale square. Transform and
+     opacity transitions still composite without them. */
   .keypad-key::after {
     content: '';
     position: absolute;
     inset: 0;
     z-index: 1;
-    /* `inherit`, and never a number: the layer has to take whatever shape the
-       key is, or a pressed squircle floods as a circle sitting inside it. This
-       was hard-coded to 50% for as long as the key was round. */
+    /* `inherit`, never a number, so the flood takes the key's shape. */
     border-radius: inherit;
     pointer-events: none;
     background: linear-gradient(
@@ -1706,99 +1442,54 @@
       var(--key-flood)
     );
     opacity: 0;
-    /* Quicker than the launch on purpose: the colour has to have arrived while
-       the key is still on its way up, not once it has settled. */
+    /* Quicker than the launch, so the colour arrives while the key rises. */
     transition: opacity 140ms var(--ease-standard);
   }
-  /* ⌫ is the one red key. It was a grey glyph on a cap identical to the other
-     eleven, so at cradle distance the only "take that back" control was just
-     the twelfth key. Red ink, a faintly red-tinted cap and a hairline ring make
-     it findable without reading it.
-
-     Pressed, it floods RED and never the category accent: removing is not the
-     category axis, so — exactly as cash/card's meaning-colours do — it must not
-     borrow the accent. Safe here because the console's category control only
-     ever offers amber and teal, so red can never read as a category. */
+  /* The back key is red so it can be found without reading it. It floods red,
+     never the category accent; that is safe because the console only offers
+     amber and teal categories. */
   .keypad-key.is-back {
     --key-flood: var(--color-red);
     color: var(--color-red);
-    /* The same flat skin as the other eleven with red mixed through both stops,
-       so the tint carries across the whole face rather than pooling at one end.
-       The hairline red ring stays and does the work the dome's tint used to: it
-       is what makes ⌫ findable at cradle distance without reading it, and it
-       reads harder on a flat cap than it did on a curved one. */
+    /* Red mixed through both stops of the flat skin; the hairline ring makes
+       it findable. */
     background: linear-gradient(
       180deg,
       color-mix(in srgb, var(--color-red) 8%, var(--color-key-a)),
       color-mix(in srgb, var(--color-red) 12%, var(--color-key-b))
     );
-    /* Three parts where the other eleven have three, but not the same three:
-       the red ring is an inset spread, so it already draws the bottom edge. The
-       neutral rim as well would double up down there and leave ⌫ reading
-       heavier-bottomed than its neighbours. */
+    /* The red ring is an inset spread, so it already draws the bottom edge;
+       the neutral rim as well would make the key look heavier at the
+       bottom. */
     box-shadow:
       inset 0 1px 0 var(--color-key-top),
       inset 0 0 0 1px color-mix(in srgb, var(--color-red) 26%, transparent),
       var(--shadow-e1);
   }
 
-  /* ---- THE LAUNCH ----
-     The pressed key, read from the cradle. It used to shrink and sink, which put
-     every pixel of the feedback underneath the fingertip that caused it; then it
-     scaled up 7%, which reads as a zoom rather than as depth. Now it comes off
-     the tray at the eye.
+  /* ---- the launch ----
+     `perspective()` comes first in the transform list, since functions apply
+     right to left, so each key's own centre is its vanishing point. A
+     `perspective` on the tray would give one shared vanishing point and swing
+     the corner keys sideways.
 
-     `perspective()` FIRST in the transform list — it has to be, the functions
-     apply right to left — so the key's own centre is the vanishing point and it
-     rises straight out at you. A `perspective` on the TRAY instead gives all
-     twelve keys one shared vanishing point at the tray's centre, so the 1 and
-     the ⌫ in the corners swing out sideways while only the 5 comes at you. That
-     was tried, and rejected.
+     `is-lit` holds the key for LIT_MS in `Keypad.tsx` (`LAUNCH_UP_MS +
+     APEX_DWELL_MS`) so a quick tap is seen; `:active` keeps a held finger lit.
+     The hold is longer than the rise, so the key stands at full extension for
+     a visible moment. If a press reads as too brief, the dwell is the knob.
+     Do not shorten the 160ms rise for latency; see the token block.
 
-     Then translateZ (nearer, not merely bigger), a lift clear of its own row,
-     and a little scale. The launch spring overshoots and settles, so the key is
-     thrown rather than eased. `is-lit` holds it for LIT_MS so a quick tap is
-     seen; `:active` keeps a held finger lit. That hold is LONGER than the rise
-     on purpose — the rise plus a dwell at the apex — so the key stands at full
-     extension for a moment you can actually see. Equal numbers are what made
-     this read as a triangle wave.
-
-     HOW LONG THE POP LASTS IS NOT SET HERE. The time the key spends UP is
-     LIT_MS in `Keypad.tsx` — `LAUNCH_UP_MS + APEX_DWELL_MS`. If a press ever
-     reads as too brief again, the dwell is the knob.
-
-     The rise below is 160ms, and lengthening it did NOT cost responsiveness:
-     --ease-launch got steeper by more than the duration got longer, so the key
-     leaves rest about 1.9× faster than it did at 110ms. See the slope figures on
-     the token block. Do not shorten it back in the name of latency.
-
-     There is no ring, no glow and no cast shadow: the key floods, launches, and
-     does nothing else. That decoration lived on a `::before` layer and all three
-     of it came off on the user's explicit call (2026-07-28), which also deleted
-     the layer the iPhone X rendering defect was about. It is a design decision,
-     not a casualty of the perf work — do not "restore" it.
-
-     PERF: the whole launch is ONE transform, plus the flood layer's opacity
-     fade. Nothing here repaints — the key's own background and box-shadow are
-     never touched from press to release. The largest scale anything reaches is
-     the launch's own 1.61× at pop 4.5, and no layer multiplies on top of it. */
+     No ring, glow or cast shadow by design. The launch is one transform plus
+     the flood's opacity; nothing repaints from press to release. */
   .keypad-key.is-lit,
   .keypad-key:active {
     transform: perspective(560px) translateZ(calc(var(--keypad-pop) * 30px))
       translateY(calc(var(--keypad-pop) * -4px)) scale(calc(1 + var(--keypad-pop) * 0.05));
     color: var(--color-heat-ink);
     z-index: 5;
-    /* THE ATTACK. Short where it counts — at the START, which is what
-       responsiveness actually is — and it keeps --ease-launch: the key is thrown
-       off the tray while the thumb is still on it, rather than easing up after
-       it. It runs 160ms, but 0.078 of the travel is gone in the first
-       millisecond, so it is off the mark before the thumb has finished
-       arriving. Short in duration is not the same thing, and was the weaker
-       reading of it. The
-       whole list is restated rather than only the transform, because the
-       shorthand replaces the base rule's list outright and dropping the colour
-       would silently snap the ink knocking out. Only the transform timing
-       differs; colour is the base value verbatim. */
+    /* The attack. The whole list is restated because the shorthand replaces
+       the base rule's list, and dropping colour would snap the ink. Only the
+       transform timing differs. */
     transition:
       transform var(--duration-launch-up) var(--ease-launch),
       color var(--duration-fast) var(--ease-standard);
@@ -1807,53 +1498,39 @@
   .keypad-key:active::after {
     opacity: 1;
   }
-  /* He asked for the NUMBER to jump out, so the glyph carries its own scale on
-     top of the cap's and outruns the button it sits on. It also has to sit above
-     the flood layer. */
+  /* The glyph scales on top of the cap so the number jumps out, and sits
+     above the flood layer. */
   .keypad-digit {
     position: relative;
     z-index: 2;
     display: block;
-    /* Split the same way as the cap, and for the same reason — the glyph rides
-       the cap, so a return of its own length would leave the number still
-       shrinking after the key had settled. It falls LONGER than the cap on
-       purpose (300ms against 250): the number trails the button home instead of
-       landing welded to it. */
+    /* The glyph falls longer than the cap (300ms against 250), so it trails
+       the key home. */
     transition: transform var(--duration-launch-digit-down) var(--ease-launch-down);
   }
   .keypad-key.is-lit .keypad-digit,
   .keypad-key:active .keypad-digit {
     transform: scale(calc(1 + var(--keypad-pop) * 0.07));
-    /* The delay is the follow-through, and it is the only structural addition of
-       the fluid pass: the glyph leaves 30ms after the cap does and catches up
-       during the dwell at the apex, so the two stop moving as one rigid body.
-       It buys more feel than any of the durations here. */
+    /* The glyph leaves 30ms after the cap and catches up at the apex, so the
+       two do not move as one rigid body. */
     transition: transform var(--duration-launch-up) var(--ease-launch) var(--delay-launch-digit);
   }
-  /* The two compact pads (the trip editor and the Settings quick-fare editor)
-     mount inside `.edit-pad-exp-in`, which clips — that clip is what makes the
-     0fr → 1fr reveal animate, so it cannot come off. At the full pop a compact
-     key would be sliced at the fold, so it takes a gentle lift instead. Fair on
-     design grounds too: the cradle problem is the console. These two sheets are
-     opened deliberately and read close up. */
+  /* The compact pads mount inside `.edit-pad-exp-in`, which must clip for the
+     0fr to 1fr reveal to animate. A full pop would be sliced at the fold, so
+     they take a gentle lift. */
   .keypad-key.is-compact {
     --keypad-pop: 1;
-    /* A 58px key needs a smaller radius than a ~92px one to READ as the same
-       shape: corner radius is absolute, so 18px on the small cap curls a much
-       larger share of each edge and it drifts back towards a lozenge. 14px
-       holds the console's silhouette at the compact size. */
+    /* Corner radius is absolute, so a 58px key needs a smaller one than a
+       92px key to read as the same shape. */
     --key-radius: 14px;
   }
 
-  /* ---- card-machine tray: the digit grid and the quick fares on one recess ----
-     The console's keypad and presets share a single recessed tray (the mockup's
-     card machine): three columns of flexing digit keys on the left, and the
-     preset pills as their own column behind a hairline on the right. The tray
-     soaks up remaining console height, keeping the key cells near-square. */
+  /* ---- card-machine tray: digit grid and quick fares on one recess ----
+     The tray soaks up the console's leftover height, keeping key cells
+     near-square. */
   .console-tray {
-    /* Anchors the scrim below. Deliberately no `z-index`: with `auto` this is
-       not a stacking context, so the launched key's z-index still resolves at
-       the root and it stays above everything in the console. */
+    /* No `z-index`, so this is not a stacking context and the launched key
+       still stays above everything in the console. */
     position: relative;
     display: flex;
     flex: 1;
@@ -1862,54 +1539,24 @@
     border-radius: 18px;
     padding: 11px;
   }
-  /* ---- rack focus: the tray falls away behind the popped key ----
-     The cinema trick, minus its namesake: the subject does not merely get
-     bigger, the ground behind it goes dark and drops out of attention. It buys
-     more apparent depth than any amount of extra scale, and it costs nothing in
-     aim, because NOTHING MOVES. No key and no chip changes where it sits. That
-     is why this treatment was chosen over the one that shoves the neighbours
-     aside: he types four digits without looking, and a target that shifts under
-     his thumb costs him the fare.
+  /* ---- rack focus: the tray darkens behind the pressed key ----
+     Nothing moves, so no target shifts under a thumb typing without looking.
+     This one scrim carries the whole dim; do not add per-key dim rules back,
+     they cost far more for the same cue, and `filter: blur()` was too slow on
+     device.
 
-     ONE ELEMENT CARRIES ALL OF IT NOW, and that is the point (2026-07-28). The
-     dim used to be fifteen more transitions on top of this one: eleven keys and
-     four chips, each fading its own opacity and receding on its own transform,
-     in both directions, inside the frame of the tap. Eighteen elements moved per
-     press; three do now — the pressed key, its digit and this scrim. The scrim
-     was already here, already fading on `is-busy`, already one element with one
-     property; it was only ever carrying part of the dim. It carries the whole of
-     it at 0.22, where it carried a share of it at 0.12. Do not put the per-key
-     rules back: the tray going dark behind the key and the other keys going dark
-     themselves are the same cue to the eye, and one of them costs a fifth of the
-     other. (Those rules had already lost their `filter: blur()` on this same
-     phone, for this same reason. Do not put that back either.)
+     Armed by `is-busy` on the shared tray, because the quick fares are a
+     sibling of the keypad. Held while any key is up, so fast typing does not
+     strobe. The compact pads never carry `.console-tray`, so none of this
+     reaches the edit sheet.
 
-     The keys' `translateZ(-6px)` recede went with them. At pop 4.5 it was a 1.3%
-     scale and six pixels of depth on a 70px key, seen through a perspective it
-     was not the subject of — sub-pixel on screen, and nothing visible was lost.
+     It fades opacity only; animating the tray's `background` would repaint
+     the largest box in the console every frame.
 
-     Armed by `is-busy` on the tray the pad and the chips share, because this is
-     entirely about what is BEHIND the pressed key, and the chips are a sibling
-     of the keypad rather than a child of it. Held while any key is up and lifted
-     once none is, so a fare typed at speed does not strobe the tray between
-     digits.
-
-     Console only, by construction: `.console-tray` is a class the two compact
-     pads never carry, so none of this reaches inside the edit sheet's clipping
-     fold. Fair on design grounds too — those sheets are opened deliberately and
-     read close up, so there is nothing for a rack focus to buy there.
-
-     PERF: a fixed-colour overlay that fades its OPACITY only. Animating the
-     tray's own `background` instead would repaint the largest box in the
-     console on every frame, for an identical result.
-
-     `::before` and not `::after`, and the difference matters: the scrim has to
-     paint BEHIND the keys, and because every key carries `position: relative`
-     it shares a paint layer with them, where tree order breaks the tie. As the
-     first child it loses that tie and sits behind, which is the whole job. The
-     mockup instead lifts the digit grid above an `::after`, and that is the one
-     place the app should not copy it: a z-index on the grid root traps the
-     launched key inside the grid and lets the quick fares paint over it. */
+     `::before`, not `::after`: every key is `position: relative` and shares
+     a paint layer with the scrim, where tree order breaks the tie, so the
+     first child paints behind. Do not instead put a z-index on the grid root:
+     that traps the launched key and lets the quick fares paint over it. */
   .console-tray::before {
     content: '';
     position: absolute;
@@ -1920,46 +1567,24 @@
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--duration-base) var(--ease-standard);
-    /* Audited 2026-07-28 and KEPT, unlike the twelve on the keys. This is one
-       element fading one property on every single keypress — the case the hint
-       is actually for — and one retained texture is not the anti-pattern that
-       twelve were. It also carries no transform, so it is nowhere near the
-       magnification path that produced the iPhone X artifact. */
+    /* Kept, unlike on the keys: one element fading one property on every
+       press is what the hint is for, and it carries no transform. */
     will-change: opacity;
   }
   .console-tray.is-busy::before {
-    /* 0.12 when eleven keys and four chips were dimming themselves as well;
-       0.22 now that this is the only thing dimming.
-
-       A tap now reaches all of it, and this comment used to say otherwise
-       (corrected 2026-07-29). The fade is --duration-base, 220ms, and it is
-       armed and released by the same LIT_MS timer as the pop, so how deep the
-       dim actually gets is set by the hold. At the 110ms hold this was written
-       against it peaked at ~0.19 light / ~0.18 dark — genuinely part way up the
-       curve. The hold reached 220 when the apex dwell landed, and 220 against a
-       220ms fade is the whole curve: measured 0.2200 in both themes. The fluid
-       pop takes the hold to 230, which is 10ms past an already-finished fade
-       and measures 0.2200 as well.
-
-       So the deeper dim is real but it is not this pad's doing and there is
-       nothing here left to tune by lengthening the hold further. Judged on
-       screen in both themes at full 0.22: the pressed key separates and every
-       other key and quick fare stays legible. If it is ever too dark, lower
-       THIS number — do not shorten the hold to get at it sideways. */
+    /* The fade (--duration-base, 220ms) is armed by the same LIT_MS timer as
+       the pop, and a tap's hold covers the whole curve. If this is too dark,
+       lower this number rather than shortening the hold. */
     opacity: 0.22;
   }
 
-  /* ---- quick-fare column: one-tap presets beside the digit grid ----
-     Visibly NOT digit keys: flat amber-soft pills with a thin amber ring,
-     against the raised white keys. A pill fills solid in the active category's
-     accent — set inline via --qf-accent, so it re-tints live as the segmented
-     control flips — while the amount equals its preset, and lets go the moment
-     keypad input diverges the value. */
+  /* ---- quick-fare column ----
+     Flat pills, visibly not digit keys. A pill fills in the category accent
+     (--qf-accent, set inline) while the amount equals its preset. */
   .qf-col {
-    /* Above the tray scrim. The chips are unpositioned, so without this the
-       scrim would wash over them instead of sitting behind. Safe to make a
-       stacking context here — the launched key is not inside this column, and
-       at z-index 5 it still paints over it. */
+    /* Above the tray scrim, since the chips are unpositioned. A stacking
+       context is safe here: the launched key is outside this column and still
+       paints over it. */
     position: relative;
     z-index: 1;
     display: flex;
@@ -1983,23 +1608,8 @@
     background: var(--color-amber-soft);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 22%, transparent);
     cursor: pointer;
-    /* PERF: a keypress now costs the chips nothing at all — they no longer dim
-       or recede with it, and `filter` was never here. What is left transitions
-       only on a pick, which is one element reacting to one tap.
-
-       The `opacity` entry went with the rack focus (2026-07-28): it was added
-       for that dim and nothing else ever fades a chip, so it was left describing
-       a state the chip can no longer be in.
-
-       No `will-change`, and it was here until 2026-07-28. The audit before this
-       one kept it on the grounds that the chips receded on every keypress, which
-       was the "animated often" case the hint exists for. That is no longer true:
-       all a chip animates now is its own `:active` press-scale, so the hint had
-       become a permanently retained texture on each of four elements in exchange
-       for a transition that fires when the chip itself is tapped. That is the
-       same permanent-hint-on-a-rarely-animated-element case that took it off
-       `.swipe-surface`, and the pad is uniform again — nothing in this tray is
-       pinned. */
+    /* Transitions fire only on a pick. No `will-change`: a chip animates only
+       its own press, so the hint would be a permanent texture for nothing. */
     transition:
       transform var(--duration-fast) var(--ease-standard),
       box-shadow var(--duration-fast) var(--ease-standard),
@@ -2025,14 +1635,7 @@
     color: var(--color-qf-on-pound);
   }
 
-  /* The rack focus used to continue here, with a rule dimming and receding the
-     other eleven keys and another doing the same to the four chips. Both were
-     deleted on 2026-07-28 and the whole dim moved onto the tray scrim — see the
-     note above `.console-tray::before`, which is where this design now lives. */
-
-  /* ---- settings gear: the one visible way into the Settings sheet ---- */
-  /* A 32px round ghost button where the ⋮ menu used to sit; pressing it gives
-     a soft panel wash and a small 30° turn, per the mockup. */
+  /* ---- settings gear ---- */
   .gear-btn {
     transition:
       background-color var(--duration-fast) var(--ease-standard),
@@ -2043,10 +1646,7 @@
     transform: rotate(30deg);
   }
 
-  /* ---- settings sheet: the Appearance control ----
-     Three stacked icon-plus-label options on one recessed track; the active
-     one lifts on the segment pill with amber text. Both themes read straight
-     from the tokens (dark's seg pill lifts lighter than its panel). */
+  /* ---- settings sheet: the Appearance control ---- */
   .theme-seg {
     display: flex;
     gap: 6px;
@@ -2081,12 +1681,10 @@
   }
 
   /* ---- settings sheet: the Colour swatch row ----
-     Six discs on the recessed track, per the approved accent mockup. Each
-     disc paints its OWN preset for the current theme (identity colours, not
-     the live tokens, so the row always shows the full menu rather than six
-     copies of the choice); the active one wears the calendar's "today" ring
-     drawn in the CURRENT accent. The sixth disc is the whole wheel until
-     Custom engages, when it shows the chosen colour instead. */
+     Each disc paints its own preset for the current theme, not the live
+     tokens, so the row shows the full menu. The active one wears a ring in the
+     current accent. The custom disc is the whole wheel until Custom is
+     chosen. */
   .sw-row {
     display: flex;
     gap: 6px;
@@ -2175,8 +1773,7 @@
     --sw-a: #9db4ca;
     --sw-b: #c0d2e2;
   }
-  /* The wheel disc: the srgb conic first as a fallback for engines without
-     oklch interpolation, then the mockup's true OKLCH wheel. */
+  /* The srgb conic is a fallback for engines without oklch interpolation. */
   .sw-disc.sw-custom {
     background: conic-gradient(
       #f55c5c,
@@ -2195,10 +1792,8 @@
   }
 
   /* ---- settings sheet: the Custom hue panel ----
-     Unfolds beneath the swatch row only while Custom is active, with the
-     keypad's grid-rows trick. Hue is the only input: the track is the wheel
-     unrolled, the thumb the chosen accent. No outline suppression — the
-     base layer's :focus-visible ring applies as everywhere else. */
+     Unfolds with the grid-rows trick while Custom is active. The base layer's
+     :focus-visible ring applies. */
   .hue-exp {
     display: grid;
     grid-template-rows: 0fr;
@@ -2283,9 +1878,8 @@
       0 3px 8px -2px rgba(0, 0, 0, 0.4);
   }
 
-  /* ---- settings sheet: preset pills + the dashed add pill ----
-     The list view's editable quick fares — outlined pills echoing the console
-     chips, plus a dashed "+" that appends one (hidden at the cap of four). */
+  /* ---- settings sheet: preset pills and the add pill ----
+     The "+" pill is hidden at the cap of four. */
   .pset-row {
     display: flex;
     gap: 9px;
@@ -2321,12 +1915,8 @@
   }
 
   /* ---- settings sheet: the Feedback switches ----
-     Three rows on one card — Sounds, Key clicks, Haptics — each a plain label,
-     one line of explanation, and a switch. The switch reads as ON in the
-     ACCENT rather than the mockup's fixed green: everything else in this sheet
-     says "this is the chosen one" in the accent, and a row that stayed green
-     while the app went Ocean would read as borrowed from another app. Green is
-     also spoken for here — it means cash. */
+     A switch that is on shows the accent, not green, because green means cash
+     and everything else in the sheet marks the choice in the accent. */
   .fbblock {
     background: var(--color-panel);
     border: 1px solid var(--color-line);
@@ -2361,7 +1951,7 @@
     font-weight: 650;
     color: var(--color-muted);
   }
-  /* 46x27 with a 21px knob — a thumb target that does not need looking at. */
+  /* 46x27 with a 21px knob, a target that does not need looking at. */
   .fbtoggle {
     position: relative;
     flex: 0 0 auto;
@@ -2393,12 +1983,8 @@
   }
 
   /* ---- settings sheet: the Working day block ----
-     The one place the shift-day boundary is chosen: a round − and + either
-     side of the current time, a plain-English caption underneath, and a small
-     day bar showing what the boundary actually means. The night wash is the
-     same `--color-night` the Today header's night marker uses, so the two read
-     as one idea; the right-hand wash is the accent, so a day bar in Ocean or
-     Rose still says "counts as today". */
+     The night wash is the same `--color-night` as the Today header's night
+     marker; the right-hand wash is the accent. */
   .dayblock {
     background: var(--color-panel);
     border: 1px solid var(--color-line);
@@ -2481,8 +2067,7 @@
     border-radius: 9px;
     overflow: hidden;
     background: var(--color-panel-2);
-    /* The Stats day view's split-bar recess, reused: same shape, same idea,
-       and it already carries a dark-theme value the mockup's literal lacks. */
+    /* Reuses the split-bar recess, which already has a dark-theme value. */
     box-shadow: var(--shadow-split);
   }
   .daybar-prev {
@@ -2553,9 +2138,8 @@
     box-shadow: none;
     cursor: not-allowed;
   }
-  /* Point-of-action success flash: amber turns green with a tick, briefly, after a
-     fare is added — a reward at the button, alongside the toast. Defined after
-     `.add-button` so it wins the background when both classes are present. */
+  /* The success flash after a fare is added. Defined after `.add-button` so it
+     wins the background when both classes are present. */
   .add-button-ok {
     background: linear-gradient(180deg, var(--color-add-ok-a), var(--color-green));
     color: var(--color-add-ok-ink);
@@ -2563,10 +2147,9 @@
   }
 
   /* ---- split Add row: one half per payment method ---- */
-  /* The console is a no-scroll screen with no spare vertical budget, so the two
-     halves have to occupy exactly the row the single Add button occupied: its
-     17px padding twice, plus one 17px line at the root line height. The stacked
-     kicker and word sit inside that, they do not set it. */
+  /* The console has no spare height, so the halves occupy exactly the row a
+     single button would: 17px padding twice plus one 17px line. The stacked
+     kicker and word sit inside that and do not set it. */
   .add-split-row {
     position: relative;
     display: flex;
@@ -2581,8 +2164,7 @@
     justify-content: center;
     gap: 1px;
   }
-  /* Names the action above the method, so a half reads as one thing to press
-     rather than two: a setting and a save. */
+  /* Names the action above the method, so a half reads as one press. */
   .add-split-kicker {
     font-size: 9px;
     font-weight: 800;
@@ -2602,8 +2184,8 @@
   .add-split-icon {
     font-size: 16px;
   }
-  /* Covers the halves for the flash instead of replacing them; see the
-     component. Inherits its green from `.add-button-ok`. */
+  /* Overlays the halves for the flash; inherits its green from
+     `.add-button-ok`. */
   .add-split-ok {
     position: absolute;
     display: flex;
@@ -2635,8 +2217,7 @@
   }
 
   /* ---- entry row spring-in ---- */
-  /* One shared entrance: the staggered first-load cascade and a newly added fare
-     both use this. Overshoots and settles via the spring ease. */
+  /* Shared by the first-load cascade and a newly added fare. */
   .row-enter {
     animation: row-in var(--duration-base) var(--ease-spring) both;
   }
@@ -2652,9 +2233,6 @@
   }
 
   /* ---- today's trips: compact cards ---- */
-  /* Each fare is a filled tile in a single column with one tight, uniform gap;
-     a slim category-accent bar runs down the card's left edge. Swipe a card left
-     to reveal Delete, or tap it to edit. */
   .trip-list {
     display: flex;
     flex-direction: column;
@@ -2663,11 +2241,10 @@
     padding: 0;
     list-style: none;
   }
-  /* Swipe track: clips the sliding surface and carries the card's frame — the
-     border, the soft lift and the tile radius (the box-shadow spills past the
-     clip, so the lift survives `overflow: hidden`). The delete sits behind the
-     surface and is revealed when it slides left; it stays in the DOM
-     (keyboard/SR reachable). */
+  /* The track clips the sliding surface and carries the card's frame. The
+     box-shadow spills past the clip, so the lift survives `overflow: hidden`.
+     The delete button sits behind the surface and stays reachable by keyboard
+     and screen reader. */
   .swipe-track {
     position: relative;
     overflow: hidden;
@@ -2694,22 +2271,11 @@
     text-transform: uppercase;
     cursor: pointer;
   }
-  /* No `will-change: transform` here, deliberately (removed 2026-07-28 with the
-     rest of the device-pass compositing audit). It was a PERMANENT hint on
-     EVERY card in the list — one retained texture per fare, a day's worth of
-     them, all held for as long as the trips sheet is open, and all of them
-     inside a scrolling container that then has to move each one separately per
-     scroll frame. Exactly one card is ever dragged, and dragging one is rare.
-     The drag itself does not need the hint: `TripList` only starts writing
-     transforms after TAP_SLOP is exceeded, which leaves the compositor a frame
-     of slack to promote in, and the browser promotes for the duration of a
-     transform transition with or without the hint — `will-change` only
-     pre-promotes.
-
-     If the on-device pass reports that a swipe now catches on its first frame,
-     the fix is to add the hint for the duration of the gesture only (set it on
-     pointerdown, clear it on pointerup, alongside the transforms `TripList`
-     already writes) — NOT to put a permanent hint back on every row. */
+  /* No `will-change: transform`: a permanent hint on every card holds one
+     texture per fare inside a scrolling container, and only one card is ever
+     dragged. `TripList` starts writing transforms only after TAP_SLOP, which
+     leaves the compositor time to promote. If a swipe catches on its first
+     frame, set the hint for the gesture only, not on every row. */
   .swipe-surface {
     position: relative;
     z-index: 1;
@@ -2724,9 +2290,8 @@
   .swipe-track.is-open .swipe-surface {
     transform: translateX(-76px);
   }
-  /* The card layout inside the surface: category and time on the left, amount
-     flush right, with the accent bar painting the left edge (colour set inline
-     via --accent-bar, so it slides with the card). */
+  /* The accent bar colour is set inline via --accent-bar, so it slides with
+     the card. */
   .card-row {
     display: flex;
     align-items: center;
@@ -2755,7 +2320,6 @@
     color: var(--color-ink);
     letter-spacing: -0.005em;
   }
-  /* The card's second line: the time and the payment tag on one row. */
   .card-meta {
     display: flex;
     align-items: center;
@@ -2766,9 +2330,8 @@
     font-weight: 650;
     color: var(--color-muted);
   }
-  /* Payment method tag: a quiet pill in the method's meaning-colour (--mc set
-     inline) over a soft wash of it. The legacy no-method state is a muted "—"
-     with a hairline ring and no fill — never a guess. */
+  /* Payment method tag in the method's colour (--mc, set inline). The legacy
+     no-method state has a hairline ring and no fill. */
   .pay-tag {
     display: inline-flex;
     align-items: center;
@@ -2797,11 +2360,8 @@
     font-weight: 750;
     color: var(--color-ink);
   }
-  /* Point-of-action save reward: the edited card's amount runs green -> ink
-     once, landing right as the edit sheet finishes leaving. One-shot —
-     TodayScreen drops the class after the animation so a later save of the
-     same card flashes again. Reduced motion: the global guard disables the
-     animation, so there is simply no flash. */
+  /* The edited card's amount runs green to ink once. TodayScreen drops the
+     class after a 700ms timer that must match this duration. */
   .card-amt-flash {
     animation: amt-flash 0.7s var(--ease-standard);
   }
@@ -2814,7 +2374,7 @@
     }
   }
 
-  /* ---- edit sheet (overlay not in the mockup; on-brand additive UI) ---- */
+  /* ---- edit sheet ---- */
   .sheet-backdrop {
     background: var(--color-veil);
     animation: sheet-fade 0.2s ease;
@@ -2823,10 +2383,9 @@
     box-shadow: var(--shadow-sheet);
     animation: sheet-up var(--duration-base) var(--ease-standard);
   }
-  /* Closing: the sheet plays this exit (panel down, backdrop fade) and only
-     unmounts once it ends. `forwards` holds the vanished end state over the
-     gap between the animation finishing and the unmount; the reduced-motion
-     path never adds these classes — the sheet simply unmounts at once. */
+  /* The exit runs before unmount. The 0.18s durations here and below must
+     match EXIT_MS in TripsSheet.tsx and TripEditSheet.tsx. `forwards` holds the
+     end state until the unmount. */
   .sheet-backdrop.is-closing {
     animation: sheet-fade-out 0.18s ease forwards;
   }
@@ -2863,11 +2422,10 @@
     }
   }
 
-  /* ---- trips sheet: the day's fares, behind a tap on the hero ----
-     Shares the edit sheet's backdrop and enter/exit choreography, but floats
-     as its own fully-rounded panel on the sheet surface, per the one-screen
-     mockup. The card list is the only thing that scrolls, fading out at its
-     bottom edge; the scrollbar stays hidden like the mockup's. */
+  /* ---- trips sheet ----
+     Shares the edit sheet's backdrop and enter and exit animations, as a
+     floating rounded panel. Only the card list scrolls, fading out at its
+     bottom edge. */
   .trips-panel {
     background: var(--color-bg-2);
     box-shadow: var(--shadow-e3);
@@ -2893,15 +2451,9 @@
     scale: 0.98;
   }
 
-  /* ---- "How it was paid": the split strip's sheet ----
-     The trips sheet's panel and choreography, over the calendar rather than the
-     console: the figure it leads with is the covered range's recorded total, so
-     nothing below it needs a caveat. Cash and card take their meaning colour
-     from `--mc`, set inline per segment and per row (green and neutral ink, via
-     `paymentColourVar`) — never the category accent, so the sheet reads the same
-     under every accent preset. Values lifted from
-     docs/cash-card-gated-mockup.html. Nothing here scrolls: the sheet is six
-     short lines whatever the period. */
+  /* ---- the split strip's payment sheet ----
+     The trips sheet's panel and animations, over the calendar. Cash and card
+     colour through `--mc`, never the category accent. Nothing scrolls. */
   .pay-panel {
     background: var(--color-bg-2);
     box-shadow: var(--shadow-e3);
@@ -2917,7 +2469,6 @@
     line-height: 1;
     color: var(--color-ink);
   }
-  /* the £ rides small and quiet, as it does on the Today hero */
   .pay-tot-p {
     margin-right: 1px;
     font-size: 16px;
@@ -2954,10 +2505,8 @@
   }
 
   /* ---- edit sheet: category chips ---- */
-  /* One flat chip per fare category, each carrying its accent (set inline via
-     --chip-accent) as a small dot; the selected chip tints and outlines in
-     that accent. Only the edit sheet uses these — the add console keeps its
-     segmented control. */
+  /* The accent is set inline via --chip-accent. The add console uses its
+     segmented control instead. */
   .cat-chip {
     flex: 1;
     display: flex;
@@ -2990,10 +2539,7 @@
   }
 
   /* ---- edit sheet: cash/card chips ---- */
-  /* The roomy labelled form of the console's payment toggle: one full-width chip
-     per method (icon + word), the selected one tinted and outlined in its
-     meaning-colour (--mc set inline: cash green, card neutral ink — a second
-     axis, never the category accent). Mirrors the category chips' size/idiom. */
+  /* The method colour is set inline via --mc, never the category accent. */
   .pay-chip {
     flex: 1;
     display: flex;
@@ -3028,9 +2574,7 @@
   }
 
   /* ---- edit sheet: the rule under the tappable amount ----
-     Muted and narrow at rest; live (keypad open) it widens and takes the
-     selected category's accent (set inline via --edit-accent), recolouring
-     immediately as the chips flip. */
+     The accent is set inline via --edit-accent. */
   .edit-amt-rule {
     height: 3px;
     width: 40px;
@@ -3047,10 +2591,9 @@
   }
 
   /* ---- edit sheet: keypad reveal ----
-     The grid-rows trick: the container's row animates 0fr -> 1fr so the sheet
-     grows smoothly in place as the keypad unfolds. The keypad itself mounts
-     with the reveal, which also keeps it out of the accessibility tree until
-     it exists on screen. */
+     The row animates 0fr to 1fr so the sheet grows in place. The keypad
+     mounts with the reveal, which keeps it out of the accessibility tree until
+     it is on screen. */
   .edit-pad-exp {
     display: grid;
     grid-template-rows: 0fr;
@@ -3103,15 +2646,9 @@
     transition: none !important;
   }
 
-  /* The keypad launch is motion, so it goes — both halves of it, the attack and
-     the return alike. With transitions killed above it would otherwise snap the
-     key 4.5 pops out of the pad in a single frame, which is the jolt this
-     setting exists to prevent. The flood stays, and under this setting it
-     carries the whole press on its own; the LIT_MS hold stays too, being dwell
-     rather than motion. Unlayered, so it beats the launch rules in
-     `@layer components` — including the transition the lit rule now carries of
-     its own, which the blanket `transition: none !important` above kills for the
-     same reason it kills the base one. */
+  /* With transitions killed above, the launch would snap the key out in one
+     frame. The flood carries the press alone; the LIT_MS hold stays, being
+     dwell rather than motion. Unlayered, so it beats `@layer components`. */
   .keypad-key.is-lit,
   .keypad-key:active,
   .keypad-key.is-lit .keypad-digit,
@@ -3119,14 +2656,7 @@
     transform: none;
   }
 
-  /* Rack focus goes with it: the pad stays level and fully lit, and the flood
-     carries the press on its own, exactly as it did before any of this.
-
-     One rule does all of it now. There used to be a second, resetting the dim
-     and the recede on the other eleven keys and the four chips — those rules
-     were deleted on 2026-07-28 when the scrim took over the whole dim, so their
-     reset went with them, as did the `filter: none` that had been holding the
-     blur off before that. Nothing but the scrim is left to hold down. */
+  /* The rack focus goes too. */
   .console-tray.is-busy::before {
     opacity: 0;
   }

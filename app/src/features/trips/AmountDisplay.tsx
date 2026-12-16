@@ -8,20 +8,9 @@ interface AmountDisplayProps {
 }
 
 /**
- * The big centred amount readout on the Today console (its only consumer).
- * It reads the pennies string card-machine style and always shows two decimals
- * (so the decimal position is visible while typing), muted until a real amount
- * is entered.
- *
- * The phone sits in a cradle, so this is read at roughly arm's length, where a
- * decimal point is too small to find. The two decimals are therefore split out
- * visually — dominant pounds, small raised muted pence — so the decimal position
- * reads by size contrast instead. That split is decoration only: the announced
- * text stays the one plain amount string it has always been.
- *
- * A live readout is painted in the driver's chosen accent, sharing its two
- * recipes with the takings meter above it (`.amount-live` / `.amount-sym` in the
- * stylesheet), so the fare being typed belongs with the total it will join.
+ * The Today console's amount readout. It is read at arm's length, where a
+ * decimal point is too small to find, so the pence are drawn small and raised.
+ * The split is visual only: screen readers get one plain amount string.
  */
 export function AmountDisplay({ value, className }: AmountDisplayProps) {
   const isEmpty = parseAmount(value) === null;

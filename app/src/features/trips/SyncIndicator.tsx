@@ -28,7 +28,6 @@ const TONE_DOT: Record<SyncTone, string> = {
   bad: 'bg-red',
 };
 
-/** Map the live data state to a short, reassuring status for the driver. */
 function toView(status: TransactionsStatus, fromCache: boolean, pendingWrites: boolean): SyncView {
   if (status === 'error') return { label: 'Sync error', tone: 'bad' };
   if (status === 'loading') return { label: 'Loading', tone: 'quiet' };
@@ -38,9 +37,8 @@ function toView(status: TransactionsStatus, fromCache: boolean, pendingWrites: b
 }
 
 /**
- * The small header pill mirroring the mockup's sync chip. Its whole point is
- * reassurance: entries are held locally and sync when the connection returns,
- * so offline and pending both read as calm, not alarming.
+ * The header sync pill. Entries are held locally and sync when the connection
+ * returns, so offline and pending use a calm tone, not an alarming one.
  */
 export function SyncIndicator({ status, fromCache, pendingWrites }: SyncIndicatorProps) {
   const { label, tone } = toView(status, fromCache, pendingWrites);

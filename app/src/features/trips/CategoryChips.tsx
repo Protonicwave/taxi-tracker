@@ -11,12 +11,7 @@ interface CategoryChipsProps {
   ariaLabel: string;
 }
 
-/**
- * The edit sheet's fare-category picker: one flat chip per category, each
- * carrying its accent as a small dot, with the selected chip tinted and
- * outlined in that accent. The add console keeps `Segmented` — this control
- * exists so a category fix reads as one small decision, not a console.
- */
+/** The edit sheet's category picker. The add console uses `Segmented`. */
 export function CategoryChips({ value, onChange, ariaLabel }: CategoryChipsProps) {
   return (
     <div role="group" aria-label={ariaLabel} className="flex gap-2">

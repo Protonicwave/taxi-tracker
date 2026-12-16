@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react';
 import { isNightWindow, shiftDate } from './date';
 
 /**
- * A timer that fires a hair early (clock skew, or a browser rounding the delay
- * down) would otherwise re-arm for a millisecond and spin. Re-check no sooner
- * than this instead.
+ * Floor for re-arming, so a timer that fires slightly early cannot spin on a
+ * 1 ms delay.
  */
 const MIN_RESCHEDULE_MS = 1000;
 
@@ -16,21 +15,15 @@ export interface ShiftNow {
 }
 
 /**
- * When the answer next changes, in milliseconds from `instant`. Only two
- * moments in a day matter: midnight, where the night window opens, and the
- * boundary, where it closes and the working day rolls over. With a boundary of
- * 0 they are the same moment.
- *
- * Built as local calendar times — `new Date(y, m, d, 0, boundaryMinutes)` — so
- * the British Summer Time changeovers, where a local day is 23 or 25 hours
- * long, are handled by the `Date` constructor rather than by us.
+ * Only midnight (night window opens) and the boundary (day rolls over) change
+ * the answer. Built as local calendar times so `Date` handles the 23 and 25
+ * hour days at the British Summer Time changeovers.
  */
 function msUntilNextCrossing(instant: Date, boundaryMinutes: number): number {
   const year = instant.getFullYear();
   const month = instant.getMonth();
   const date = instant.getDate();
   const now = instant.getTime();
-  // Tomorrow's boundary is always still ahead, so this is never empty.
   const upcoming = [
     new Date(year, month, date, 0, boundaryMinutes).getTime(),
     new Date(year, month, date + 1).getTime(),
@@ -40,18 +33,9 @@ function msUntilNextCrossing(instant: Date, boundaryMinutes: number): number {
 }
 
 /**
- * The live "what working day is it now": the shift day the app should be
- * logging to, and whether it is still counting the night before.
- *
- * `TodayScreen` used to freeze `new Date()` on mount, which meant a phone left
- * open across the boundary kept filing fares under the finished shift. This
- * re-reads the clock at the only two moments it can change the answer, and
- * again whenever the app comes back to the foreground — where a mobile browser
- * will have throttled or deferred the timer while the screen was off. No
- * polling: one timeout at a time, re-armed after each fire.
- *
- * Both returned fields are primitives, so callers can memoise on them directly
- * even though the object itself is new each render.
+ * The current working day, updated at each crossing and whenever the app
+ * returns to the foreground, since mobile browsers throttle timers while the
+ * screen is off. Both fields are primitives, so callers can memoise on them.
  */
 export function useShiftNow(boundaryMinutes: number): ShiftNow {
   const [instant, setInstant] = useState(() => new Date());
@@ -77,8 +61,8 @@ export function useShiftNow(boundaryMinutes: number): ShiftNow {
     return () => clearTimeout(timer);
   }, [boundaryMinutes]);
 
-  // Derived rather than stored, so a boundary changed in Settings takes effect
-  // on the very next render instead of waiting for the next crossing.
+  // Derived rather than stored, so a boundary change applies on the next
+  // render.
   return {
     day: shiftDate(instant, boundaryMinutes),
     night: isNightWindow(instant, boundaryMinutes),

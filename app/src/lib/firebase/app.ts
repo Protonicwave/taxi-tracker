@@ -1,12 +1,7 @@
 /**
- * Firebase app initialisation. This `lib/firebase/` directory is the ONLY place
- * in the codebase allowed to import the Firebase SDK; everything else goes
- * through `data/` and the auth feature, which import the instances exported
- * from `auth.ts` and `db.ts`.
- *
- * `auth` and `db` live in separate modules on purpose: the sign-in shell only
- * needs `auth`, so keeping Firestore out of this app module lets the bundler
- * defer the (much larger) Firestore SDK to the lazily-loaded authed app.
+ * Only `lib/firebase/` may import the Firebase SDK. `auth` and `db` live in
+ * separate modules so the sign-in shell can load without the much larger
+ * Firestore SDK.
  */
 import { initializeApp } from 'firebase/app';
 

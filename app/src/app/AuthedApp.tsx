@@ -10,13 +10,8 @@ import { ToastProvider } from '@/ui/ToastProvider';
 import { TabBar, type Tab } from './TabBar';
 
 /**
- * The authenticated app: the two tabs. Sign-out lives inside the Settings
- * sheet behind each screen header's gear, not as a separate strip.
- *
- * This module is loaded lazily by `App` once the user is signed in. Because it
- * pulls in the Firestore-backed data layer and both screens, splitting it out
- * keeps that heavy chunk off the critical path — the sign-in shell paints from
- * a small bundle, and Firestore streams in only when it is actually needed.
+ * Lazily loaded by `App` after sign-in, keeping Firestore and both screens
+ * off the sign-in critical path.
  */
 export default function AuthedApp() {
   const [tab, setTab] = useState<Tab>('today');
@@ -28,15 +23,9 @@ export default function AuthedApp() {
           <QuickFaresProvider>
             <DayBoundaryProvider>
               <RevealProvider>
-                {/* One wrapper, two frames. Both tabs are fixed one-screen
-                    columns whose bottom padding clears the floating tab bar
-                    (`.today-frame` and `.stats-frame` — same shape, kept
-                    separate so each tab owns its own frame). `overflow-y-auto`
-                    stays on both — normally the stack fits the viewport exactly
-                    so there is nothing to scroll, and it doubles as the
-                    short-viewport guard: rather than crush the keys below the
-                    keypad tray's minimum (Today) or the calendar below its grid
-                    (Stats), the page scrolls. */}
+                {/* `overflow-y-auto` is a short-viewport guard: the stack
+                    normally fits exactly, but on a short screen the page
+                    scrolls rather than crushing the keypad or calendar. */}
                 <div
                   className={cn(
                     'min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-[18px] pt-1.5',
