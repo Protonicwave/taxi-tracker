@@ -25,7 +25,7 @@ service cloud.firestore {
           && data.amount >= 0
           && data.date is string
           && data.type in ['income', 'expense']
-          && data.category in ['standard_fare', 'school_run', 'fuel']
+          && data.category in ['standard_fare', 'school_run', 'fuel', 'other_cost']
           && (!('paymentMethod' in data) || data.paymentMethod in ['cash', 'card']);
     }
 

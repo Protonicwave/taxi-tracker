@@ -5,15 +5,21 @@
  */
 import { z } from 'zod';
 
-/** Money moving in (a fare) or out (a historical expense). */
+/** Money moving in (a fare) or out (a cost). */
 export const TRANSACTION_TYPES = ['income', 'expense'] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 
-/** `fuel` exists only on imported records and is excluded from takings. */
-export const TRANSACTION_CATEGORIES = ['standard_fare', 'school_run', 'fuel'] as const;
+/** Costs are expenses and never count as takings. */
+export const TRANSACTION_CATEGORIES = [
+  'standard_fare',
+  'school_run',
+  'fuel',
+  'other_cost',
+] as const;
 export type TransactionCategory = (typeof TRANSACTION_CATEGORIES)[number];
 
 export type FareCategory = Extract<TransactionCategory, 'standard_fare' | 'school_run'>;
+export type CostCategory = Extract<TransactionCategory, 'fuel' | 'other_cost'>;
 
 /**
  * Independent of {@link FareCategory}. Optional on the stored shape because
@@ -62,6 +68,13 @@ export interface NewFare {
   readonly category: FareCategory;
   readonly paymentMethod: PaymentMethod;
   readonly note?: string;
+}
+
+/** A new cost to log. Always written as `type: "expense"`. */
+export interface NewCost {
+  readonly date: string;
+  readonly amount: number;
+  readonly category: CostCategory;
 }
 
 export interface FareEdit {

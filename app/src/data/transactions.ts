@@ -23,6 +23,7 @@ import {
   TRANSACTION_CATEGORIES,
   TRANSACTION_TYPES,
   type FareEdit,
+  type NewCost,
   type NewFare,
   type Transaction,
 } from '@/domain/transaction';
@@ -221,6 +222,18 @@ export async function addFare(fare: NewFare): Promise<void> {
     category: fare.category,
     paymentMethod: fare.paymentMethod,
     note: fare.note ?? '',
+    createdAt: serverTimestamp(),
+  });
+}
+
+/** Offline behaviour as for {@link addFare}. */
+export async function addCost(cost: NewCost): Promise<void> {
+  await addDoc(transactionsRef, {
+    date: cost.date,
+    amount: cost.amount,
+    type: 'expense',
+    category: cost.category,
+    note: '',
     createdAt: serverTimestamp(),
   });
 }

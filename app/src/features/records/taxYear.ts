@@ -10,6 +10,8 @@ export interface TaxYearSummary {
   /** Fare income in GBP, net of the refund corrections in the import. */
   readonly takings: number;
   readonly fares: number;
+  /** Expenses in GBP. */
+  readonly costs: number;
   readonly records: readonly Transaction[];
 }
 
@@ -18,11 +20,18 @@ export function taxYearOf(date: string): number {
   return date.slice(5) >= '04-06' ? year : year - 1;
 }
 
-function summarise(startYear: number, records: readonly Transaction[]): TaxYearSummary {
+export function summariseTaxYear(
+  startYear: number,
+  records: readonly Transaction[],
+): TaxYearSummary {
   let pennies = 0;
+  let costPennies = 0;
   let fares = 0;
   for (const record of records) {
-    if (record.type !== 'income') continue;
+    if (record.type === 'expense') {
+      costPennies += Math.round(record.amount * 100);
+      continue;
+    }
     pennies += Math.round(record.amount * 100);
     fares += 1;
   }
@@ -33,6 +42,7 @@ function summarise(startYear: number, records: readonly Transaction[]): TaxYearS
     to: `${String(startYear + 1)}-04-05`,
     takings: pennies / 100,
     fares,
+    costs: costPennies / 100,
     records,
   };
 }
@@ -48,5 +58,5 @@ export function summariseTaxYears(transactions: readonly Transaction[]): TaxYear
   }
   return [...byYear.entries()]
     .sort(([a], [b]) => b - a)
-    .map(([year, records]) => summarise(year, records));
+    .map(([year, records]) => summariseTaxYear(year, records));
 }

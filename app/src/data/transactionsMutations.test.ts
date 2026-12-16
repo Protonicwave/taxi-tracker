@@ -76,3 +76,19 @@ describe('editFare', () => {
     });
   });
 });
+
+const { addCost } = await import('./transactions');
+
+describe('addCost', () => {
+  it('writes an expense with no payment method', async () => {
+    await addCost({ date: '2026-07-24', amount: 45.2, category: 'fuel' });
+    expect(addDocMock).toHaveBeenCalledWith(expect.anything(), {
+      date: '2026-07-24',
+      amount: 45.2,
+      type: 'expense',
+      category: 'fuel',
+      note: '',
+      createdAt: serverTimestampSentinel,
+    });
+  });
+});
