@@ -26,30 +26,20 @@ import { TripEditSheet, type FareChanges } from './TripEditSheet';
 import { TripsSheet } from './TripsSheet';
 
 /**
- * The Today tab: the driver's daily logging loop. Reads live from Firestore
- * through the data layer, projects out today's fares, and writes optimistically.
- *
- * Feedback is driven off the live subscription, not off awaiting a mutation:
- * a new row appears the instant the local cache updates (even offline), so the
- * toast fires immediately and a rejected write — the only real failure — is
- * caught and surfaced. See the data layer's `addFare` note.
- *
- * The three consequential sounds hang off exactly those points, beside the
- * toasts rather than instead of them: the toast is for when he is looking at
- * the screen, the sound is for when he is not. They are fire-and-forget and
- * gated inside the engine, so nothing here checks a preference or waits on a
- * noise (see `lib/sfx.ts`).
+ * The Today tab. Writes are optimistic: feedback fires at the point of action,
+ * not when a mutation resolves, because offline the promise never settles. Only
+ * a rejected write is surfaced (see `addFare`). Sounds accompany the toasts for
+ * when the user is not looking; `lib/sfx.ts` applies the sound settings.
  */
 export function TodayScreen() {
   const { transactions, status, fromCache, pendingWrites, error } = useTransactions();
-  // Defaults arrive immediately while the shared doc loads, so the chips
-  // render at once with no layout shift when the stored presets land.
+  // Defaults arrive at once while the stored presets load, so there is no
+  // layout shift.
   const { amounts: quickFares } = useQuickFares();
 
-  // The working day, not the calendar day: past midnight and before the
-  // boundary the screen is still counting — and still logging to — the night
-  // before. The clock is live, so a phone left open across the boundary rolls
-  // over instead of quietly filing fares under the finished shift.
+  // The working day, not the calendar day: between midnight and the boundary,
+  // fares are logged to the night before. The clock is live, so a screen left
+  // open across the boundary rolls over.
   const { boundaryMinutes } = useDayBoundary();
   const { day: shiftDay, night } = useShiftNow(boundaryMinutes);
   const shiftDayDate = useMemo(() => parseISODate(shiftDay), [shiftDay]);
@@ -58,48 +48,34 @@ export function TodayScreen() {
     [transactions, shiftDay],
   );
 
-  // What the driver's own money is called on screen. If it is going to Friday,
-  // the hero and the trips sheet say Friday; outside the night window nothing
-  // changes and it is plain "Today".
+  // In the night window the takings are labelled with the shift's weekday.
   const dayLabel = night ? formatWeekday(shiftDayDate) : 'Today';
 
   const [category, setCategory] = useState<FareCategory>('standard_fare');
   const [amount, setAmount] = useState('');
-  // The rack focus is about everything the pressed key is *not*: the other keys
-  // and the quick fares, which are a sibling of the keypad rather than a child
-  // of it. So the flag lives on the tray they share, and this screen owns it,
-  // because this screen is what renders that tray. The pad only reports.
-  //
-  // It is a class written by hand and NOT state, deliberately (2026-07-28). As
-  // state it re-rendered this entire screen twice per digit — header, hero,
-  // segmented control, keypad, chips, the lot — to set one class on one div, and
-  // it landed mid-press every time. Nothing else reads it and nothing derives
-  // from it, so React holding it bought nothing at all.
+  // The rack focus dims the other keys and the quick fares, a sibling of the
+  // keypad, so the flag goes on the shared tray. It is toggled directly rather
+  // than held in state, which re-rendered the whole screen twice per digit.
   const trayRef = useRef<HTMLDivElement | null>(null);
   const setPadBusy = useCallback((busy: boolean) => {
     trayRef.current?.classList.toggle('is-busy', busy);
   }, []);
 
-  // Stable, so the memoised pad is not rebuilt by the amount changing under it.
-  // The functional update is what makes that possible: this needs no deps
-  // because it never reads the current amount, it asks for it.
+  // Stable, via the functional update, so the memoised pad is not rebuilt.
   const pressKey = useCallback((key: KeypadKey) => {
     setAmount((current) => applyKey(current, key));
   }, []);
-  // The day's trip list lives behind the hero, in a bottom sheet.
   const [tripsOpen, setTripsOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  // The method just saved, which names the confirmation over the save row;
-  // null while idle. It is the flash, not a memory: nothing reads it back on
-  // the next fare, so the method never carries from one trip to the next.
+  // Names the save confirmation only; the method never carries to the next
+  // fare.
   const [savedMethod, setSavedMethod] = useState<PaymentMethod | null>(null);
-  // The card whose amount is playing the just-saved flash, cleared one-shot.
+  // The card whose amount is playing the just-saved flash.
   const [justSavedId, setJustSavedId] = useState<string | null>(null);
   const successTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const show = useShowToast();
 
-  // Clear the pending flash timers if the screen unmounts mid-flash.
   useEffect(
     () => () => {
       clearTimeout(successTimer.current);
@@ -112,25 +88,21 @@ export function TodayScreen() {
     editingId === null ? null : (entries.find((e) => e.id === editingId) ?? null);
 
   /**
-   * Fire a mutation and forget it: the subscription reflects the change at once,
-   * so we only act on a genuine rejection. While offline the promise never
-   * settles, which is exactly why success must not depend on awaiting it.
+   * Fire a mutation and act only on rejection. Offline the promise never
+   * settles, so success must not depend on awaiting it.
    */
   const persist = (op: Promise<void>, failMessage: string) => {
     op.catch((cause: unknown) => {
       if (import.meta.env.DEV) console.error(failMessage, cause);
       show(failMessage);
-      // The only sound in the app that prevents a real loss of money. At this
-      // moment he is pulling away from a kerb, so a toast he never sees means
-      // he believes a fare is recorded when it is not. One line here covers a
-      // rejected add, edit and delete alike — this is where they all land.
+      // The user may not see the toast, and would then believe an unsaved fare
+      // was recorded. Covers rejected adds, edits and deletes.
       playSound('failed');
     });
   };
 
-  // The method is an argument, never state: it comes off the half he pressed
-  // and goes straight into the write, so there is no default to get wrong and
-  // nothing to persist between fares.
+  // The method comes from the half pressed, so there is no default to get
+  // wrong.
   const addTrip = (method: PaymentMethod) => {
     const value = parseAmount(amount);
     if (value === null) return;
@@ -140,15 +112,10 @@ export function TodayScreen() {
       'Could not save trip',
     );
     show('Trip added');
-    // Said out loud at the point of action, on exactly the rule the toast
-    // already follows: not when the promise resolves, because offline it never
-    // settles and the fare is saved all the same. A rejection arriving later
-    // adds the failure sound on top; it cannot retract this one, just as it
-    // cannot retract the toast.
+    // Played at the point of action, like the toast. A later rejection adds
+    // the failure sound.
     playSound('saved');
-    // Flash the save row green at the point of action, naming what landed, then
-    // reset. He is pulling away from a kerb, so he is told which method was
-    // recorded rather than left to trust the half he hit.
+    // Name the method recorded, so the user need not trust the half they hit.
     setSavedMethod(method);
     clearTimeout(successTimer.current);
     successTimer.current = setTimeout(() => setSavedMethod(null), 900);
@@ -158,10 +125,8 @@ export function TodayScreen() {
     setEditingId(null);
     persist(editFare(id, changes), 'Could not save changes');
     show('Trip updated');
-    // Deliberately silent: an edit is a correction he is looking straight at,
-    // not a new consequence. It only makes a noise if it is rejected.
-    // Flash the saved card's amount green at the point of action, then drop
-    // the class so a later save of the same card can flash again.
+    // Silent: the user is looking at the correction. The timer matches the
+    // 0.7s `amt-flash` animation; dropping the class lets the card flash again.
     setJustSavedId(id);
     clearTimeout(flashTimer.current);
     flashTimer.current = setTimeout(() => setJustSavedId(null), 700);
@@ -171,8 +136,7 @@ export function TodayScreen() {
     setEditingId((current) => (current === id ? null : current));
     persist(deleteFare(id), 'Could not delete trip');
     show('Deleted');
-    // Both delete routes — the trips sheet and the edit sheet — meet here, so
-    // one line covers them and an accidental delete announces itself.
+    // Both delete routes meet here, so an accidental delete is always heard.
     playSound('deleted');
   };
 
@@ -182,12 +146,9 @@ export function TodayScreen() {
   return (
     <>
       <header className="flex items-center justify-between px-0.5 pt-1 pb-2">
-        {/* The header names the shift day, so the figure on screen and the day
-            it is saved under always agree. In the night window the small line
-            becomes the night marker in the same slot: only the colour, weight
-            and tracking change, and the moon rides inside the existing line
-            box, so it adds no height. Both variants are utilities rather than
-            a component class — a `.night` class would lose to `text-muted`. */}
+        {/* Names the shift day, so it matches the day fares are saved under.
+            The night variant must add no height, and is written as utilities
+            because a `.night` class would lose to `text-muted`. */}
         <div className="text-[14px] font-[650] text-ink">
           {formatWeekday(shiftDayDate)}
           <small
@@ -222,10 +183,8 @@ export function TodayScreen() {
         onOpen={() => setTripsOpen(true)}
       />
 
-      {/* Flexes to fill the frame's leftover height (the tray inside soaks it
-          up, keeping the key cells near-square); its content minimum — chiefly
-          the tray's 250px floor — is what trips the frame's scroll guard on
-          very short viewports. */}
+      {/* Fills the leftover height. Its content minimum, chiefly the tray's
+          250px floor, triggers the frame's scroll guard on short viewports. */}
       <section
         aria-label="Log a fare"
         className="input-console mt-2 flex flex-1 flex-col rounded-[var(--radius-console)] px-3.5 pt-3 pb-[15px]"
@@ -237,16 +196,11 @@ export function TodayScreen() {
           onChange={setCategory}
         />
 
-        {/* Nothing rides beside the amount any more, so the row is simply the
-            readout, centred. */}
         <AmountDisplay value={amount} className="mt-2.5 mb-1" />
         <AmountRule value={amount} category={category} />
 
-        {/* The card-machine: digit grid and quick-fare column on one recessed tray. */}
-        {/* `is-busy` is added and removed on this node by hand — see `setPadBusy`
-            — so this className has to stay constant. Give it anything that
-            varies per render and the next render will wipe the rack focus
-            mid-press. */}
+        {/* `setPadBusy` toggles `is-busy` on this node directly, so className
+            must stay constant or a render will wipe it mid-press. */}
         <div ref={trayRef} className="keypad-tray console-tray">
           <Keypad onKey={pressKey} accent={accent} onBusyChange={setPadBusy} />
           <QuickFares

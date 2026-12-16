@@ -6,3 +6,6 @@
 *.PNG binary
 *.jpg binary
 *.ico binary
+
+# Batch files need CRLF for cmd.exe
+*.bat text eol=crlf

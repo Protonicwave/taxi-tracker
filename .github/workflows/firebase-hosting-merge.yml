@@ -27,9 +27,8 @@ jobs:
         working-directory: app
         run: npm ci
 
-      # Firebase web config lives in app/.env, which is gitignored, so it is
-      # absent on the CI runner. Recreate it from repo secrets before building —
-      # without it the bundle ships with apiKey: undefined and white-screens.
+      # app/.env is git-ignored, so rebuild it from secrets. Without it the
+      # bundle ships with an undefined apiKey and shows a white screen.
       - name: Write Firebase env
         working-directory: app
         env:

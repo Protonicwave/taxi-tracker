@@ -4,11 +4,7 @@ import { Button } from '@/ui/Button';
 import { useAuth } from './useAuth';
 import { authErrorMessage, isBenignAuthError } from './authError';
 
-/**
- * The sign-in gate the driver sees only on first use (auth persists locally
- * afterwards). Google is the one-tap primary; email and password is the
- * fallback, tucked below a divider.
- */
+/** Seen only on first use, since auth persists locally afterwards. */
 export function SignInScreen() {
   const { signInWithGoogle, signInWithEmail } = useAuth();
   const [email, setEmail] = useState('');

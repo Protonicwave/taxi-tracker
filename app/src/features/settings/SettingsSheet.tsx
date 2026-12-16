@@ -28,17 +28,17 @@ import {
 import { Keypad } from '@/ui/Keypad';
 import { useShowToast } from '@/ui/toast-context';
 
-/** How long the sheet's exit animation runs before the parent may unmount it. */
+/** Exit animation length; the parent unmounts the sheet after it. */
 const EXIT_MS = 180;
 
-/** The Appearance choices, in the mockup's order. Icons are decorative. */
+/** Icons are decorative. */
 const THEME_OPTIONS: readonly { value: ThemePreference; icon: string; label: string }[] = [
   { value: 'light', icon: '☀', label: 'Light' },
   { value: 'dark', icon: '☾', label: 'Dark' },
   { value: 'auto', icon: '◐', label: 'Auto' },
 ];
 
-/** The Colour swatches, in the mockup's order. Each disc paints itself via CSS. */
+/** Each disc paints itself via CSS. */
 const ACCENT_OPTIONS: readonly { value: AccentPreference; label: string }[] = [
   { value: 'amber', label: 'Amber' },
   { value: 'ocean', label: 'Ocean' },
@@ -49,15 +49,9 @@ const ACCENT_OPTIONS: readonly { value: AccentPreference; label: string }[] = [
 ];
 
 /**
- * The Feedback switches, in the mockup's order — loudest thing first, then the
- * taste call, then the one that is honest rather than useful. Key clicks is
- * visibly its own row, not a sub-setting of Sounds, because it is the one most
- * likely to come back as "turn that off".
- *
- * The Haptics caption says out loud that his phone ignores it. The keypad has
- * vibrated on every press for months and iOS Safari has never supported
- * `navigator.vibrate`, so the alternative is a switch that silently does
- * nothing on the only device that matters.
+ * Key clicks is its own row rather than part of Sounds because it is the one
+ * most likely to be turned off. The Haptics caption admits iPhone ignores it:
+ * iOS Safari has never supported `navigator.vibrate`.
  */
 const FEEDBACK_OPTIONS: readonly { value: FeedbackSwitch; label: string; caption: string }[] = [
   {
@@ -78,9 +72,8 @@ const FEEDBACK_OPTIONS: readonly { value: FeedbackSwitch; label: string; caption
 ];
 
 /**
- * The Custom wheel unrolled into named bands — the approved mockup's table,
- * verbatim: a hue below a band's upper bound (in OKLCH hue degrees) reads as
- * that band's name, and the wheel wraps back to Pink at the top.
+ * A hue (OKLCH degrees) below a band's upper bound takes that band's name.
+ * The wheel wraps back to Pink.
  */
 const HUE_NAMES: readonly (readonly [number, string])[] = [
   [15, 'Pink'],
@@ -97,7 +90,6 @@ const HUE_NAMES: readonly (readonly [number, string])[] = [
   [360, 'Pink'],
 ];
 
-/** The live readout beside "Your colour" — the band the hue sits in. */
 function hueName(hue: number): string {
   for (const [below, name] of HUE_NAMES) {
     if (hue < below) return name;
@@ -105,7 +97,7 @@ function hueName(hue: number): string {
   return 'Pink';
 }
 
-/** True when the user has asked the OS to reduce motion. Guarded for SSR/jsdom. */
+/** Guarded for jsdom. */
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -114,33 +106,21 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-/** The editor drilled into: one existing preset by position, or a new one. */
 type EditorTarget = { kind: 'edit'; index: number } | { kind: 'new' };
 
-/** A whole day, for placing the boundary along the decorative day bar. */
 const MINUTES_IN_DAY = 1440;
 
-/** The day bar's hour marks, evenly spaced across that day. */
 const DAY_BAR_MARKS = ['12 am', '6 am', '12 pm', '6 pm', '12 am'] as const;
 
 interface SettingsSheetProps {
-  /** Dismiss the sheet without further action. */
   onClose: () => void;
 }
 
 /**
- * The Settings sheet behind the header gear: a list view — the quick-fare
- * presets as pills (plus a dashed + up to the cap of four) and the Account
- * section that now houses sign out — and, drilled in by tapping a pill, a
- * per-preset editor with the exact trip-edit anatomy: the big tappable amount
- * with its pencil, the rule going live as the compact keypad unfolds, Save
- * changes committing that one preset, and a red remove link (hidden for a new
- * preset and for the last remaining one). Escape backs out one level at a
- * time; every full close plays the trip editor's exit-then-commit animation.
- *
- * Preset writes are fire-and-forget like the console's addFare: the shared
- * live subscription updates the console chips at once (even offline), so only
- * a genuine rejection surfaces a toast.
+ * A list view of preset pills and account, plus a per-preset editor. Escape
+ * backs out one level at a time. Preset writes are fire-and-forget: the live
+ * subscription updates the console chips at once, even offline, so only a
+ * rejection shows a toast.
  */
 export function SettingsSheet({ onClose }: SettingsSheetProps) {
   const { amounts } = useQuickFares();
@@ -155,15 +135,13 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [amount, setAmount] = useState('');
   const [padOpen, setPadOpen] = useState(false);
-  // While true the exit animation is playing and nothing is interactable.
   const [closing, setClosing] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   /**
-   * Play the exit animation, then run the commit — which is what unmounts the
-   * sheet via the parent — once the exit ends. Under reduced motion the commit
-   * runs at once. The timeout is deliberately never cleared: it carries the
-   * user's action, which must still land even if the sheet is torn down early.
+   * Runs `action` (which unmounts the sheet via the parent) after the exit
+   * animation. The timeout is never cleared because it carries the user's
+   * action, which must land even if the sheet is torn down early.
    */
   const dismiss = (action: () => void) => {
     if (closing) return;
@@ -186,19 +164,17 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
   const openNew = () => {
     setEditor({ kind: 'new' });
     setAmount('');
-    // A new preset is all about the amount, so the keypad starts unfolded.
     setPadOpen(true);
   };
 
-  /** Leave the editor without saving; the old value stays untouched. */
   const backToList = () => {
     setEditor(null);
     setAmount('');
     setPadOpen(false);
   };
 
-  // Escape backs out one level: the editor returns to the list, the list
-  // closes the sheet. Kept in a ref so the mount effect installs one handler.
+  // Escape: editor to list, list to closed. Held in a ref so the mount effect
+  // installs one handler.
   const escapeRef = useRef<() => void>(() => {});
   escapeRef.current = () => {
     if (editor !== null) backToList();
@@ -210,8 +186,6 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
     const previouslyFocused = document.activeElement as HTMLElement | null;
     dialog?.focus();
 
-    // Trap Tab within the sheet and back out on Escape, so keyboard and
-    // screen-reader users cannot wander into the inert content behind it.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         escapeRef.current();
@@ -235,7 +209,6 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
     };
 
     document.addEventListener('keydown', onKeyDown);
-    // Lock background scroll while the sheet is open.
     const { body } = document;
     const previousOverflow = body.style.overflow;
     body.style.overflow = 'hidden';
@@ -247,14 +220,13 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
     };
   }, []);
 
-  // Swapping views unmounts whichever control was focused; pull focus back
-  // onto the sheet so keyboard users (and the trap) never lose their place.
+  // Swapping views unmounts the focused control, so refocus the sheet to keep
+  // the focus trap working.
   const view = editor === null ? 'list' : 'editor';
   useEffect(() => {
     dialogRef.current?.focus();
   }, [view]);
 
-  /** Fire a preset write and forget it (mirrors the console's addFare use). */
   const persist = (op: Promise<void>, failMessage: string) => {
     op.catch((cause: unknown) => {
       if (import.meta.env.DEV) console.error(failMessage, cause);
@@ -265,7 +237,7 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
   const value = parseAmount(amount);
   const canSave = value !== null;
 
-  /** Commit this one preset — there is no sheet-level save. */
+  /** Saves this one preset; there is no sheet-level save. */
   const save = () => {
     if (editor === null || value === null) return;
     persist(
@@ -284,12 +256,8 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
   };
 
   /**
-   * Move the working-day boundary one half hour. Written fire-and-forget like
-   * the presets: the shared subscription is what moves the value on screen (and
-   * the Today tab with it, on every device), so only a rejection is news. The
-   * bounds come from `lib/date`, the same constants the schema and the rules
-   * mirror, and the buttons are disabled at them, so this never sends a value
-   * the data layer would refuse.
+   * The buttons are disabled at the `lib/date` bounds, which match the schema
+   * and `firestore.rules`, so this never sends a value the data layer refuses.
    */
   const stepBoundary = (delta: number) => {
     const next = boundaryMinutes + delta;
@@ -298,7 +266,6 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
   };
 
   const boundaryIsOff = boundaryMinutes <= DAY_BOUNDARY_MIN_MINUTES;
-  /** How far across a whole day the boundary falls, as a percentage. */
   const boundaryPercent = (boundaryMinutes / MINUTES_IN_DAY) * 100;
 
   return (
@@ -379,8 +346,8 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
                 </button>
               ))}
             </div>
-            {/* The hue panel exists only while Custom is active; the grid-rows
-                reveal plays as it mounts, exactly like the editor's keypad. */}
+            {/* Mounts only while Custom is active, so the grid-rows reveal
+                plays on mount. */}
             <div className={cn('hue-exp', accent === 'custom' && 'is-open')}>
               <div className="hue-exp-in">
                 {accent === 'custom' && (
@@ -441,12 +408,10 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
 
             <div role="group" aria-label="Quick fare presets" className="pset-row">
               {amounts.map((preset, index) => {
-                // One pounds → pennies conversion feeds the label and the
-                // accessible name, so the two always agree.
                 const input = amountToInput(preset);
                 return (
                   <button
-                    // Presets may repeat and reorder wholesale, so position is the key.
+                    // Presets may repeat, so position is the key.
                     key={index}
                     type="button"
                     aria-label={`Edit the £${formatAmount(input)} quick fare`}
@@ -609,7 +574,7 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
               >
                 ✎
               </span>
-              {/* No --edit-accent set: the live rule falls back to amber, per the mockup. */}
+              {/* No --edit-accent here, so the rule falls back to amber. */}
               <span
                 aria-hidden="true"
                 className={cn('edit-amt-rule block', padOpen && 'is-live')}

@@ -2,14 +2,8 @@ import { useRef, type ReactNode } from 'react';
 import { RevealContext, type RevealStore } from './reveal-context';
 
 /**
- * Holds the once-per-open reveal guard above the tabs. Because the tabs
- * unmount and remount their screen (and its hero) on every switch, the record
- * of "already revealed" figures must live here, above that switch, so it
- * survives. It is created once and lives for the mounted lifetime of the
- * authed app, so it resets naturally on a fresh open or after sign-out.
- *
- * The store is a plain `Set` behind a stable handle in a ref, so its identity
- * never changes across renders and consumers never re-run for its sake.
+ * Sits above the tabs because each tab switch remounts its screen, so the
+ * reveal record must outlive that. It resets on a fresh open or sign-out.
  */
 export function RevealProvider({ children }: { children: ReactNode }) {
   const store = useRef<RevealStore | null>(null);

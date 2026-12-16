@@ -14,9 +14,8 @@ import { AuthContext, type AuthContextValue, type AuthStatus } from './auth-cont
 const googleProvider = new GoogleAuthProvider();
 
 /**
- * Owns the auth session. Subscribes to Firebase auth state (which restores the
- * locally-persisted user on load, so the driver stays signed in) and exposes
- * sign-in and sign-out actions to the tree.
+ * `onAuthStateChanged` restores the locally persisted user on load, so the
+ * user stays signed in.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);

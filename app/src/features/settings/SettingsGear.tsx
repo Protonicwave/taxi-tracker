@@ -1,11 +1,6 @@
 import { useState } from 'react';
 import { SettingsSheet } from './SettingsSheet';
 
-/**
- * The visible way into Settings: a ⚙ gear in each screen header, replacing
- * the old ⋮ account menu the driver was unlikely to find. It does one thing —
- * open the Settings sheet — which now also houses sign out.
- */
 export function SettingsGear() {
   const [open, setOpen] = useState(false);
 

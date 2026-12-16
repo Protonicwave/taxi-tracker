@@ -11,10 +11,10 @@ import { CategoryChips } from './CategoryChips';
 import { PaymentChips } from './PaymentChips';
 import type { TodayEntry } from './types';
 
-/** How long the sheet's exit animation runs before the parent may unmount it. */
+/** Must match the 0.18s sheet exit animations in `styles/index.css`. */
 const EXIT_MS = 180;
 
-/** True when the user has asked the OS to reduce motion. Guarded for SSR/jsdom. */
+/** Guarded for environments without `matchMedia`, such as jsdom. */
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -30,44 +30,32 @@ export interface FareChanges {
 }
 
 interface TripEditSheetProps {
-  /** The trip being edited. */
   entry: TodayEntry;
-  /** Persist the edited amount/category. */
   onSave: (changes: FareChanges) => void;
-  /** Remove this trip. */
   onDelete: () => void;
-  /** Dismiss without changes. */
   onClose: () => void;
 }
 
 /**
- * A compact bottom-sheet editor for an existing fare, showing only the decision
- * being made: two category chips and the amount shown large. The keypad stays
- * hidden until the amount is tapped (then unfolds the sheet in place), so a
- * category fix is two taps, and the sheet caps its height and scrolls
- * internally so it can never clip on a short viewport. Every way out — save,
- * delete, ✕, backdrop, Escape — plays a short exit animation first and only
- * then hands the action to the parent, which unmounts the sheet; reduced
- * motion skips the exit.
+ * A bottom-sheet editor for an existing fare. The keypad stays hidden until
+ * the amount is tapped, so a category fix is two taps. The sheet scrolls
+ * internally so it never clips on a short viewport. Every way out plays the
+ * exit animation before the parent unmounts it, except under reduced motion.
  */
 export function TripEditSheet({ entry, onSave, onDelete, onClose }: TripEditSheetProps) {
   const [amount, setAmount] = useState(() => amountToInput(entry.amount));
   const [category, setCategory] = useState<FareCategory>(entry.category);
-  // Seed from the fare's method; a legacy fare with none opens on cash (the
-  // sensible default), and Save writes whatever is shown — never a silent guess.
+  // A legacy fare with no method opens on cash; Save writes what is shown.
   const [method, setMethod] = useState<PaymentMethod>(entry.paymentMethod ?? 'cash');
-  // One-way: once the keypad is revealed it stays until the sheet closes.
+  // Once revealed, the keypad stays until the sheet closes.
   const [padOpen, setPadOpen] = useState(false);
-  // While true the exit animation is playing and nothing is interactable.
+  // True while the exit animation plays; nothing is interactive.
   const [closing, setClosing] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   /**
-   * Play the exit animation, then run the commit (save / delete / plain close)
-   * — which is what unmounts the sheet via the parent — once the exit ends.
-   * Under reduced motion the commit runs at once and the sheet just vanishes.
-   * The timeout is deliberately never cleared: it carries the user's action,
-   * which must still land even if the sheet is torn down early.
+   * Run the action after the exit animation. The timeout is never cleared: the
+   * action must land even if the sheet is torn down early.
    */
   const dismiss = (action: () => void) => {
     if (closing) return;
@@ -79,8 +67,8 @@ export function TripEditSheet({ entry, onSave, onDelete, onClose }: TripEditShee
     setTimeout(action, EXIT_MS);
   };
 
-  // Keep the latest dismiss-to-close without re-running the mount effect (the
-  // parent passes a fresh callback each render), so we set up the trap once.
+  // The parent passes a fresh callback each render; the ref keeps the mount
+  // effect from re-running.
   const dismissRef = useRef<() => void>(() => {});
   dismissRef.current = () => dismiss(onClose);
 
@@ -89,8 +77,7 @@ export function TripEditSheet({ entry, onSave, onDelete, onClose }: TripEditShee
     const previouslyFocused = document.activeElement as HTMLElement | null;
     dialog?.focus();
 
-    // Trap Tab within the sheet and close on Escape, so keyboard and
-    // screen-reader users cannot wander into the inert content behind it.
+    // Trap Tab and close on Escape.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         dismissRef.current();
@@ -114,7 +101,6 @@ export function TripEditSheet({ entry, onSave, onDelete, onClose }: TripEditShee
     };
 
     document.addEventListener('keydown', onKeyDown);
-    // Lock background scroll while the sheet is open.
     const { body } = document;
     const previousOverflow = body.style.overflow;
     body.style.overflow = 'hidden';

@@ -6,7 +6,6 @@ type ButtonProps = ComponentProps<'button'> & {
   variant?: 'primary' | 'ghost';
 };
 
-/** Full-width action button. Defaults to the primary amber style. */
 export function Button({ variant = 'primary', className, type = 'button', ...props }: ButtonProps) {
   return (
     <button

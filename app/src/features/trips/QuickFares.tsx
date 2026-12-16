@@ -6,11 +6,11 @@ import { amountToInput, formatAmount } from './amount';
 interface QuickFaresProps {
   /** Preset amounts in pounds, ordered as displayed. */
   amounts: readonly number[];
-  /** The console's in-progress pennies string; a chip is lit while it equals its preset. */
+  /** The in-progress pennies string; a chip is lit while it matches. */
   value: string;
-  /** CSS colour for the lit state, e.g. the active category accent. */
+  /** CSS colour for the lit state. */
   accent: string;
-  /** Fill the amount with the tapped preset (pounds) — Add stays the confirm. */
+  /** Fill the amount with the preset in pounds. It does not save. */
   onPick: (amount: number) => void;
 }
 
@@ -21,13 +21,8 @@ function chipLabel(input: string): string {
 }
 
 /**
- * One-tap quick fares: a column of flat amber preset pills beside the digit
- * grid on the console's shared card-machine tray, behind a hairline — visibly
- * not digit keys. Tapping a chip only fills the amount — the Add button stays
- * the single confirm — and the chip fills solid in the active category's
- * accent (via `--qf-accent`) while the amount equals its preset, letting go
- * the moment keypad input diverges the value. Presentational — the parent
- * owns the amount and the presets.
+ * Preset fare chips beside the keypad. A tap only fills the amount; Add is
+ * still the confirm.
  */
 export function QuickFares({ amounts, value, accent, onPick }: QuickFaresProps) {
   return (
@@ -38,8 +33,8 @@ export function QuickFares({ amounts, value, accent, onPick }: QuickFaresProps) 
       style={{ '--qf-accent': accent } as CSSProperties}
     >
       {amounts.map((amount, index) => {
-        // One pounds → pennies conversion feeds the label, the lit comparison
-        // and the accessible name, so all three always agree.
+        // One conversion feeds the label, the lit state and the accessible
+        // name, so they always agree.
         const input = amountToInput(amount);
         const lit = value === input;
         return (
@@ -49,10 +44,8 @@ export function QuickFares({ amounts, value, accent, onPick }: QuickFaresProps) 
             type="button"
             aria-label={`Set amount to £${formatAmount(input)}`}
             aria-pressed={lit}
-            // The tick, the same one the digits get. A chip looks like the one
-            // exception to that and is not: it only fills the amount, it saves
-            // nothing, so it is a key and it never gets the Saved sound. Gated
-            // inside `playSound` on Key clicks and the master above it.
+            // A chip saves nothing, so it gets the key tick, not the Saved
+            // sound. `playSound` applies the sound settings.
             onClick={() => {
               playSound('tick');
               onPick(amount);

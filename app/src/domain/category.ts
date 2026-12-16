@@ -8,12 +8,11 @@ export interface CategoryMeta {
   readonly accent: AccentToken;
 }
 
-/** Display metadata for every category, keyed by its stored value. */
 export const CATEGORY_META: Readonly<Record<TransactionCategory, CategoryMeta>> = {
   standard_fare: { label: 'Standard Fare', accent: 'amber' },
   school_run: { label: 'School Run', accent: 'teal' },
   fuel: { label: 'Fuel', accent: 'red' },
 };
 
-/** The categories offered when logging a fare, in display order. */
+/** Categories offered when logging a fare, in display order. */
 export const FARE_CATEGORIES: readonly FareCategory[] = ['standard_fare', 'school_run'];

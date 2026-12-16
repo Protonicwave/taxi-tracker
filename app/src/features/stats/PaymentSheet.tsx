@@ -7,10 +7,10 @@ import { formatDayMonthShort, parseISODate } from '@/lib/date';
 import { paymentColourVar } from '@/lib/paymentColour';
 import type { PaymentSplitAnswer } from './calendarSelection';
 
-/** How long the sheet's exit animation runs before the parent may unmount it. */
+/** Exit animation length before the parent may unmount the sheet. */
 const EXIT_MS = 180;
 
-/** True when the user has asked the OS to reduce motion. Guarded for SSR/jsdom. */
+/** Guarded for jsdom, which has no `matchMedia`. */
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -19,46 +19,32 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-/** `"24 Jul"` — the same short date the strip says the boundary in. */
+/** `"24 Jul"` for an ISO date. */
 function shortDate(iso: string): string {
   return formatDayMonthShort(parseISODate(iso));
 }
 
 interface PaymentSheetProps {
-  /**
-   * The answer being shown. Only the two answering states reach here: there is
-   * no path to this sheet from `locked` or `absent`, nor from a covered period
-   * with nothing recorded in it.
-   */
+  /** A covered period with nothing recorded never opens the sheet. */
   split: PaymentSplitAnswer;
-  /** What the period on screen is called: `2026`, `July 2026`, `Wed 22 Jul`. */
+  /** The period on screen: `2026`, `July 2026` or `Wed 22 Jul`. */
   periodLabel: string;
-  /** Dismiss the sheet. */
   onClose: () => void;
 }
 
 /**
- * "How it was paid": the pounds behind the split strip's mix, as a bottom sheet
- * on the trips sheet's idiom — the same panel, the same enter and exit, the same
- * Escape, backdrop and focus behaviour, so it is a gesture the driver already
- * knows.
- *
- * The figure it leads with is the **covered range's recorded total**, not the
- * hero's period total. On a narrowed period those differ, and that is the whole
- * point: the sheet answers for the fares it can answer for, names the dates it
- * covers, and guesses nothing. Cash and card keep their meaning colours through
- * `paymentColourVar`, so the payment axis holds still under every accent preset.
+ * A bottom sheet with the same panel, animation, Escape, backdrop and focus
+ * behaviour as the trips sheet. It leads with the covered range's recorded
+ * total, which differs from the hero's period total on a narrowed period.
  */
 export function PaymentSheet({ split, periodLabel, onClose }: PaymentSheetProps) {
-  // While true the exit animation is playing and nothing is interactable.
   const [closing, setClosing] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   /**
-   * Play the exit animation, then run the commit — which is what unmounts the
-   * sheet via the parent — once the exit ends. Under reduced motion the commit
-   * runs at once. The timeout is deliberately never cleared: it carries the
-   * user's action, which must still land even if the sheet is torn down early.
+   * Run `action` after the exit animation, or at once under reduced motion.
+   * The timeout is never cleared on purpose: the user's action must still land
+   * if the sheet unmounts early.
    */
   const dismiss = (action: () => void) => {
     if (closing) return;
@@ -70,8 +56,7 @@ export function PaymentSheet({ split, periodLabel, onClose }: PaymentSheetProps)
     setTimeout(action, EXIT_MS);
   };
 
-  // Kept in a ref so the mount effect installs one handler that always sees the
-  // latest close callback.
+  // A ref, so the mount effect's single handler sees the latest callback.
   const dismissRef = useRef<() => void>(() => {});
   dismissRef.current = () => {
     dismiss(onClose);
@@ -82,9 +67,8 @@ export function PaymentSheet({ split, periodLabel, onClose }: PaymentSheetProps)
     const previouslyFocused = document.activeElement as HTMLElement | null;
     dialog?.focus();
 
-    // Trap Tab within the sheet and close on Escape, so keyboard and
-    // screen-reader users cannot wander into the inert calendar behind it.
-    // Nothing ever stacks above this one — Stats has no other sheet open.
+    // Trap Tab within the sheet and close on Escape. No other sheet can stack
+    // above this one on Stats.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         dismissRef.current();
@@ -108,7 +92,6 @@ export function PaymentSheet({ split, periodLabel, onClose }: PaymentSheetProps)
     };
 
     document.addEventListener('keydown', onKeyDown);
-    // Lock background scroll while the sheet is open.
     const { body } = document;
     const previousOverflow = body.style.overflow;
     body.style.overflow = 'hidden';
@@ -121,8 +104,6 @@ export function PaymentSheet({ split, periodLabel, onClose }: PaymentSheetProps)
   }, []);
 
   const narrowed = split.state === 'narrowed';
-  // Covered says which period; narrowed says which slice of it, and how much of
-  // the period that actually was.
   const range = narrowed
     ? `${shortDate(split.from)} – ${shortDate(split.to)} · ${String(split.days)} ${
         split.days === 1 ? 'day' : 'days'
@@ -156,7 +137,10 @@ export function PaymentSheet({ split, periodLabel, onClose }: PaymentSheetProps)
           closing && 'is-closing',
         )}
       >
-        <div aria-hidden="true" className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-muted opacity-45" />
+        <div
+          aria-hidden="true"
+          className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-muted opacity-45"
+        />
 
         <h2 className="text-[11px] font-extrabold tracking-[0.16em] text-ink-2 uppercase">
           How it was paid
@@ -218,7 +202,6 @@ export function PaymentSheet({ split, periodLabel, onClose }: PaymentSheetProps)
   );
 }
 
-/** One method's line: its swatch and name, then its share and its pounds. */
 function MethodRow({
   method,
   percent,

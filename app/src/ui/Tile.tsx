@@ -1,16 +1,12 @@
 import { cn } from '@/lib/cn';
 
 interface TileProps {
-  /** Eyebrow label, e.g. "Trips". */
   label: string;
-  /** The headline figure. */
   value: string;
-  /** Optional supporting line beneath the value. */
   caption?: string;
   tone?: 'default' | 'net';
 }
 
-/** A single stat card: label, figure and optional caption. */
 export function Tile({ label, value, caption, tone = 'default' }: TileProps) {
   return (
     <div className="rounded-[var(--radius-tile)] border border-line bg-panel p-[14px]">

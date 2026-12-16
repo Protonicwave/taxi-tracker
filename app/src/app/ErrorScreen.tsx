@@ -1,9 +1,6 @@
 /**
- * The calm, on-brand fallback shown when the app cannot load or has crashed and
- * an automatic reload is not appropriate — a genuine render bug, or a repeat
- * failure right after the one-shot reload that we must not loop on. It offers a
- * single tappable action that reloads. Styled to match the Splash: amber on the
- * app's light canvas, UK English copy.
+ * Fallback for a render bug, or a repeat failure after the one-shot reload
+ * that must not loop.
  */
 export function ErrorScreen({ onRetry }: { onRetry: () => void }) {
   return (

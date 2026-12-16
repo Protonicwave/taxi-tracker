@@ -4,9 +4,8 @@ import { ToastContext } from './toast-context';
 import { useToast } from './useToast';
 
 /**
- * Provides a single app-level toast. The `<Toast>` renders as the last child
- * of the positioned app shell, so it floats above the tab bar without
- * scrolling with the content.
+ * Must sit inside the positioned app shell so the toast floats above the tab
+ * bar without scrolling with the content.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { toast, show } = useToast();

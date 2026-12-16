@@ -1,6 +1,6 @@
 # Migration: `daily_logs.csv` → Firestore
 
-One-time importer that normalizes the old Apps Script CSV into a clean
+One-time importer that normalises the old Apps Script CSV into a clean
 `transactions` collection.
 
 ## What it fixes
@@ -13,7 +13,7 @@ The CSV grew over time and has three inconsistent "generations":
 | Middle     | `2025-12-14` | `Income`/`Expense` | `Standard Fare` etc | `mn6e35…` |
 | Newest     | `2026-06-12` | `standard`/`school`| *(blank)*           | UUID      |
 
-The script normalizes all of them into one shape:
+The script normalises all of them into one shape:
 
 ```
 transactions/{originalId}
@@ -33,7 +33,7 @@ transactions/{originalId}
 1. Create the Firebase project + Firestore (see top-level project setup steps).
 2. In the Firebase console: **Project settings → Service accounts → Generate new
    private key**. Save the downloaded file here as `serviceAccountKey.json`
-   (already git-ignored — never commit it).
+   (git-ignored, never commit it).
 3. Install deps and preview (writes nothing):
 
    ```
@@ -48,8 +48,8 @@ transactions/{originalId}
    npm run migrate
    ```
 
-The import is **idempotent** — each row's original ID becomes its Firestore
+The import is **idempotent**: each row's original ID becomes its Firestore
 document ID, so re-running overwrites the same docs instead of duplicating.
 
-> ⚠️ Run this only for the initial import(s), **before** the PWA starts writing
+> Run this only for the initial import(s), **before** the PWA starts writing
 > to Firestore. Re-running after that would overwrite in-app edits.

@@ -12,12 +12,8 @@ interface PaymentChipsProps {
 }
 
 /**
- * The edit sheet's cash/card picker: the roomy labelled form of the console's
- * payment toggle — one full-width chip per method (icon + word), the selected
- * one tinted and outlined in its meaning-colour (`--mc`: cash green, card
- * neutral ink, set inline). Mirrors `CategoryChips` so correcting the method
- * reads as one small decision, but it is a second axis that never borrows the
- * category accent.
+ * The edit sheet's payment method picker. It mirrors `CategoryChips` but uses
+ * the method's own colour (`--mc`), never the category accent.
  */
 export function PaymentChips({ value, onChange, ariaLabel }: PaymentChipsProps) {
   return (
