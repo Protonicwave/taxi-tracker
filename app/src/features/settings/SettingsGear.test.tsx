@@ -60,6 +60,12 @@ vi.mock('@/features/auth/useAuth', () => ({
   useAuth: () => ({ user: { email: 'driver@example.com' }, signOut: signOutMock }),
 }));
 
+// The sheet's tax-year section reads the fares; the real module opens a
+// Firestore stream.
+vi.mock('@/data/transactions', () => ({
+  useTransactions: () => ({ transactions: [], status: 'ready' }),
+}));
+
 // The theme engine owns document-level state and localStorage (covered by its
 // own tests); the sheet only reads the preferences and calls the setters.
 vi.mock('@/lib/theme', () => ({
