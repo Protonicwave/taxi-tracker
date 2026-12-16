@@ -9,6 +9,7 @@ import {
   useQuickFares,
 } from '@/data/quick-fares';
 import { useAuth } from '@/features/auth/useAuth';
+import { RecordsSection } from '@/features/records/RecordsSection';
 import { amountToInput, applyKey, formatAmount, parseAmount } from '@/features/trips/amount';
 import { cn } from '@/lib/cn';
 import { type FeedbackSwitch, useFeedbackPreferences } from '@/lib/feedback';
@@ -502,6 +503,8 @@ export function SettingsSheet({ onClose }: SettingsSheetProps) {
                 </div>
               </div>
             </div>
+
+            <RecordsSection />
 
             <div className="mt-[18px] border-t border-line pt-3.5">
               <div className="flex items-center justify-between gap-3">
