@@ -42,6 +42,8 @@ npm ci
 npm run dev
 ```
 
+On Windows, `run.bat` does the same and opens the browser.
+
 Checks:
 
 ```
