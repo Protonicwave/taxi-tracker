@@ -74,7 +74,7 @@ export interface TransactionsState {
   /** Newest first. Records that failed validation are excluded. */
   readonly transactions: readonly Transaction[];
   readonly status: TransactionsStatus;
-    /** Served from the offline cache, not yet confirmed by the server. */
+  /** Served from the offline cache, not yet confirmed by the server. */
   readonly fromCache: boolean;
   /** There are local writes not yet acknowledged by the server. */
   readonly pendingWrites: boolean;
@@ -158,9 +158,7 @@ export function useTransactionsSubscription(): TransactionsState {
             transactions = rebuilt;
             droppedCount = snapshot.size - rebuilt.length;
             if (import.meta.env.DEV && droppedCount > 0) {
-              console.warn(
-                `[transactions] dropped ${String(droppedCount)} unreadable document(s)`,
-              );
+              console.warn(`[transactions] dropped ${String(droppedCount)} unreadable document(s)`);
             }
           }
 

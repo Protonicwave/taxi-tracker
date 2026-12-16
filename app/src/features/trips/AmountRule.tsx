@@ -16,7 +16,9 @@ export function AmountRule({ value, category }: AmountRuleProps) {
     <div
       aria-hidden="true"
       className="amount-rule"
-      style={active ? { width: 64, background: accentVar(CATEGORY_META[category].accent) } : undefined}
+      style={
+        active ? { width: 64, background: accentVar(CATEGORY_META[category].accent) } : undefined
+      }
     />
   );
 }

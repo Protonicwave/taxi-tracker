@@ -15,7 +15,11 @@ interface PaymentTagProps {
 export function PaymentTag({ method }: PaymentTagProps) {
   if (method === undefined) {
     return (
-      <span className="pay-tag pay-tag-none" title="Method not recorded" aria-label="Method not recorded">
+      <span
+        className="pay-tag pay-tag-none"
+        title="Method not recorded"
+        aria-label="Method not recorded"
+      >
         —
       </span>
     );

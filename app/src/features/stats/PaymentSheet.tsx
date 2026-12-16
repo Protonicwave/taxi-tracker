@@ -137,7 +137,10 @@ export function PaymentSheet({ split, periodLabel, onClose }: PaymentSheetProps)
           closing && 'is-closing',
         )}
       >
-        <div aria-hidden="true" className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-muted opacity-45" />
+        <div
+          aria-hidden="true"
+          className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-muted opacity-45"
+        />
 
         <h2 className="text-[11px] font-extrabold tracking-[0.16em] text-ink-2 uppercase">
           How it was paid

@@ -331,9 +331,7 @@ export function computeCalendar(transactions: readonly Transaction[], today: str
       byCategory: toGBPByCategory(accumulator.byCategory),
       byMethod: toGBPByMethod(accumulator.byMethod),
       bin: binForAmount(benchmarks, accumulator.pennies / 100),
-      fares: [...accumulator.fares].sort(
-        (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
-      ),
+      fares: [...accumulator.fares].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
     });
   }
 
@@ -463,8 +461,7 @@ export function summarisePaymentSplit(
 
   // Card is the remainder, so the pair always sums to 100.
   const recordedPennies = cashPennies + cardPennies;
-  const cashPercent =
-    recordedPennies === 0 ? 0 : Math.round((cashPennies / recordedPennies) * 100);
+  const cashPercent = recordedPennies === 0 ? 0 : Math.round((cashPennies / recordedPennies) * 100);
 
   return {
     state: coveredDays === workedDays ? 'covered' : 'narrowed',

@@ -37,8 +37,7 @@ export function useCountUp(target: number, intro?: CountUpIntro): number {
   const introEnabled = intro?.enabled ?? false;
 
   // A figure owing its reveal starts at 0 so the sweep has somewhere to start.
-  const owesReveal =
-    introKey !== undefined && revealStore !== null && !revealStore.has(introKey);
+  const owesReveal = introKey !== undefined && revealStore !== null && !revealStore.has(introKey);
 
   const [display, setDisplay] = useState(() => (owesReveal ? 0 : target));
   const previous = useRef(owesReveal ? 0 : target);

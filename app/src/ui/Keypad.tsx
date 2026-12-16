@@ -10,19 +10,7 @@ import { cn } from '@/lib/cn';
 import { hapticsEnabled } from '@/lib/feedback';
 import { playSound } from '@/lib/sfx';
 
-export type KeypadKey =
-  | '0'
-  | '1'
-  | '2'
-  | '3'
-  | '4'
-  | '5'
-  | '6'
-  | '7'
-  | '8'
-  | '9'
-  | '00'
-  | 'back';
+export type KeypadKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '00' | 'back';
 
 interface KeyDef {
   key: KeypadKey;

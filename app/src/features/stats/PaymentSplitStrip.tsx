@@ -9,13 +9,7 @@ import type { PaymentSplit, PaymentSplitAnswer } from './calendarSelection';
  * the state; this only renders it. Every state keeps the same height so
  * changing months never shifts the calendar, and only an answer is tappable.
  */
-export function PaymentSplitStrip({
-  split,
-  onOpen,
-}: {
-  split: PaymentSplit;
-  onOpen: () => void;
-}) {
+export function PaymentSplitStrip({ split, onOpen }: { split: PaymentSplit; onOpen: () => void }) {
   if (split.state === 'absent') {
     // `visibility: hidden` keeps the height without the line.
     return <div className="cal-split gone" aria-hidden="true" />;

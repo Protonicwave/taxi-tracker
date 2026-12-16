@@ -131,9 +131,7 @@ export function applyTheme(theme: AppliedTheme): void {
   } else {
     root.removeAttribute(THEME_ATTRIBUTE);
   }
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', CANVAS_COLOUR[theme]);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', CANVAS_COLOUR[theme]);
 }
 
 /**
@@ -238,7 +236,7 @@ export function previewCustomHue(hue: number): void {
     try {
       window.localStorage.setItem(ACCENT_STORAGE_KEY, 'custom');
     } catch {
-    // The accent still applies for this session.
+      // The accent still applies for this session.
     }
   }
   applyAccent('custom', customHue);
@@ -272,10 +270,7 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function useThemePreference(): readonly [
-  ThemePreference,
-  (next: ThemePreference) => void,
-] {
+export function useThemePreference(): readonly [ThemePreference, (next: ThemePreference) => void] {
   const current = useSyncExternalStore(subscribe, currentPreference);
   return [current, setThemePreference] as const;
 }

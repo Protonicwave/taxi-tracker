@@ -171,8 +171,7 @@ export function TripsSheet({
         <div className="trips-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-0.5 pt-0.5 pb-1.5">
           {status === 'error' ? (
             <p className="py-[26px] text-center text-[13px] text-ink-2">
-              Can’t load your trips right now. Check your connection — it will retry
-              automatically.
+              Can’t load your trips right now. Check your connection — it will retry automatically.
               {error && import.meta.env.DEV ? (
                 <span className="mt-1 block text-[11px] text-muted">{error.message}</span>
               ) : null}

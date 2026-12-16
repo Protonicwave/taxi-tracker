@@ -274,7 +274,13 @@ const VOICES: Record<SoundName, (a: Engine, at: number) => void> = {
     tone(a, at, 330, { type: 'sawtooth', dur: 0.3, vol: 0.11, partial: 2, partialVol: 0.22 });
     tone(a, at, 330, { type: 'triangle', dur: 0.3, vol: 0.1, detune: -14 });
     tone(a, at, 660, { type: 'triangle', dur: 0.26, vol: 0.05 });
-    tone(a, at + 0.17, 247, { type: 'sawtooth', dur: 0.55, vol: 0.11, partial: 2, partialVol: 0.22 });
+    tone(a, at + 0.17, 247, {
+      type: 'sawtooth',
+      dur: 0.55,
+      vol: 0.11,
+      partial: 2,
+      partialVol: 0.22,
+    });
     tone(a, at + 0.17, 247, { type: 'triangle', dur: 0.55, vol: 0.1, detune: -16 });
     tone(a, at + 0.17, 494, { type: 'triangle', dur: 0.42, vol: 0.05 });
   },
@@ -294,7 +300,15 @@ const VOICES: Record<SoundName, (a: Engine, at: number) => void> = {
 
   /** A falling tick, so a delete is audibly distinct from a digit. */
   backspace(a, at) {
-    burst(a, at, { filter: 'lowpass', freq: 1600, to: 560, q: 1.2, dur: 0.06, vol: 0.05, g: KEY_LEVEL });
+    burst(a, at, {
+      filter: 'lowpass',
+      freq: 1600,
+      to: 560,
+      q: 1.2,
+      dur: 0.06,
+      vol: 0.05,
+      g: KEY_LEVEL,
+    });
     tone(a, at, 640, { dur: 0.07, vol: 0.05, atk: 0.001, to: 400, g: KEY_LEVEL });
   },
 };
