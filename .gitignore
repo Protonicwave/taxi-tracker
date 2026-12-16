@@ -17,7 +17,6 @@ app/dev-dist/
 app/coverage/
 .firebase/
 *.log
-migration/__pycache__/
 
 # Local setup screenshots (Firebase console scaffolding, not part of the app)
 setup.PNG
