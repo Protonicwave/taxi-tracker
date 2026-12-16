@@ -51,12 +51,18 @@ describe('RecordsSection', () => {
   });
 
   it('lists each tax year with its takings, dates and trip count', () => {
-    renderSection([thisYear, lastYear, fare({ date: '2026-03-02', amount: 1 })]);
+    renderSection([
+      thisYear,
+      lastYear,
+      fare({ date: '2026-03-02', amount: 1 }),
+      fare({ date: '2026-03-03', amount: 60, type: 'expense', category: 'fuel' }),
+    ]);
     const [newer, older] = screen.getAllByRole('listitem');
     expect(newer).toHaveTextContent('2026-27£12.00');
     expect(newer).toHaveTextContent('6 April 2026 to 5 April 2027 · 1 trip');
+    expect(newer).not.toHaveTextContent('costs');
     expect(older).toHaveTextContent('2025-26£30,001.50');
-    expect(older).toHaveTextContent('6 April 2025 to 5 April 2026 · 2 trips');
+    expect(older).toHaveTextContent('6 April 2025 to 5 April 2026 · 2 trips · £60.00 costs');
   });
 
   it("shares one tax year's records", async () => {

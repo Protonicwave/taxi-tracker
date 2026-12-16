@@ -54,6 +54,7 @@ export function RecordsSection() {
                   <span className="text-[12px] font-semibold text-muted">
                     {formatDate(year.from)} to {formatDate(year.to)} · {year.fares}{' '}
                     {year.fares === 1 ? 'trip' : 'trips'}
+                    {year.costs > 0 && ` · ${formatGBP(year.costs)} costs`}
                   </span>
                 </div>
                 <button

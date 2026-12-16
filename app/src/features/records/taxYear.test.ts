@@ -43,6 +43,7 @@ describe('summariseTaxYears', () => {
     const [year] = summariseTaxYears(records);
     expect(year?.takings).toBe(0.25);
     expect(year?.fares).toBe(3);
+    expect(year?.costs).toBe(40);
     expect(year?.records).toEqual(records);
   });
 });
