@@ -8,15 +8,9 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no"
     />
     <meta name="theme-color" content="#e7e5e0" />
-    <!-- No-flash theme boot: stamp the stored theme (and its browser chrome
-         colour) and the stored accent before first paint, so a dark-mode
-         launch never flashes greige and a re-tinted app never flashes amber.
-         Dependency-free and silent-failing (private mode); the theme engine
-         (src/lib/theme.ts) owns the same keys and takes over once the app
-         boots. Nothing stored means the Light default and Taxi Amber (no
-         attributes), so this only ever acts on a stored choice. Custom also
-         needs --hue and the yellow boost (the engine's maths, mirrored) for
-         the stylesheet's OKLCH formulas. -->
+    <!-- Apply the stored theme and accent before first paint so the app does
+         not flash the default. src/lib/theme.ts owns the same storage keys
+         and the custom-hue maths mirrored here. -->
     <script>
       (function () {
         try {
