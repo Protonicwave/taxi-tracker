@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
-export type Tab = 'today' | 'stats' | 'costs';
+export type Tab = 'today' | 'stats';
 
 interface TabDef {
   id: Tab;
@@ -28,16 +28,6 @@ const TABS: readonly TabDef[] = [
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1}>
         <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-      </svg>
-    ),
-  },
-  {
-    id: 'costs',
-    label: 'Costs',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1}>
-        <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
-        <path d="M9 8h6M9 12h6M9 16h3" />
       </svg>
     ),
   },
