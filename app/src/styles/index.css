@@ -1244,9 +1244,6 @@
        property, one lit rule serves all twelve keys. */
     --key-flood: var(--key-accent);
     color: var(--color-ink);
-    /* Needed for the down-stroke: iOS Safari does not reliably apply `:active`
-       to a touch unless the element has a bound touch handler or
-       `cursor: pointer`, and React binds at the root. */
     cursor: pointer;
     /* Drops Safari's double-tap-zoom hesitation. */
     touch-action: manipulation;
@@ -1337,7 +1334,8 @@
      the corner keys sideways.
 
      `is-lit` holds the key for LIT_MS in `usePressPop.ts` (`LAUNCH_UP_MS +
-     APEX_DWELL_MS`) so a quick tap is seen; `:active` keeps a held finger lit.
+     APEX_DWELL_MS`) so a quick tap is seen. Never add `:active` here: a browser
+     can leave it set after the finger lifts, which strands the key popped out.
      The hold is longer than the rise, so the key stands at full extension for
      a visible moment. If a press reads as too brief, the dwell is the knob.
      Do not shorten the 160ms rise for latency; see the token block.
@@ -1345,9 +1343,7 @@
      No ring, glow or cast shadow by design. The launch is one transform plus
      the flood's opacity; nothing repaints from press to release. */
   .keypad-key.is-lit,
-  .keypad-key:active,
-  .qf-chip.is-lit,
-  .qf-chip:active {
+  .qf-chip.is-lit {
     transform: perspective(560px) translateZ(calc(var(--keypad-pop) * 30px))
       translateY(calc(var(--keypad-pop) * -4px)) scale(calc(1 + var(--keypad-pop) * 0.05));
     color: var(--color-heat-ink);
@@ -1360,9 +1356,7 @@
       color var(--duration-fast) var(--ease-standard);
   }
   .keypad-key.is-lit::after,
-  .keypad-key:active::after,
   .qf-chip.is-lit::after,
-  .qf-chip:active::after,
   .qf-chip[aria-pressed='true']::after {
     opacity: 1;
   }
@@ -1378,9 +1372,7 @@
     transition: transform var(--duration-launch-digit-down) var(--ease-launch-down);
   }
   .keypad-key.is-lit .keypad-digit,
-  .keypad-key:active .keypad-digit,
-  .qf-chip.is-lit .qf-label,
-  .qf-chip:active .qf-label {
+  .qf-chip.is-lit .qf-label {
     transform: scale(calc(1 + var(--keypad-pop) * 0.07));
     /* The glyph leaves 30ms after the cap and catches up at the apex, so the
        two do not move as one rigid body. */
@@ -2399,13 +2391,9 @@
      frame. The flood carries the press alone; the LIT_MS hold stays, being
      dwell rather than motion. Unlayered, so it beats `@layer components`. */
   .keypad-key.is-lit,
-  .keypad-key:active,
   .keypad-key.is-lit .keypad-digit,
-  .keypad-key:active .keypad-digit,
   .qf-chip.is-lit,
-  .qf-chip:active,
-  .qf-chip.is-lit .qf-label,
-  .qf-chip:active .qf-label {
+  .qf-chip.is-lit .qf-label {
     transform: none;
   }
 
