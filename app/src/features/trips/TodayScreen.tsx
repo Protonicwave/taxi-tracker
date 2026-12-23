@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDayBoundary } from '@/data/day-boundary';
 import { useQuickFares } from '@/data/quick-fares';
-import { addFare, deleteFare, editFare, useTransactions } from '@/data/transactions';
+import { addFare, useTransactions } from '@/data/transactions';
 import { CATEGORY_META } from '@/domain/category';
 import type { FareCategory, PaymentMethod } from '@/domain/transaction';
 import { SettingsGear } from '@/features/settings/SettingsGear';
@@ -22,8 +22,9 @@ import { CATEGORY_OPTIONS } from './categoryOptions';
 import { QuickFares } from './QuickFares';
 import { SyncIndicator } from './SyncIndicator';
 import { selectTodayEntries } from './todaySelection';
-import { TripEditSheet, type FareChanges } from './TripEditSheet';
+import { TripEditSheet } from './TripEditSheet';
 import { TripsSheet } from './TripsSheet';
+import { useTripEditing } from './useTripEditing';
 
 /**
  * The Today tab. Writes are optimistic: feedback fires at the point of action,
@@ -66,40 +67,22 @@ export function TodayScreen() {
     setAmount((current) => applyKey(current, key));
   }, []);
   const [tripsOpen, setTripsOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const { editingId, setEditingId, justSavedId, persist, saveEdit, removeTrip } = useTripEditing();
   // Names the save confirmation only; the method never carries to the next
   // fare.
   const [savedMethod, setSavedMethod] = useState<PaymentMethod | null>(null);
-  // The card whose amount is playing the just-saved flash.
-  const [justSavedId, setJustSavedId] = useState<string | null>(null);
   const successTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const show = useShowToast();
 
   useEffect(
     () => () => {
       clearTimeout(successTimer.current);
-      clearTimeout(flashTimer.current);
     },
     [],
   );
 
   const editingEntry =
     editingId === null ? null : (entries.find((e) => e.id === editingId) ?? null);
-
-  /**
-   * Fire a mutation and act only on rejection. Offline the promise never
-   * settles, so success must not depend on awaiting it.
-   */
-  const persist = (op: Promise<void>, failMessage: string) => {
-    op.catch((cause: unknown) => {
-      if (import.meta.env.DEV) console.error(failMessage, cause);
-      show(failMessage);
-      // The user may not see the toast, and would then believe an unsaved fare
-      // was recorded. Covers rejected adds, edits and deletes.
-      playSound('failed');
-    });
-  };
 
   // The method comes from the half pressed, so there is no default to get
   // wrong.
@@ -119,25 +102,6 @@ export function TodayScreen() {
     setSavedMethod(method);
     clearTimeout(successTimer.current);
     successTimer.current = setTimeout(() => setSavedMethod(null), 900);
-  };
-
-  const saveEdit = (id: string, changes: FareChanges) => {
-    setEditingId(null);
-    persist(editFare(id, changes), 'Could not save changes');
-    show('Trip updated');
-    // Silent: the user is looking at the correction. The timer matches the
-    // 0.7s `amt-flash` animation; dropping the class lets the card flash again.
-    setJustSavedId(id);
-    clearTimeout(flashTimer.current);
-    flashTimer.current = setTimeout(() => setJustSavedId(null), 700);
-  };
-
-  const removeTrip = (id: string) => {
-    setEditingId((current) => (current === id ? null : current));
-    persist(deleteFare(id), 'Could not delete trip');
-    show('Deleted');
-    // Both delete routes meet here, so an accidental delete is always heard.
-    playSound('deleted');
   };
 
   const canAdd = parseAmount(amount) !== null;

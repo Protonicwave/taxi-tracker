@@ -2360,8 +2360,8 @@
     font-weight: 750;
     color: var(--color-ink);
   }
-  /* The edited card's amount runs green to ink once. TodayScreen drops the
-     class after a 700ms timer that must match this duration. */
+  /* The edited card's amount runs green to ink once. `useTripEditing` drops
+     the class after a 700ms timer that must match this duration. */
   .card-amt-flash {
     animation: amt-flash 0.7s var(--ease-standard);
   }
