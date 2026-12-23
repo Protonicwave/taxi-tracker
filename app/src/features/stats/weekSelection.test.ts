@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Transaction } from '@/domain/transaction';
 import { computeCalendar } from './calendarSelection';
 import {
+  EARLIER_WEEKS,
   USUAL_WEEK_MINIMUM,
   USUAL_WEEK_WINDOW,
   computeWeekBounds,
   computeWeekIndex,
+  formatWeekRange,
+  listEarlierWeeks,
   summariseMonthWeeks,
   summariseUsualWeek,
   summariseWeek,
@@ -476,5 +479,36 @@ describe('computeWeekBounds', () => {
       earliestWeek: '2026-07-20',
       currentWeek: '2026-07-20',
     });
+  });
+});
+
+describe('listEarlierWeeks', () => {
+  const index = computeWeekIndex(
+    calendarFor(
+      [
+        ['2026-07-08', 40],
+        ['2026-07-22', 50],
+      ],
+      '2026-07-22',
+    ),
+  );
+
+  it('lists newest first, zero weeks included, and stops at the earliest week', () => {
+    expect(listEarlierWeeks(index, '2026-07-20', '2026-07-06')).toEqual([
+      { weekStart: '2026-07-13', total: 0 },
+      { weekStart: '2026-07-06', total: 40 },
+    ]);
+    expect(listEarlierWeeks(index, '2026-07-06', '2026-07-06')).toEqual([]);
+  });
+
+  it('stops after its limit when the record runs further back', () => {
+    expect(listEarlierWeeks(index, '2026-07-20', '2025-01-06')).toHaveLength(EARLIER_WEEKS);
+  });
+});
+
+describe('formatWeekRange', () => {
+  it('names the month once, or both when the week straddles two', () => {
+    expect(formatWeekRange('2026-07-20')).toBe('20 to 26 Jul');
+    expect(formatWeekRange('2026-06-29')).toBe('29 Jun to 5 Jul');
   });
 });

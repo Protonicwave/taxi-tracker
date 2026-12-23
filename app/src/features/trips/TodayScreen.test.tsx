@@ -168,7 +168,7 @@ describe('TodayScreen', () => {
   it('shows today’s takings and keeps the entries behind the hero', async () => {
     const user = userEvent.setup();
     renderScreen();
-    expect(screen.getByText('20.50')).toBeInTheDocument(); // meter total
+    expect(screen.getByText('£20.50')).toBeInTheDocument(); // meter total
     expect(screen.getByText('2 trips')).toBeInTheDocument();
     // The list no longer lives on the page — it opens from the hero.
     expect(
@@ -405,17 +405,26 @@ describe('TodayScreen', () => {
     );
   });
 
-  it('keeps the sheet keypad hidden until the amount is tapped', async () => {
+  it('opens the editor on Today’s own keypad and quick fares', async () => {
     const user = userEvent.setup();
     renderScreen();
 
     await openTrips(user);
     await user.click(screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit trip' });
-    expect(within(dialog).queryByRole('group', { name: 'Amount keypad' })).not.toBeInTheDocument();
-
-    await user.click(within(dialog).getByRole('button', { name: /change amount/ }));
     expect(within(dialog).getByRole('group', { name: 'Amount keypad' })).toBeInTheDocument();
+    expect(within(dialog).getByText('Type the new amount')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Set amount to £15.00' }));
+    expect(within(dialog).getByText('Was £12.50')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(editFareMock).toHaveBeenCalledWith('b', {
+        amount: 15,
+        category: 'standard_fare',
+        paymentMethod: 'cash',
+      }),
+    );
   });
 
   it('saves a category change made through the chips', async () => {
@@ -489,21 +498,21 @@ describe('TodayScreen', () => {
     );
   });
 
-  it('saves an amount retyped on the revealed keypad', async () => {
+  it('replaces the old amount with the digits typed', async () => {
     const user = userEvent.setup();
     renderScreen();
 
     await openTrips(user);
     await user.click(screen.getByRole('button', { name: 'Edit Standard Fare of £12.50' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit trip' });
-    await user.click(within(dialog).getByRole('button', { name: 'Amount £12.50 — change amount' }));
 
-    // Card-machine entry appends to the prefilled pennies: "1250" + 0 → £125.00.
-    await user.click(within(dialog).getByRole('button', { name: '0' }));
+    // The first digit starts afresh rather than adding to the £12.50.
+    await user.click(within(dialog).getByRole('button', { name: '9' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Double zero' }));
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
       expect(editFareMock).toHaveBeenCalledWith('b', {
-        amount: 125,
+        amount: 9,
         category: 'standard_fare',
         paymentMethod: 'cash',
       }),
@@ -517,8 +526,6 @@ describe('TodayScreen', () => {
     await openTrips(user);
     await user.click(screen.getByRole('button', { name: 'Edit School Run of £8.00' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit trip' });
-    await user.click(within(dialog).getByRole('button', { name: /change amount/ }));
-
     const backspace = within(dialog).getByRole('button', { name: 'Delete last digit' });
     await user.click(backspace);
     await user.click(backspace);
@@ -766,14 +773,6 @@ describe('TodayScreen — the shift day', () => {
   /** The takings hero, whatever day it is currently naming. */
   const hero = () => screen.getByRole('button', { name: /.s takings/i });
 
-  /**
-   * The hero animates a changed total over 420ms of rAF, which the fake clock
-   * also drives — step past it so the figure has settled before it is read.
-   */
-  function settleHero(): void {
-    act(() => void vi.advanceTimersByTime(1000));
-  }
-
   beforeEach(() => {
     // `shouldAdvanceTime` keeps the fake clock ticking along with the real one,
     // which is what lets userEvent's own delays resolve; the pinned start time
@@ -805,7 +804,7 @@ describe('TodayScreen — the shift day', () => {
 
     // The hero still holds the night's money, under that night's name.
     expect(hero()).toHaveAccessibleName(/friday.s takings/i);
-    expect(screen.getByText('20.50')).toBeInTheDocument();
+    expect(screen.getByText('£20.50')).toBeInTheDocument();
     expect(screen.getByText('2 trips')).toBeInTheDocument();
 
     // ...and so does the sheet behind it.
@@ -856,17 +855,16 @@ describe('TodayScreen — the shift day', () => {
     setClock(2, 59);
     renderScreen();
     expect(screen.getByText('Friday')).toBeInTheDocument();
-    expect(screen.getByText('20.50')).toBeInTheDocument();
+    expect(screen.getByText('£20.50')).toBeInTheDocument();
 
     // The frozen `new Date()` this replaced would have sat on Friday all night.
     act(() => void vi.advanceTimersByTime(60_000));
-    settleHero();
 
     expect(screen.getByText('Saturday')).toBeInTheDocument();
     expect(screen.queryByText(/night shift/)).not.toBeInTheDocument();
     expect(hero()).toHaveAccessibleName(/today.s takings/i);
     // A genuinely new day starting empty: plain £0.00, no error state.
-    expect(screen.getByText('0.00')).toBeInTheDocument();
+    expect(within(hero()).getByText('£0.00')).toBeInTheDocument();
     expect(screen.getByText('0 trips')).toBeInTheDocument();
   });
 
@@ -893,7 +891,7 @@ describe('TodayScreen — the shift day', () => {
     expect(screen.queryByText(/night shift/)).not.toBeInTheDocument();
     expect(hero()).toHaveAccessibleName(/today.s takings/i);
     // Friday's fares are the previous day's now, so the day starts empty.
-    expect(screen.getByText('0.00')).toBeInTheDocument();
+    expect(within(hero()).getByText('£0.00')).toBeInTheDocument();
 
     await user.click(hero());
     expect(screen.getByRole('dialog', { name: 'Today’s trips' })).toBeInTheDocument();
