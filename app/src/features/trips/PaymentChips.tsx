@@ -5,7 +5,8 @@ import { cn } from '@/lib/cn';
 import { paymentColourVar } from '@/lib/paymentColour';
 
 interface PaymentChipsProps {
-  value: PaymentMethod;
+  /** `null` when the fare has no method recorded. */
+  value: PaymentMethod | null;
   onChange: (value: PaymentMethod) => void;
   /** Describes the choice for screen readers, e.g. "Payment method". */
   ariaLabel: string;

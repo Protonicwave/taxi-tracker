@@ -26,11 +26,14 @@ function prefersReducedMotion(): boolean {
 export interface FareChanges {
   readonly amount: number;
   readonly category: FareCategory;
-  readonly paymentMethod: PaymentMethod;
+  /** Absent when a past fare had no method recorded and none was picked. */
+  readonly paymentMethod?: PaymentMethod;
 }
 
 interface TripEditSheetProps {
   entry: TodayEntry;
+  /** The past day the trip belongs to, e.g. `Friday 18 December`; absent on Today. */
+  day?: string;
   onSave: (changes: FareChanges) => void;
   onDelete: () => void;
   onClose: () => void;
@@ -42,11 +45,16 @@ interface TripEditSheetProps {
  * internally so it never clips on a short viewport. Every way out plays the
  * exit animation before the parent unmounts it, except under reduced motion.
  */
-export function TripEditSheet({ entry, onSave, onDelete, onClose }: TripEditSheetProps) {
+export function TripEditSheet({ entry, day, onSave, onDelete, onClose }: TripEditSheetProps) {
   const [amount, setAmount] = useState(() => amountToInput(entry.amount));
   const [category, setCategory] = useState<FareCategory>(entry.category);
-  // A legacy fare with no method opens on cash; Save writes what is shown.
-  const [method, setMethod] = useState<PaymentMethod>(entry.paymentMethod ?? 'cash');
+  // A legacy fare with no method opens on cash on Today; Save writes what is
+  // shown. On a past day it opens with neither picked: the earliest fare with a
+  // method decides where the Stats payment split begins, so correcting an old
+  // amount must not record a guess.
+  const [method, setMethod] = useState<PaymentMethod | null>(
+    entry.paymentMethod ?? (day === undefined ? 'cash' : null),
+  );
   // Once revealed, the keypad stays until the sheet closes.
   const [padOpen, setPadOpen] = useState(false);
   // True while the exit animation plays; nothing is interactive.
@@ -118,7 +126,9 @@ export function TripEditSheet({ entry, onSave, onDelete, onClose }: TripEditShee
 
   const save = () => {
     if (value === null) return;
-    dismiss(() => onSave({ amount: value, category, paymentMethod: method }));
+    dismiss(() =>
+      onSave({ amount: value, category, ...(method !== null ? { paymentMethod: method } : {}) }),
+    );
   };
 
   return (
@@ -139,7 +149,7 @@ export function TripEditSheet({ entry, onSave, onDelete, onClose }: TripEditShee
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Edit trip"
+        aria-label={day === undefined ? 'Edit trip' : `Edit trip, ${day}`}
         tabIndex={-1}
         className={cn(
           'sheet-panel relative mx-auto max-h-[calc(100svh-40px)] w-full max-w-[440px] overflow-y-auto overscroll-contain rounded-t-[24px] bg-sheet px-[18px] pt-4 pb-6 outline-none',
@@ -149,7 +159,10 @@ export function TripEditSheet({ entry, onSave, onDelete, onClose }: TripEditShee
         <div aria-hidden="true" className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-line" />
 
         <div className="mb-2.5 flex items-center justify-between">
-          <h2 className="text-[15px] font-[750] text-ink">Edit trip</h2>
+          <h2 className="text-[15px] font-[750] text-ink">
+            Edit trip
+            {day !== undefined && <span className="block text-[24px] leading-[1.2]">{day}</span>}
+          </h2>
           <button
             type="button"
             onClick={() => dismiss(onClose)}

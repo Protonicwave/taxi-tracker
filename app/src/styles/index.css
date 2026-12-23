@@ -1265,8 +1265,8 @@
     border-radius: 2px;
     flex: 0 0 auto;
   }
-  /* The day's fares reuse the Today card anatomy, read-only. A long list
-     scrolls inside itself; the min-height keeps a card and a half in view
+  /* The day's fares reuse the Today card anatomy. A long list scrolls
+     inside itself; the min-height keeps a card and a half in view
      before the frame's short-viewport guard takes over. */
   .cal-day-cards {
     display: flex;
@@ -1288,6 +1288,10 @@
     border: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
     border-radius: var(--radius-tile);
     box-shadow: var(--shadow-e1);
+  }
+  /* The card clips, so the focus ring sits inside it. */
+  .cal-day-card > .card-row:focus-visible {
+    outline-offset: -2px;
   }
   .cal-day-note {
     margin-top: 12px;
@@ -2360,8 +2364,8 @@
     font-weight: 750;
     color: var(--color-ink);
   }
-  /* The edited card's amount runs green to ink once. TodayScreen drops the
-     class after a 700ms timer that must match this duration. */
+  /* The edited card's amount runs green to ink once. `useTripEditing` drops
+     the class after a 700ms timer that must match this duration. */
   .card-amt-flash {
     animation: amt-flash 0.7s var(--ease-standard);
   }

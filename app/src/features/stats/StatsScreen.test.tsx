@@ -12,8 +12,20 @@ const { stateRef, boundaryRef } = vi.hoisted(() => ({
   boundaryRef: { current: 0 },
 }));
 
+const { editFareMock, deleteFareMock, playSoundMock, showToastMock } = vi.hoisted(() => ({
+  editFareMock: vi.fn(() => Promise.resolve()),
+  deleteFareMock: vi.fn(() => Promise.resolve()),
+  playSoundMock: vi.fn(),
+  showToastMock: vi.fn(),
+}));
+
+vi.mock('@/lib/sfx', () => ({ playSound: playSoundMock }));
+vi.mock('@/ui/toast-context', () => ({ useShowToast: () => showToastMock }));
+
 vi.mock('@/data/transactions', () => ({
   useTransactions: () => stateRef.current,
+  editFare: editFareMock,
+  deleteFare: deleteFareMock,
 }));
 
 // The working-day boundary, which `StatsScreen` reads to work out its "today".
@@ -625,6 +637,123 @@ describe('StatsCalendar — day level', () => {
     // A past day off still steps to its neighbours.
     expect(screen.getByRole('button', { name: 'Previous day' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Next day' })).toBeEnabled();
+  });
+});
+
+describe('StatsCalendar — editing a past day’s fare', () => {
+  const FRIDAY = 'Edit trip, Friday 10 July';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  /** Open Friday 10 July's one £100 fare in the edit sheet. */
+  async function openEditor(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: 'Open 10 July' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Edit Standard Fare of £100.00 at 09:00' }),
+    );
+    return screen.getByRole('dialog', { name: FRIDAY });
+  }
+
+  it('names the day, saves the correction and flashes the card', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    const dialog = await openEditor(user);
+    expect(within(dialog).getByText('Friday 10 July')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'School Run' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Card' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(editFareMock).toHaveBeenCalledWith('d', {
+        amount: 100,
+        category: 'school_run',
+        paymentMethod: 'card',
+      }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(showToastMock).toHaveBeenCalledWith('Trip updated');
+    const amount = within(screen.getByRole('listitem')).getByText('£100.00');
+    expect(amount).toHaveClass('card-amt-flash');
+    await waitFor(() => expect(amount).not.toHaveClass('card-amt-flash'));
+  });
+
+  it('records no payment method on an old fare unless he picks one', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    const dialog = await openEditor(user);
+    expect(within(dialog).getByRole('button', { name: 'Cash' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(within(dialog).getByRole('button', { name: 'Card' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(editFareMock).toHaveBeenCalledWith('d', { amount: 100, category: 'standard_fare' }),
+    );
+  });
+
+  it('carries a corrected amount into the day, week, month and year totals', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderCalendar();
+    await user.click(screen.getByRole('button', { name: 'Open 10 July' }));
+
+    // The live subscription delivers the saved £100 fare back as £90.
+    const corrected = FIXTURE.map((t) => (t.id === 'd' ? { ...t, amount: 90 } : t));
+    rerender(<StatsCalendar transactions={corrected} today={TODAY} />);
+
+    const hero = screen.getByRole('region', { name: 'Period total' });
+    const nav = screen.getByRole('navigation', { name: 'Calendar zoom' });
+    expect(within(hero).getByText('£90.00')).toBeInTheDocument();
+    await user.click(within(nav).getByRole('button', { name: 'July' }));
+    expect(within(hero).getByText('£200.00')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open week of 6 July' }));
+    expect(within(hero).getByText('£150.00')).toBeInTheDocument();
+    await user.click(within(nav).getByRole('button', { name: '2026' }));
+    expect(within(hero).getByText('£200.00')).toBeInTheDocument();
+  });
+
+  it('deletes the fare with the deleted sound', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    const dialog = await openEditor(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Delete trip' }));
+
+    await waitFor(() => expect(deleteFareMock).toHaveBeenCalledWith('d'));
+    expect(playSoundMock.mock.calls).toEqual([['deleted']]);
+    expect(showToastMock).toHaveBeenCalledWith('Deleted');
+  });
+
+  it('closes without saving', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    await openEditor(user);
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(editFareMock).not.toHaveBeenCalled();
+  });
+
+  it('warns and sounds Failed when the save is rejected', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    editFareMock.mockImplementationOnce(() => Promise.reject(new Error('permission denied')));
+    renderCalendar();
+
+    const dialog = await openEditor(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(showToastMock).toHaveBeenCalledWith('Could not save changes'));
+    expect(playSoundMock.mock.calls).toEqual([['failed']]);
   });
 });
 
