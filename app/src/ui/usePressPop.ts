@@ -14,7 +14,7 @@ const LAUNCH_UP_MS = 160;
  */
 const APEX_DWELL_MS = 70;
 
-/** `:active` ends when the finger lifts, which is too brief on a quick tap. */
+/** Fixed, not tied to the finger lifting, so a quick tap is seen and no key sticks. */
 const LIT_MS = LAUNCH_UP_MS + APEX_DWELL_MS;
 
 /**
