@@ -8,7 +8,7 @@ into Firestore once with the script in `migration/`.
   cash or card, and edit or delete the day's entries. Fares logged after
   midnight can count towards the previous working day.
 - **Stats**: weekly, monthly and yearly totals on a calendar, with the cash and
-  card split for any period.
+  card split for any period. Tap a past day's fare to edit or delete it.
 
 Access is limited to an allowlist of Firebase Auth users in `firestore.rules`.
 

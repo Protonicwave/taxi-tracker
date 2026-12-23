@@ -1,14 +1,19 @@
 import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { CATEGORY_META, FARE_CATEGORIES } from '@/domain/category';
 import type { Transaction } from '@/domain/transaction';
+import { TripEditSheet } from '@/features/trips/TripEditSheet';
+import { selectTodayEntries } from '@/features/trips/todaySelection';
+import { useTripEditing } from '@/features/trips/useTripEditing';
 import { accentVar } from '@/lib/accent';
 import { cn } from '@/lib/cn';
 import { formatAmount, formatGBP, formatGBPWhole } from '@/lib/currency';
 import {
+  formatDayMonth,
   formatMonthLong,
   formatMonthShort,
   formatMonthYear,
   formatTime,
+  formatWeekday,
   formatWeekdayDay,
   parseISODate,
   toISODate,
@@ -91,9 +96,15 @@ export function StatsCalendar({
     month: Number(today.slice(5, 7)),
   }));
 
+  const { editingId, setEditingId, justSavedId, saveEdit, removeTrip } = useTripEditing();
+  const editingEntry =
+    view.level === 'day' && editingId !== null
+      ? selectTodayEntries(transactions, view.date).entries.find((e) => e.id === editingId)
+      : undefined;
+
   const { hero, range, label, body } = useMemo(
-    () => buildLevel(calendar, weekIndex, view, setView),
-    [calendar, weekIndex, view],
+    () => buildLevel(calendar, weekIndex, view, setView, justSavedId, setEditingId),
+    [calendar, weekIndex, view, justSavedId, setEditingId],
   );
 
   const split = useMemo(
@@ -121,6 +132,21 @@ export function StatsCalendar({
         }}
       />
       {body}
+      {view.level === 'day' && editingEntry !== undefined ? (
+        <TripEditSheet
+          entry={editingEntry}
+          day={`${formatWeekday(parseISODate(view.date))} ${formatDayMonth(parseISODate(view.date))}`}
+          onSave={(changes) => {
+            saveEdit(editingEntry.id, changes);
+          }}
+          onDelete={() => {
+            removeTrip(editingEntry.id);
+          }}
+          onClose={() => {
+            setEditingId(null);
+          }}
+        />
+      ) : null}
       {paymentSheetOpen && sheetSplit !== null ? (
         <PaymentSheet
           split={sheetSplit}
@@ -148,6 +174,8 @@ function buildLevel(
   weekIndex: CalendarWeekIndex,
   view: CalendarView,
   setView: (view: CalendarView) => void,
+  justSavedId: string | null,
+  onEditFare: (id: string) => void,
 ): LevelContent {
   const { bounds } = calendar;
 
@@ -362,7 +390,7 @@ function buildLevel(
     },
     range: { from: view.date, to: view.date },
     label: `${formatWeekdayDay(day)} ${formatMonthShort(day)}`,
-    body: <DayBody summary={summary} />,
+    body: <DayBody summary={summary} justSavedId={justSavedId} onEditFare={onEditFare} />,
   };
 }
 
@@ -547,7 +575,17 @@ function MiniMonth({ month, onOpen }: { month: CalendarYearMonth; onOpen: () => 
   );
 }
 
-function DayBody({ summary }: { summary: CalendarDaySummary }) {
+/** A past day's cards open the trip editor; today's are corrected on Today. */
+function DayBody({
+  summary,
+  justSavedId,
+  onEditFare,
+}: {
+  summary: CalendarDaySummary;
+  /** The fare whose amount plays the just-saved flash, if any (one-shot). */
+  justSavedId: string | null;
+  onEditFare: (id: string) => void;
+}) {
   const worked = summary.state === 'worked';
 
   // The category split only shows when more than one category has fares.
@@ -590,7 +628,18 @@ function DayBody({ summary }: { summary: CalendarDaySummary }) {
         {worked ? (
           <ol className="cal-day-cards">
             {summary.fares.map((fare) => (
-              <DayFareCard key={fare.id} fare={fare} />
+              <DayFareCard
+                key={fare.id}
+                fare={fare}
+                flash={fare.id === justSavedId}
+                onEdit={
+                  summary.isToday
+                    ? undefined
+                    : () => {
+                        onEditFare(fare.id);
+                      }
+                }
+              />
             ))}
           </ol>
         ) : (
@@ -601,18 +650,49 @@ function DayBody({ summary }: { summary: CalendarDaySummary }) {
   );
 }
 
-/** Reuses the Today card's classes without its swipe or edit behaviour. */
-function DayFareCard({ fare }: { fare: Transaction }) {
+/**
+ * Reuses the Today card's classes without its swipe. With `onEdit` the whole
+ * card is a button that opens the trip editor.
+ */
+function DayFareCard({
+  fare,
+  flash,
+  onEdit,
+}: {
+  fare: Transaction;
+  /** Play the just-saved green flash on this card's amount. */
+  flash: boolean;
+  onEdit: (() => void) | undefined;
+}) {
   const meta = CATEGORY_META[fare.category];
+  const amountLabel = formatGBP(fare.amount);
+  const accentBar = { '--accent-bar': accentVar(meta.accent) } as CSSProperties;
+  const content = (
+    <>
+      <span className="card-body">
+        <span className="card-name">{meta.label}</span>
+        <span className="card-time mono">{formatTime(fare.createdAt)}</span>
+      </span>
+      <span className={cn('card-amt mono', flash && 'card-amt-flash')}>{amountLabel}</span>
+    </>
+  );
   return (
     <li className="cal-day-card">
-      <div className="card-row" style={{ '--accent-bar': accentVar(meta.accent) } as CSSProperties}>
-        <span className="card-body">
-          <span className="card-name">{meta.label}</span>
-          <span className="card-time mono">{formatTime(fare.createdAt)}</span>
-        </span>
-        <span className="card-amt mono">{formatGBP(fare.amount)}</span>
-      </div>
+      {onEdit === undefined ? (
+        <div className="card-row" style={accentBar}>
+          {content}
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="card-row w-full active:bg-panel-2"
+          style={accentBar}
+          aria-label={`Edit ${meta.label} of ${amountLabel} at ${formatTime(fare.createdAt)}`}
+          onClick={onEdit}
+        >
+          {content}
+        </button>
+      )}
     </li>
   );
 }
