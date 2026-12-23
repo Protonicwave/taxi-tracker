@@ -65,7 +65,7 @@ describe('PaymentSplitStrip — narrowed', () => {
     const strip = screen.getByRole('button', {
       name: 'How it was paid, from 24 Jul: 54% cash, 46% card',
     });
-    expect(strip).toHaveTextContent('From 24 Jul');
+    expect(strip).toHaveTextContent('from 24 Jul');
     expect(strip).toHaveTextContent('54%');
     expect(strip).toHaveTextContent('46%');
 
@@ -78,10 +78,10 @@ describe('PaymentSplitStrip — locked', () => {
   it('names when recording began, as text rather than a control', () => {
     const { container } = renderStrip({ state: 'locked', methodFrom: '2026-07-24' });
 
-    expect(screen.getByText(/Cash\/card recorded from 24 Jul/)).toBeInTheDocument();
+    expect(screen.getByText('Cash and card recorded from 24 Jul')).toBeInTheDocument();
     // Not a button, and not focusable: there is nothing to tap here.
     expect(screen.queryByRole('button')).toBeNull();
-    expect(container.querySelector('.cal-split')).not.toBeNull();
+    expect(container.querySelector('.cal-split-locked')).not.toBeNull();
     expect(container.querySelector('[tabindex]')).toBeNull();
   });
 

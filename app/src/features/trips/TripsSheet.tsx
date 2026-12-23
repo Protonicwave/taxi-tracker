@@ -2,20 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { TransactionsStatus } from '@/data/transactions';
 import { cn } from '@/lib/cn';
 import { formatGBP } from '@/lib/currency';
+import { prefersReducedMotion } from '@/lib/motion';
 import { TripList } from './TripList';
 import type { TodayEntry } from './types';
 
 /** Must match the 0.18s sheet exit animations in `styles/index.css`. */
 const EXIT_MS = 180;
-
-/** Guarded for environments without `matchMedia`, such as jsdom. */
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
 
 interface TripsSheetProps {
   /** "Today", or the shift's weekday during the night window. */

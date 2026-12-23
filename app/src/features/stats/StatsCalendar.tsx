@@ -1,12 +1,13 @@
-import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { CATEGORY_META, FARE_CATEGORIES } from '@/domain/category';
+import { PAYMENT_META } from '@/domain/payment';
 import type { Transaction } from '@/domain/transaction';
 import { TripEditSheet } from '@/features/trips/TripEditSheet';
 import { selectTodayEntries } from '@/features/trips/todaySelection';
 import { useTripEditing } from '@/features/trips/useTripEditing';
 import { accentVar } from '@/lib/accent';
 import { cn } from '@/lib/cn';
-import { formatAmount, formatGBP, formatGBPWhole } from '@/lib/currency';
+import { formatGBP, formatGBPWhole } from '@/lib/currency';
 import {
   formatDayMonth,
   formatMonthLong,
@@ -18,7 +19,9 @@ import {
   parseISODate,
   toISODate,
 } from '@/lib/date';
-import { useCountUp } from '@/ui/useCountUp';
+import { NextIcon, PaymentIcon } from '@/ui/icons';
+import { Meter } from '@/ui/Meter';
+import { Segmented, type SegmentedOption } from '@/ui/Segmented';
 import { MonthGrid } from './MonthGrid';
 import { PaymentSheet } from './PaymentSheet';
 import { PaymentSplitStrip } from './PaymentSplitStrip';
@@ -37,45 +40,56 @@ import {
 import {
   computeWeekBounds,
   computeWeekIndex,
+  formatWeekRange,
+  listEarlierWeeks,
+  shiftDay,
   summariseMonthWeeks,
   summariseUsualWeek,
   summariseWeek,
+  weekStartOf,
   type CalendarWeekIndex,
 } from './weekSelection';
 
-// One hero and one payment strip are rendered across every zoom level and
-// re-targeted in place, so zooming never remounts them or reshapes the
-// screen. Only the day level's fare list scrolls, inside the stage.
+// One panel is rendered across every level and re-targeted in place, so its
+// digits roll from one period's total to the next.
 
-type CalendarView =
-  | { readonly level: 'year'; readonly year: number }
-  | { readonly level: 'month'; readonly year: number; readonly month: number }
-  /** Keyed by the week's Monday. */
-  | { readonly level: 'week'; readonly weekStart: string }
-  | { readonly level: 'day'; readonly date: string };
+type Level = 'day' | 'week' | 'month' | 'year';
 
-/** Calendar arithmetic, so it is safe across British Summer Time changes. */
-function shiftDay(date: string, delta: number): string {
-  const day = parseISODate(date);
-  day.setDate(day.getDate() + delta);
-  return toISODate(day);
+const LEVELS: readonly SegmentedOption<Level>[] = [
+  { value: 'day', label: 'Day' },
+  { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
+  { value: 'year', label: 'Year' },
+];
+
+/** How the new level arrives: the matching `.cal-stage` animation. */
+type Motion = 'closer' | 'further' | 'across' | 'back' | 'forward';
+
+interface CalendarView {
+  readonly level: Level;
+  /** Any date inside the period shown, so changing level keeps his place. */
+  readonly date: string;
+  /** Absent when Stats first opens, which has no arrival of its own. */
+  readonly motion?: Motion;
 }
 
-/** The last date of a 1-based month. */
-function monthEnd(year: number, month: number): string {
-  const last = new Date(year, month, 0).getDate();
-  return `${String(year)}-${String(month).padStart(2, '0')}-${String(last).padStart(2, '0')}`;
-}
-
-/** `20 to 26 Jul`, or `29 Jun to 5 Jul` when the week straddles a month. */
-function formatWeekRange(weekStart: string, weekEnd: string): string {
-  const from = parseISODate(weekStart);
-  const to = parseISODate(weekEnd);
-  const lead =
-    weekStart.slice(0, 7) === weekEnd.slice(0, 7)
-      ? String(from.getDate())
-      : `${String(from.getDate())} ${formatMonthShort(from)}`;
-  return `${lead} to ${String(to.getDate())} ${formatMonthShort(to)}`;
+/** The first and last dates of the period a view shows. */
+function periodOf({ level, date }: CalendarView): { readonly from: string; readonly to: string } {
+  const year = date.slice(0, 4);
+  switch (level) {
+    case 'day':
+      return { from: date, to: date };
+    case 'week': {
+      const from = weekStartOf(date);
+      return { from, to: shiftDay(from, 6) };
+    }
+    case 'month': {
+      const last = new Date(Number(year), Number(date.slice(5, 7)), 0);
+      return { from: `${date.slice(0, 7)}-01`, to: toISODate(last) };
+    }
+    case 'year':
+      return { from: `${year}-01-01`, to: `${year}-12-31` };
+  }
 }
 
 export function StatsCalendar({
@@ -90,11 +104,32 @@ export function StatsCalendar({
 
   const weekIndex = useMemo(() => computeWeekIndex(calendar), [calendar]);
 
-  const [view, setView] = useState<CalendarView>(() => ({
-    level: 'month',
-    year: Number(today.slice(0, 4)),
-    month: Number(today.slice(5, 7)),
-  }));
+  const [view, setView] = useState<CalendarView>({ level: 'week', date: today });
+  const period = useMemo(() => periodOf(view), [view]);
+  const { bounds } = calendar;
+
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  const show = (level: Level, date: string, motion: Motion) => {
+    setView({ level, date, motion });
+    const frame = panelRef.current?.closest('.stats-frame');
+    if (frame) frame.scrollTop = 0;
+  };
+
+  const switchLevel = (level: Level) => {
+    if (level === view.level) return;
+    const order = LEVELS.map((option) => option.value);
+    show(level, view.date, order.indexOf(level) < order.indexOf(view.level) ? 'closer' : 'further');
+  };
+
+  // A tapped day, week or month grows out of the point he touched.
+  const setOrigin = (event: MouseEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty(
+      '--origin',
+      `${String(event.clientX - box.left)}px ${String(event.clientY - box.top)}px`,
+    );
+  };
 
   const { editingId, setEditingId, justSavedId, saveEdit, removeTrip } = useTripEditing();
   const editingEntry =
@@ -102,14 +137,11 @@ export function StatsCalendar({
       ? selectTodayEntries(transactions, view.date).entries.find((e) => e.id === editingId)
       : undefined;
 
-  const { hero, range, label, body } = useMemo(
-    () => buildLevel(calendar, weekIndex, view, setView, justSavedId, setEditingId),
-    [calendar, weekIndex, view, justSavedId, setEditingId],
-  );
+  const { total, sign, sub, label } = summarise(calendar, view, period.from);
 
   const split = useMemo(
-    () => summarisePaymentSplit(calendar, range.from, range.to),
-    [calendar, range.from, range.to],
+    () => summarisePaymentSplit(calendar, period.from, period.to),
+    [calendar, period],
   );
 
   const [paymentSheetOpen, setPaymentSheetOpen] = useState(false);
@@ -122,20 +154,63 @@ export function StatsCalendar({
       ? split
       : null;
 
+  const editingDay = parseISODate(view.date);
+
   return (
     <>
-      <CalendarHero {...hero} />
-      <PaymentSplitStrip
-        split={split}
-        onOpen={() => {
-          setPaymentSheetOpen(true);
+      <Meter
+        label={sign}
+        amount={total}
+        sub={sub}
+        revealKey="stats-hero"
+        steps={{
+          previous: {
+            label: `Previous ${view.level}`,
+            disabled: period.from <= bounds.earliestDay,
+            onStep: () => {
+              show(view.level, shiftDay(period.from, -1), 'back');
+            },
+          },
+          next: {
+            label: `Next ${view.level}`,
+            disabled: period.to >= bounds.today,
+            onStep: () => {
+              show(view.level, shiftDay(period.to, 1), 'forward');
+            },
+          },
         }}
-      />
-      {body}
-      {view.level === 'day' && editingEntry !== undefined ? (
+      >
+        <PaymentSplitStrip
+          split={split}
+          onOpen={() => {
+            setPaymentSheetOpen(true);
+          }}
+        />
+      </Meter>
+      <div className="cal-panel" ref={panelRef}>
+        <Segmented ariaLabel="Period" options={LEVELS} value={view.level} onChange={switchLevel} />
+        <div className="cal-window" onClickCapture={setOrigin}>
+          <div
+            key={`${view.level} ${period.from}`}
+            className={cn('cal-stage', view.motion !== undefined && `go-${view.motion}`)}
+          >
+            <LevelBody
+              calendar={calendar}
+              weekIndex={weekIndex}
+              view={view}
+              show={show}
+              justSavedId={justSavedId}
+              onEditFare={setEditingId}
+            />
+          </div>
+        </div>
+      </div>
+      {editingEntry !== undefined ? (
         <TripEditSheet
           entry={editingEntry}
-          day={`${formatWeekday(parseISODate(view.date))} ${formatDayMonth(parseISODate(view.date))}`}
+          {...(view.date === today
+            ? {}
+            : { day: `${formatWeekday(editingDay)} ${formatDayMonth(editingDay)}` })}
           onSave={(changes) => {
             saveEdit(editingEntry.id, changes);
           }}
@@ -160,359 +235,135 @@ export function StatsCalendar({
   );
 }
 
-interface LevelContent {
-  readonly hero: CalendarHeroProps;
-  /** The inclusive dates this level covers, for the payment split. */
-  readonly range: { readonly from: string; readonly to: string };
+interface LevelSummary {
+  readonly total: number;
+  /** The words on the lit sign. */
+  readonly sign: string;
+  readonly sub: string;
   /** The period in prose, for the payment sheet: `2026`, `July 2026`. */
   readonly label: string;
-  readonly body: ReactNode;
 }
 
-function buildLevel(
-  calendar: CalendarData,
-  weekIndex: CalendarWeekIndex,
-  view: CalendarView,
-  setView: (view: CalendarView) => void,
-  justSavedId: string | null,
-  onEditFare: (id: string) => void,
-): LevelContent {
-  const { bounds } = calendar;
-
-  if (view.level === 'year') {
-    const summary = summariseYear(calendar, view.year);
-    return {
-      hero: {
-        crumbs: [{ label: String(view.year) }],
+/** What the panel says about the period on screen. */
+function summarise(calendar: CalendarData, view: CalendarView, from: string): LevelSummary {
+  const start = parseISODate(from);
+  const year = start.getFullYear();
+  switch (view.level) {
+    case 'day': {
+      const { total, trips, isToday } = summariseDay(calendar, from);
+      const label = `${formatWeekdayDay(start)} ${formatMonthShort(start)}`;
+      return {
+        total,
+        sign: isToday ? `Today, ${label}` : label,
+        sub: `${String(trips)} ${trips === 1 ? 'trip' : 'trips'}`,
+        label,
+      };
+    }
+    case 'week': {
+      const summary = summariseWeek(calendar, from);
+      const label = formatWeekRange(from);
+      const isThisWeek = from === weekStartOf(calendar.today);
+      return {
         total: summary.total,
-        sub: (
-          <HeroSubLine daysWorked={summary.daysWorked} avgPerWorkedDay={summary.avgPerWorkedDay} />
-        ),
-        prev: {
-          label: 'Previous year',
-          disabled: !bounds.hasData || view.year <= bounds.earliestYear,
-          onStep: () => {
-            setView({ level: 'year', year: view.year - 1 });
-          },
-        },
-        next: {
-          label: 'Next year',
-          disabled: view.year >= bounds.currentYear,
-          onStep: () => {
-            setView({ level: 'year', year: view.year + 1 });
-          },
-        },
-      },
-      range: { from: `${String(view.year)}-01-01`, to: `${String(view.year)}-12-31` },
-      label: String(view.year),
-      body: (
-        <YearBody
-          summary={summary}
-          onOpenMonth={(year, month) => {
-            setView({ level: 'month', year, month });
-          }}
-        />
-      ),
-    };
+        sign: isThisWeek ? 'This week' : label,
+        sub: workedLine(summary),
+        label,
+      };
+    }
+    case 'month': {
+      const summary = summariseMonth(calendar, year, start.getMonth() + 1);
+      const label = formatMonthYear(start);
+      return { total: summary.total, sign: label, sub: workedLine(summary), label };
+    }
+    case 'year': {
+      const summary = summariseYear(calendar, year);
+      const label = String(year);
+      return { total: summary.total, sign: label, sub: workedLine(summary), label };
+    }
   }
-
-  if (view.level === 'month') {
-    const summary = summariseMonth(calendar, view.year, view.month);
-    const monthName = formatMonthLong(parseISODate(`${summary.key}-01`));
-    // Months count as one running index so stepping crosses year boundaries.
-    const step = (delta: number) => {
-      const index = view.year * 12 + (view.month - 1) + delta;
-      setView({
-        level: 'month',
-        year: Math.floor(index / 12),
-        month: (((index % 12) + 12) % 12) + 1,
-      });
-    };
-    return {
-      hero: {
-        crumbs: [
-          {
-            label: String(view.year),
-            go: () => {
-              setView({ level: 'year', year: view.year });
-            },
-          },
-          { label: monthName },
-        ],
-        total: summary.total,
-        sub: (
-          <HeroSubLine daysWorked={summary.daysWorked} avgPerWorkedDay={summary.avgPerWorkedDay} />
-        ),
-        prev: {
-          label: 'Previous month',
-          disabled: !bounds.hasData || summary.key <= bounds.earliestMonth,
-          onStep: () => {
-            step(-1);
-          },
-        },
-        next: {
-          label: 'Next month',
-          disabled: summary.key >= bounds.currentMonth,
-          onStep: () => {
-            step(1);
-          },
-        },
-      },
-      range: { from: `${summary.key}-01`, to: monthEnd(view.year, view.month) },
-      label: formatMonthYear(parseISODate(`${summary.key}-01`)),
-      body: (
-        <MonthGrid
-          rows={summariseMonthWeeks(calendar, weekIndex, view.year, view.month)}
-          monthName={monthName}
-          onOpenDay={(date) => {
-            setView({ level: 'day', date });
-          }}
-          onOpenWeek={(weekStart) => {
-            setView({ level: 'week', weekStart });
-          }}
-        />
-      ),
-    };
-  }
-
-  if (view.level === 'week') {
-    const summary = summariseWeek(calendar, view.weekStart);
-    const weekBounds = computeWeekBounds(calendar);
-    const range = formatWeekRange(summary.weekStart, summary.weekEnd);
-    // The crumbs use the week's Sunday, so a week straddling two months zooms
-    // up to the later one.
-    const sunday = parseISODate(summary.weekEnd);
-    const year = sunday.getFullYear();
-    const month = sunday.getMonth() + 1;
-    return {
-      hero: {
-        crumbs: [
-          {
-            label: String(year),
-            go: () => {
-              setView({ level: 'year', year });
-            },
-          },
-          {
-            label: formatMonthLong(sunday),
-            go: () => {
-              setView({ level: 'month', year, month });
-            },
-          },
-          { label: range },
-        ],
-        total: summary.total,
-        sub: (
-          <HeroSubLine daysWorked={summary.daysWorked} avgPerWorkedDay={summary.avgPerWorkedDay} />
-        ),
-        prev: {
-          label: 'Previous week',
-          disabled: !weekBounds.hasData || summary.weekStart <= weekBounds.earliestWeek,
-          onStep: () => {
-            setView({ level: 'week', weekStart: shiftDay(summary.weekStart, -7) });
-          },
-        },
-        next: {
-          label: 'Next week',
-          disabled: summary.weekStart >= weekBounds.currentWeek,
-          onStep: () => {
-            setView({ level: 'week', weekStart: shiftDay(summary.weekStart, 7) });
-          },
-        },
-      },
-      range: { from: summary.weekStart, to: summary.weekEnd },
-      label: range,
-      body: (
-        <WeekBody
-          summary={summary}
-          scale={calendar.benchmarks.quartiles?.p90 ?? 0}
-          usual={summariseUsualWeek(weekIndex, summary.weekStart)}
-          today={calendar.today}
-          onOpenDay={(date) => {
-            setView({ level: 'day', date });
-          }}
-        />
-      ),
-    };
-  }
-
-  const summary = summariseDay(calendar, view.date);
-  const day = parseISODate(view.date);
-  const year = Number(view.date.slice(0, 4));
-  const month = Number(view.date.slice(5, 7));
-  const worked = summary.state === 'worked';
-  return {
-    hero: {
-      crumbs: [
-        {
-          label: String(year),
-          go: () => {
-            setView({ level: 'year', year });
-          },
-        },
-        {
-          label: formatMonthLong(day),
-          go: () => {
-            setView({ level: 'month', year, month });
-          },
-        },
-        { label: formatWeekdayDay(day) },
-      ],
-      total: summary.total,
-      sub: (
-        <>
-          <b>
-            {worked
-              ? `${String(summary.trips)} ${summary.trips === 1 ? 'trip' : 'trips'}`
-              : 'no fares'}
-          </b>
-          {summary.isToday ? (
-            <span className="cal-tag">
-              <span aria-hidden="true">●</span> Today
-            </span>
-          ) : null}
-        </>
-      ),
-      prev: {
-        label: 'Previous day',
-        disabled: !bounds.hasData || view.date <= bounds.earliestDay,
-        onStep: () => {
-          setView({ level: 'day', date: shiftDay(view.date, -1) });
-        },
-      },
-      next: {
-        label: 'Next day',
-        disabled: view.date >= bounds.today,
-        onStep: () => {
-          setView({ level: 'day', date: shiftDay(view.date, 1) });
-        },
-      },
-    },
-    range: { from: view.date, to: view.date },
-    label: `${formatWeekdayDay(day)} ${formatMonthShort(day)}`,
-    body: <DayBody summary={summary} justSavedId={justSavedId} onEditFare={onEditFare} />,
-  };
 }
 
-interface CrumbItem {
-  readonly label: string;
-  /** Zoom up to this level. Absent on the current crumb. */
-  readonly go?: () => void;
-}
-
-/** The zoom trail, e.g. `2026 › July › Wed 22`. */
-function Crumbs({ items }: { items: readonly CrumbItem[] }) {
-  return (
-    <nav className="cal-crumbs" aria-label="Calendar zoom">
-      {items.map((item, index) => {
-        const here = index === items.length - 1;
-        return (
-          <Fragment key={item.label}>
-            {index > 0 ? (
-              <span className="cal-crumb-sep" aria-hidden="true">
-                ›
-              </span>
-            ) : null}
-            <button
-              type="button"
-              className={cn('cal-crumb', here && 'here')}
-              disabled={item.go === undefined}
-              aria-current={here ? 'page' : undefined}
-              onClick={item.go}
-            >
-              {item.label}
-            </button>
-          </Fragment>
-        );
-      })}
-    </nav>
-  );
-}
-
-/** The count-up's reveal key: the full reveal plays once per app open. */
-const REVEAL_KEY = 'stats-hero';
-
-interface HeroStep {
-  readonly label: string;
-  readonly disabled: boolean;
-  readonly onStep: () => void;
-}
-
-interface CalendarHeroProps {
-  crumbs: readonly CrumbItem[];
-  total: number;
-  sub: ReactNode;
-  prev: HeroStep;
-  next: HeroStep;
-}
-
-/**
- * Rendered once above every level body, so a zoom never remounts it and the
- * count-up can tick from one level's total to the next.
- */
-function CalendarHero({ crumbs, total, sub, prev, next }: CalendarHeroProps) {
-  const display = useCountUp(total, { key: REVEAL_KEY, enabled: true });
-
-  // Screen readers hear the final total, not the animating figure.
-  const amount = formatAmount(display);
-  const dot = amount.indexOf('.');
-  const pounds = amount.slice(0, dot);
-  const pence = amount.slice(dot);
-
-  return (
-    <section className="cal-hero" aria-label="Period total">
-      <Crumbs items={crumbs} />
-      <div className="cal-hero-row">
-        <button
-          type="button"
-          className="cal-step"
-          aria-label={prev.label}
-          disabled={prev.disabled}
-          onClick={prev.onStep}
-        >
-          ‹
-        </button>
-        <div className="cal-hero-amt mono">
-          <span aria-hidden="true">
-            £{pounds}
-            <span className="cal-hero-pence">{pence}</span>
-          </span>
-          <span className="sr-only">{formatGBP(total)}</span>
-        </div>
-        <button
-          type="button"
-          className="cal-step"
-          aria-label={next.label}
-          disabled={next.disabled}
-          onClick={next.onStep}
-        >
-          ›
-        </button>
-      </div>
-      <p className="cal-hero-sub">{sub}</p>
-    </section>
-  );
-}
-
-/** `"18 days worked · £206 a day"`. */
-function HeroSubLine({
+/** `"18 days worked, £206 a day"`. */
+function workedLine({
   daysWorked,
   avgPerWorkedDay,
 }: {
   daysWorked: number;
   avgPerWorkedDay: number;
-}) {
-  return (
-    <>
-      <b>
-        {String(daysWorked)} {daysWorked === 1 ? 'day' : 'days'} worked
-      </b>
-      <span className="cal-hero-dot" aria-hidden="true">
-        ·
-      </span>
-      <b className="mono">{formatGBPWhole(avgPerWorkedDay)} a day</b>
-    </>
-  );
+}): string {
+  const days = `${String(daysWorked)} ${daysWorked === 1 ? 'day' : 'days'} worked`;
+  return `${days}, ${formatGBPWhole(avgPerWorkedDay)} a day`;
+}
+
+function LevelBody({
+  calendar,
+  weekIndex,
+  view,
+  show,
+  justSavedId,
+  onEditFare,
+}: {
+  calendar: CalendarData;
+  weekIndex: CalendarWeekIndex;
+  view: CalendarView;
+  show: (level: Level, date: string, motion: Motion) => void;
+  justSavedId: string | null;
+  onEditFare: (id: string) => void;
+}): ReactNode {
+  const { from } = periodOf(view);
+  const start = parseISODate(from);
+  const year = start.getFullYear();
+  const month = start.getMonth() + 1;
+  const openDay = (date: string) => {
+    show('day', date, 'closer');
+  };
+
+  switch (view.level) {
+    case 'day':
+      return (
+        <DayBody
+          summary={summariseDay(calendar, from)}
+          justSavedId={justSavedId}
+          onEditFare={onEditFare}
+        />
+      );
+    case 'week':
+      return (
+        <WeekBody
+          summary={summariseWeek(calendar, from)}
+          scale={calendar.benchmarks.quartiles?.p90 ?? 0}
+          usual={summariseUsualWeek(weekIndex, from)}
+          earlier={listEarlierWeeks(weekIndex, from, computeWeekBounds(calendar).earliestWeek)}
+          today={calendar.today}
+          onOpenDay={openDay}
+          onOpenWeek={(weekStart) => {
+            show('week', weekStart, 'across');
+          }}
+        />
+      );
+    case 'month':
+      return (
+        <MonthGrid
+          rows={summariseMonthWeeks(calendar, weekIndex, year, month)}
+          monthName={formatMonthLong(start)}
+          onOpenDay={openDay}
+          onOpenWeek={(weekStart) => {
+            // A first week that starts last month is opened on this month's 1st,
+            // so the Month button comes back here.
+            show('week', weekStart < from ? from : weekStart, 'closer');
+          }}
+        />
+      );
+    case 'year':
+      return (
+        <YearBody
+          summary={summariseYear(calendar, year)}
+          onOpenMonth={(key) => {
+            show('month', `${key}-01`, 'closer');
+          }}
+        />
+      );
+  }
 }
 
 function YearBody({
@@ -520,21 +371,20 @@ function YearBody({
   onOpenMonth,
 }: {
   summary: CalendarYearSummary;
-  onOpenMonth: (year: number, month: number) => void;
+  /** Takes the month as `YYYY-MM`. */
+  onOpenMonth: (key: string) => void;
 }) {
   return (
-    <div className="cal-stage year">
-      <div className="cal-year">
-        {summary.months.map((month) => (
-          <MiniMonth
-            key={month.key}
-            month={month}
-            onOpen={() => {
-              onOpenMonth(month.year, month.month);
-            }}
-          />
-        ))}
-      </div>
+    <div className="cal-year">
+      {summary.months.map((month) => (
+        <MiniMonth
+          key={month.key}
+          month={month}
+          onOpen={() => {
+            onOpenMonth(month.key);
+          }}
+        />
+      ))}
     </div>
   );
 }
@@ -560,7 +410,7 @@ function MiniMonth({ month, onOpen }: { month: CalendarYearMonth; onOpen: () => 
             key={cell.date}
             className={cn(
               'cal-mini-cell',
-              cell.bin !== null && `b${String(cell.bin)}`,
+              cell.bin !== null && `heat b${String(cell.bin)}`,
               cell.state === 'off' && 'off',
               cell.state === 'future' && 'future',
               cell.isToday && 'today',
@@ -569,13 +419,13 @@ function MiniMonth({ month, onOpen }: { month: CalendarYearMonth; onOpen: () => 
         ))}
       </span>
       <span className="cal-mini-total mono">
-        {month.total > 0 ? formatGBPWhole(month.total) : '—'}
+        {month.total > 0 ? formatGBPWhole(month.total) : 'None'}
       </span>
     </button>
   );
 }
 
-/** A past day's cards open the trip editor; today's are corrected on Today. */
+/** Newest first, like the Today tab's list. Every fare opens the editor. */
 function DayBody({
   summary,
   justSavedId,
@@ -586,113 +436,90 @@ function DayBody({
   justSavedId: string | null;
   onEditFare: (id: string) => void;
 }) {
-  const worked = summary.state === 'worked';
+  if (summary.state !== 'worked') {
+    return <p className="cal-day-note">Day off. No fares.</p>;
+  }
 
   // The category split only shows when more than one category has fares.
   const splitCategories = FARE_CATEGORIES.filter((category) => summary.byCategory[category] > 0);
-  const showSplit = splitCategories.length > 1;
 
   return (
-    <div className="cal-stage day">
-      <div className={cn('cal-day', !worked && 'centered')}>
-        {showSplit ? (
-          <>
-            <div className="cal-day-split" aria-hidden="true">
-              {splitCategories.map((category) => (
-                <span
-                  key={category}
-                  className="cal-day-split-seg"
-                  style={{
-                    flex: summary.byCategory[category],
-                    background: accentVar(CATEGORY_META[category].accent),
-                  }}
-                />
-              ))}
-            </div>
-            <p className="cal-catkey">
-              {splitCategories.map((category) => (
-                <span key={category} className="cal-catkey-key">
-                  <span
-                    className="cal-catkey-dot"
-                    style={{ background: accentVar(CATEGORY_META[category].accent) }}
-                    aria-hidden="true"
-                  />
-                  {CATEGORY_META[category].label}{' '}
-                  <b className="mono">{formatGBP(summary.byCategory[category])}</b>
-                </span>
-              ))}
-            </p>
-          </>
-        ) : null}
-
-        {worked ? (
-          <ol className="cal-day-cards">
-            {summary.fares.map((fare) => (
-              <DayFareCard
-                key={fare.id}
-                fare={fare}
-                flash={fare.id === justSavedId}
-                onEdit={
-                  summary.isToday
-                    ? undefined
-                    : () => {
-                        onEditFare(fare.id);
-                      }
-                }
+    <>
+      {splitCategories.length > 1 ? (
+        <div className="cal-day-split">
+          <div aria-hidden="true">
+            {splitCategories.map((category) => (
+              <span
+                key={category}
+                className={category}
+                style={{ flexGrow: summary.byCategory[category] }}
               />
             ))}
-          </ol>
-        ) : (
-          <p className="cal-day-note">Day off — no fares</p>
-        )}
-      </div>
-    </div>
+          </div>
+          <p className="cal-catkey">
+            {splitCategories.map((category) => (
+              <span key={category}>
+                {CATEGORY_META[category].label}{' '}
+                <b className="mono">{formatGBP(summary.byCategory[category])}</b>
+              </span>
+            ))}
+          </p>
+        </div>
+      ) : null}
+      <ol className="cal-fares">
+        {[...summary.fares].reverse().map((fare) => (
+          <FareRow
+            key={fare.id}
+            fare={fare}
+            flash={fare.id === justSavedId}
+            onEdit={() => {
+              onEditFare(fare.id);
+            }}
+          />
+        ))}
+      </ol>
+    </>
   );
 }
 
-/**
- * Reuses the Today card's classes without its swipe. With `onEdit` the whole
- * card is a button that opens the trip editor.
- */
-function DayFareCard({
+function FareRow({
   fare,
   flash,
   onEdit,
 }: {
   fare: Transaction;
-  /** Play the just-saved green flash on this card's amount. */
+  /** Play the just-saved green flash on this fare's amount. */
   flash: boolean;
-  onEdit: (() => void) | undefined;
+  onEdit: () => void;
 }) {
   const meta = CATEGORY_META[fare.category];
-  const amountLabel = formatGBP(fare.amount);
-  const accentBar = { '--accent-bar': accentVar(meta.accent) } as CSSProperties;
-  const content = (
-    <>
-      <span className="card-body">
-        <span className="card-name">{meta.label}</span>
-        <span className="card-time mono">{formatTime(fare.createdAt)}</span>
-      </span>
-      <span className={cn('card-amt mono', flash && 'card-amt-flash')}>{amountLabel}</span>
-    </>
-  );
+  const amount = formatGBP(fare.amount);
+  const time = formatTime(fare.createdAt);
   return (
-    <li className="cal-day-card">
-      {onEdit === undefined ? (
-        <div className="card-row" style={accentBar}>
-          {content}
-        </div>
-      ) : (
-        <button
-          type="button"
-          className="card-row w-full active:bg-panel-2"
-          style={accentBar}
-          aria-label={`Edit ${meta.label} of ${amountLabel} at ${formatTime(fare.createdAt)}`}
-          onClick={onEdit}
-        >
-          {content}
-        </button>
-      )}
+    <li>
+      <button
+        type="button"
+        className="cal-fare"
+        aria-label={`Edit ${meta.label} of ${amount} at ${time}`}
+        onClick={onEdit}
+      >
+        <span className="cal-fare-time mono">{time}</span>
+        <span className="cal-fare-kind">
+          <span
+            style={{ color: fare.category === 'school_run' ? accentVar(meta.accent) : undefined }}
+          >
+            {meta.label}
+          </span>
+          {fare.paymentMethod === undefined ? null : (
+            <small>
+              <PaymentIcon method={fare.paymentMethod} />
+              {PAYMENT_META[fare.paymentMethod].label}
+            </small>
+          )}
+        </span>
+        <b className={cn('mono', flash && 'card-amt-flash')}>{amount}</b>
+        <NextIcon />
+      </button>
     </li>
   );
 }

@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { PAYMENT_META } from '@/domain/payment';
 import type { PaymentMethod } from '@/domain/transaction';
 import { paymentColourVar } from '@/lib/paymentColour';
+import { PaymentIcon } from '@/ui/icons';
 
 interface PaymentTagProps {
   /** The fare's recorded method, or undefined for a legacy fare with none. */
@@ -27,9 +28,7 @@ export function PaymentTag({ method }: PaymentTagProps) {
   const meta = PAYMENT_META[method];
   return (
     <span className="pay-tag" style={{ '--mc': paymentColourVar(meta.colour) } as CSSProperties}>
-      <span aria-hidden="true" className="pay-tag-icon">
-        {meta.icon}
-      </span>
+      <PaymentIcon method={method} />
       {meta.label}
     </span>
   );

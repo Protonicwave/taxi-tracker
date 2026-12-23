@@ -3,7 +3,6 @@ import { DayBoundaryProvider } from '@/data/DayBoundaryProvider';
 import { QuickFaresProvider } from '@/data/QuickFaresProvider';
 import { cn } from '@/lib/cn';
 import { TransactionsProvider } from '@/data/TransactionsProvider';
-import { CostsScreen } from '@/features/costs/CostsScreen';
 import { StatsScreen } from '@/features/stats/StatsScreen';
 import { TodayScreen } from '@/features/trips/TodayScreen';
 import { RevealProvider } from '@/ui/RevealProvider';
@@ -33,9 +32,7 @@ export default function AuthedApp() {
                     tab === 'today' ? 'today-frame' : 'stats-frame',
                   )}
                 >
-                  {tab === 'today' && <TodayScreen />}
-                  {tab === 'stats' && <StatsScreen />}
-                  {tab === 'costs' && <CostsScreen />}
+                  {tab === 'today' ? <TodayScreen /> : <StatsScreen />}
                 </div>
                 <TabBar active={tab} onChange={setTab} />
               </RevealProvider>

@@ -1,13 +1,16 @@
+import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
+  icon?: ReactNode;
 }
 
 interface SegmentedProps<T extends string> {
   options: readonly SegmentedOption<T>[];
-  value: T;
+  /** `null` when nothing is chosen yet. */
+  value: T | null;
   onChange: (value: T) => void;
   /** Describes the choice for screen readers, e.g. "Fare category". */
   ariaLabel: string;
@@ -39,10 +42,11 @@ export function Segmented<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              'flex-1 rounded-[10px] px-2 py-2 text-[13.5px] font-[650] transition-all',
+              'seg-option flex min-h-10 flex-1 items-center justify-center gap-2 rounded-[10px] px-2 text-[14px] font-[650] transition-[background-color,color,box-shadow]',
               active ? 'seg-active' : 'text-ink-2',
             )}
           >
+            {option.icon}
             {option.label}
           </button>
         );

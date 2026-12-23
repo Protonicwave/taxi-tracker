@@ -1,83 +1,93 @@
-import { useContext, useState } from 'react';
+import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
-import { formatAmount } from '@/lib/currency';
-import { RevealContext } from './reveal-context';
-import { useCountUp } from './useCountUp';
+import { NextIcon, PreviousIcon } from './icons';
+import { RollingAmount } from './RollingAmount';
+import { useReveal } from './useReveal';
 
-const REVEAL_KEY = 'today-total';
+export interface MeterStep {
+  readonly label: string;
+  readonly disabled: boolean;
+  readonly onStep: () => void;
+}
 
-interface MeterProps {
+interface MeterBase {
+  /** The lit sign's words: which takings these are. */
   label: string;
   /** In GBP. */
   amount: number;
-  tripCount: number;
-  /** Dims the card until the figures land, then triggers the reveal. */
-  loading: boolean;
-  /** Makes the whole card a button with a chevron on the trips line. */
-  onOpen?: () => void;
+  /** The supporting line under the figure. */
+  sub: ReactNode;
+  /** Which figure this is, so its opening plays once per app open. */
+  revealKey: string;
+  /** Leaves the sign unlit until the figures land. */
+  loading?: boolean;
 }
 
-/**
- * The takings hero. Its count-up, settle and glow bloom play once per app
- * open, not on a tab remount.
- */
-export function Meter({ label, amount, tripCount, loading, onOpen }: MeterProps) {
-  const revealStore = useContext(RevealContext);
-
-  // Captured before useCountUp marks the key, so the card chrome and the
-  // count-up reveal together.
-  const [owesReveal] = useState(() => revealStore !== null && !revealStore.has(REVEAL_KEY));
-
-  const display = formatAmount(useCountUp(amount, { key: REVEAL_KEY, enabled: !loading }));
-
-  const revealing = owesReveal && !loading;
-
-  // `overflow-hidden` zeroes a flex item's automatic minimum height, so without
-  // `shrink-0` a short viewport clips the hero instead of scrolling.
-  const className = cn(
-    'meter-card relative shrink-0 overflow-hidden rounded-[var(--radius-meter)] px-[22px] pt-4 pb-3.5 text-center',
-    loading && 'is-loading',
-    revealing && 'arrive',
+/** Either the whole panel is a button, or it has arrows either side. */
+type MeterProps = MeterBase &
+  (
+    | { onOpen: () => void }
+    | {
+        steps: { readonly previous: MeterStep; readonly next: MeterStep };
+        /** Shown below the supporting line. */
+        children: ReactNode;
+      }
   );
 
+/**
+ * The takings panel: a black cab with its sign lit. When the app opens the sign
+ * flickers on and the digits roll up to the total, and they roll again on every
+ * change.
+ */
+export function Meter(props: MeterProps) {
+  const { label, amount, sub, revealKey, loading = false } = props;
+  const opening = useReveal(revealKey, !loading);
+  const className = cn('meter', loading && 'is-loading', opening && 'is-opening');
+
   // Spans only, so the markup is valid inside the <button> variant.
-  const content = (
+  const sign = (
     <>
-      <span className={cn('meter-glow', revealing && 'bloom')} aria-hidden="true" />
-
-      <span className="meter-label relative block text-[11px] font-extrabold tracking-[0.22em] uppercase">
-        {label}
-      </span>
-
-      <span className="meter-digits mono relative mt-2 block text-[54px] leading-none font-bold">
-        <span className="meter-symbol mr-[3px] text-[27px]">£</span>
-        {display}
-      </span>
-
-      <span className="meter-strip relative mt-2 flex items-baseline justify-center text-[11.5px]">
-        <span className="mono font-[750] text-ink-2">
-          {tripCount} {tripCount === 1 ? 'trip' : 'trips'}
-        </span>
-        {onOpen !== undefined && (
-          <span aria-hidden="true" className="ml-0.5 font-extrabold text-muted">
-            ›
-          </span>
-        )}
-      </span>
+      <span className="meter-beam" aria-hidden="true" />
+      <span className="meter-sign">{label}</span>
     </>
   );
 
-  if (onOpen !== undefined) {
+  if ('onOpen' in props) {
     return (
-      <button type="button" onClick={onOpen} className={cn(className, 'meter-tap')}>
-        {content}
+      <button type="button" onClick={props.onOpen} className={cn(className, 'meter-tap')}>
+        {sign}
+        <span className="meter-row">
+          <RollingAmount amount={amount} />
+        </span>
+        <span className="meter-sub">{sub}</span>
       </button>
     );
   }
 
   return (
-    <section className={className} aria-label={label}>
-      {content}
+    <section className={className} aria-label="Period total">
+      {sign}
+      <div className="meter-row">
+        <StepButton step={props.steps.previous} icon={<PreviousIcon />} />
+        <RollingAmount amount={amount} />
+        <StepButton step={props.steps.next} icon={<NextIcon />} />
+      </div>
+      <p className="meter-sub">{sub}</p>
+      {props.children}
     </section>
+  );
+}
+
+function StepButton({ step, icon }: { step: MeterStep; icon: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className="meter-step"
+      aria-label={step.label}
+      disabled={step.disabled}
+      onClick={step.onStep}
+    >
+      <span>{icon}</span>
+    </button>
   );
 }
