@@ -1,4 +1,4 @@
-import { parseISODate, toISODate } from '@/lib/date';
+import { formatDayMonthShort, parseISODate, toISODate } from '@/lib/date';
 import type {
   CalendarCellState,
   CalendarData,
@@ -86,7 +86,7 @@ function toPennies(amount: number): number {
  * Calendar arithmetic rather than a `delta * 86400000` offset: a local day is
  * 23 or 25 hours long at the British Summer Time changeovers.
  */
-function shiftDay(date: string, delta: number): string {
+export function shiftDay(date: string, delta: number): string {
   const day = parseISODate(date);
   day.setDate(day.getDate() + delta);
   return toISODate(day);
@@ -251,4 +251,37 @@ export function computeWeekBounds(calendar: CalendarData): CalendarWeekBounds {
     earliestWeek: weekStartOf(calendar.bounds.earliestDay),
     currentWeek: weekStartOf(calendar.today),
   };
+}
+
+/** A week's line in a list. An unworked week totals 0. */
+export interface CalendarWeekListItem {
+  readonly weekStart: string;
+  readonly total: number;
+}
+
+/** How many weeks the week level lists below the one on screen. */
+export const EARLIER_WEEKS = 6;
+
+/** The weeks before `weekStart`, newest first, back to the first recorded one. */
+export function listEarlierWeeks(
+  index: CalendarWeekIndex,
+  weekStart: string,
+  earliestWeek: string,
+): readonly CalendarWeekListItem[] {
+  const weeks: CalendarWeekListItem[] = [];
+  for (let back = 1; back <= EARLIER_WEEKS; back += 1) {
+    const start = shiftDay(weekStart, -7 * back);
+    if (start < earliestWeek) break;
+    weeks.push({ weekStart: start, total: index.get(start)?.total ?? 0 });
+  }
+  return weeks;
+}
+
+/** `20 to 26 Jul`, or `29 Jun to 5 Jul` when the week straddles a month. */
+export function formatWeekRange(weekStart: string): string {
+  const from = parseISODate(weekStart);
+  const to = parseISODate(shiftDay(weekStart, 6));
+  const lead =
+    from.getMonth() === to.getMonth() ? String(from.getDate()) : formatDayMonthShort(from);
+  return `${lead} to ${formatDayMonthShort(to)}`;
 }

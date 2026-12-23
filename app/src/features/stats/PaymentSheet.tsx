@@ -4,20 +4,13 @@ import type { PaymentMethod } from '@/domain/transaction';
 import { cn } from '@/lib/cn';
 import { formatAmount, formatGBP } from '@/lib/currency';
 import { formatDayMonthShort, parseISODate } from '@/lib/date';
+import { prefersReducedMotion } from '@/lib/motion';
+import { PaymentIcon } from '@/ui/icons';
 import { paymentColourVar } from '@/lib/paymentColour';
 import type { PaymentSplitAnswer } from './calendarSelection';
 
 /** Exit animation length before the parent may unmount the sheet. */
 const EXIT_MS = 180;
-
-/** Guarded for jsdom, which has no `matchMedia`. */
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
 
 /** `"24 Jul"` for an ISO date. */
 function shortDate(iso: string): string {
@@ -217,11 +210,10 @@ function MethodRow({
       className="pay-row flex items-center gap-2.5 px-0.5 py-[9px]"
       style={{ '--mc': paymentColourVar(meta.colour) } as CSSProperties}
     >
-      <span className="pay-sw" aria-hidden="true" />
-      <span className="text-[13px] font-bold text-ink">
-        <span aria-hidden="true">{meta.icon} </span>
-        {meta.label}
+      <span className="pay-sw" aria-hidden="true">
+        <PaymentIcon method={method} />
       </span>
+      <span className="text-[13px] font-bold text-ink">{meta.label}</span>
       <span className="mono ml-auto text-[12px] font-bold text-muted">{percent}%</span>
       <span className="mono min-w-[82px] text-right text-[15px] font-bold text-ink">
         {formatGBP(amount)}

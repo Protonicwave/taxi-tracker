@@ -18,6 +18,7 @@ import {
   DAY_BOUNDARY_STEP_MINUTES,
   formatDayBoundary,
 } from '@/lib/date';
+import { prefersReducedMotion } from '@/lib/motion';
 import {
   type AccentPreference,
   type ThemePreference,
@@ -95,15 +96,6 @@ function hueName(hue: number): string {
     if (hue < below) return name;
   }
   return 'Pink';
-}
-
-/** Guarded for jsdom. */
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
 }
 
 type EditorTarget = { kind: 'edit'; index: number } | { kind: 'new' };

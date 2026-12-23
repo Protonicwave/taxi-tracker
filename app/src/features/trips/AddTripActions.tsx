@@ -1,6 +1,7 @@
 import { FARE_PAYMENT_METHODS, PAYMENT_META } from '@/domain/payment';
 import type { PaymentMethod } from '@/domain/transaction';
 import { Button } from '@/ui/Button';
+import { PaymentIcon, TickIcon } from '@/ui/icons';
 
 interface AddTripActionsProps {
   /** False until the console holds a saveable amount. */
@@ -33,13 +34,8 @@ export function AddTripActions({ enabled, onAdd, savedMethod }: AddTripActionsPr
             aria-label={`Add trip, paid by ${meta.label.toLowerCase()}`}
             onClick={() => onAdd(method)}
           >
-            <span className="add-split-kicker">Add</span>
-            <span className="add-split-word">
-              <span aria-hidden="true" className="add-split-icon">
-                {meta.icon}
-              </span>
-              {meta.label}
-            </span>
+            <PaymentIcon method={method} />
+            Add {meta.label.toLowerCase()}
           </Button>
         );
       })}
@@ -47,7 +43,8 @@ export function AddTripActions({ enabled, onAdd, savedMethod }: AddTripActionsPr
           not dropped. Decorative: the toast announces the save. */}
       {saved !== null && (
         <div aria-hidden="true" className="add-split-ok add-button add-button-ok">
-          ✓ Added · <span className="add-split-icon">{saved.icon}</span> {saved.label.toLowerCase()}
+          <TickIcon />
+          Added {saved.label.toLowerCase()}
         </div>
       )}
     </div>

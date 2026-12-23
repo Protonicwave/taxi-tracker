@@ -1,27 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CATEGORY_META } from '@/domain/category';
+import { FARE_PAYMENT_METHODS, PAYMENT_META } from '@/domain/payment';
 import type { FareCategory, PaymentMethod } from '@/domain/transaction';
 import { accentVar } from '@/lib/accent';
 import { cn } from '@/lib/cn';
+import { formatGBP } from '@/lib/currency';
+import { formatTime } from '@/lib/date';
+import { prefersReducedMotion } from '@/lib/motion';
 import { Button } from '@/ui/Button';
-import { Keypad } from '@/ui/Keypad';
-import { amountToInput, applyKey, formatAmount, parseAmount } from './amount';
-import { CategoryChips } from './CategoryChips';
-import { PaymentChips } from './PaymentChips';
+import { CloseIcon, PaymentIcon } from '@/ui/icons';
+import type { KeypadKey } from '@/ui/Keypad';
+import { Segmented, type SegmentedOption } from '@/ui/Segmented';
+import { amountToInput, applyKey, parseAmount } from './amount';
+import { AmountDisplay } from './AmountDisplay';
+import { AmountPad } from './AmountPad';
+import { CATEGORY_OPTIONS } from './categoryOptions';
 import type { TodayEntry } from './types';
 
 /** Must match the 0.18s sheet exit animations in `styles/index.css`. */
 const EXIT_MS = 180;
-
-/** Guarded for environments without `matchMedia`, such as jsdom. */
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
 
 export interface FareChanges {
   readonly amount: number;
@@ -39,14 +36,26 @@ interface TripEditSheetProps {
   onClose: () => void;
 }
 
+const PAYMENT_OPTIONS: readonly SegmentedOption<PaymentMethod>[] = FARE_PAYMENT_METHODS.map(
+  (method) => ({
+    value: method,
+    label: PAYMENT_META[method].label,
+    icon: <PaymentIcon method={method} />,
+  }),
+);
+
 /**
- * A bottom-sheet editor for an existing fare. The keypad stays hidden until
- * the amount is tapped, so a category fix is two taps. The sheet scrolls
- * internally so it never clips on a short viewport. Every way out plays the
- * exit animation before the parent unmounts it, except under reduced motion.
+ * The editor for an existing fare. It takes the amount on the same full-size
+ * pad as the Today tab, so it can be used with the phone in its cradle. It
+ * scrolls internally so it never clips on a short viewport. Every way out plays
+ * the exit animation before the parent unmounts it, except under reduced motion.
  */
 export function TripEditSheet({ entry, day, onSave, onDelete, onClose }: TripEditSheetProps) {
-  const [amount, setAmount] = useState(() => amountToInput(entry.amount));
+  const original = amountToInput(entry.amount);
+  // Null until the amount is touched, so the first digit starts a new amount
+  // rather than adding to the old one.
+  const [draft, setDraft] = useState<string | null>(null);
+  const amount = draft ?? original;
   const [category, setCategory] = useState<FareCategory>(entry.category);
   // A legacy fare with no method opens on cash on Today; Save writes what is
   // shown. On a past day it opens with neither picked: the earliest fare with a
@@ -55,8 +64,6 @@ export function TripEditSheet({ entry, day, onSave, onDelete, onClose }: TripEdi
   const [method, setMethod] = useState<PaymentMethod | null>(
     entry.paymentMethod ?? (day === undefined ? 'cash' : null),
   );
-  // Once revealed, the keypad stays until the sheet closes.
-  const [padOpen, setPadOpen] = useState(false);
   // True while the exit animation plays; nothing is interactive.
   const [closing, setClosing] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -121,8 +128,15 @@ export function TripEditSheet({ entry, day, onSave, onDelete, onClose }: TripEdi
   }, []);
 
   const value = parseAmount(amount);
-  const canSave = value !== null;
-  const accent = accentVar(CATEGORY_META[category].accent);
+
+  // Stable, so the memoised pad is not rebuilt. Delete corrects the old amount
+  // where a digit replaces it.
+  const pressKey = useCallback(
+    (key: KeypadKey) => {
+      setDraft((current) => applyKey(current ?? (key === 'back' ? original : ''), key));
+    },
+    [original],
+  );
 
   const save = () => {
     if (value === null) return;
@@ -152,80 +166,63 @@ export function TripEditSheet({ entry, day, onSave, onDelete, onClose }: TripEdi
         aria-label={day === undefined ? 'Edit trip' : `Edit trip, ${day}`}
         tabIndex={-1}
         className={cn(
-          'sheet-panel relative mx-auto max-h-[calc(100svh-40px)] w-full max-w-[440px] overflow-y-auto overscroll-contain rounded-t-[24px] bg-sheet px-[18px] pt-4 pb-6 outline-none',
+          'sheet-panel edit-sheet relative mx-auto flex w-full max-w-[440px] flex-col overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-[26px] bg-sheet px-[18px] pt-3.5 outline-none',
           closing && 'is-closing',
         )}
       >
-        <div aria-hidden="true" className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-line" />
-
         <div className="mb-2.5 flex items-center justify-between">
-          <h2 className="text-[15px] font-[750] text-ink">
+          <h2 className="text-[20px] leading-[1.2] font-bold text-ink">
             Edit trip
-            {day !== undefined && <span className="block text-[24px] leading-[1.2]">{day}</span>}
+            <small className="mt-[3px] block text-[14px] font-semibold text-ink-2">
+              {day === undefined ? 'Logged at' : `${day},`} {formatTime(entry.createdAt)}
+            </small>
           </h2>
           <button
             type="button"
             onClick={() => dismiss(onClose)}
             aria-label="Close editor"
-            className="rounded-lg px-2 py-1 text-[18px] leading-none text-muted transition-colors active:bg-panel-2"
+            className="-mr-2 grid size-11 place-items-center text-ink-2 [&>svg]:w-[22px]"
           >
-            ✕
+            <CloseIcon />
           </button>
         </div>
 
-        <CategoryChips ariaLabel="Fare category" value={category} onChange={setCategory} />
+        <Segmented
+          ariaLabel="Fare category"
+          options={CATEGORY_OPTIONS}
+          value={category}
+          onChange={setCategory}
+        />
 
-        <span className="mt-3 mb-1.5 block px-0.5 text-[9.5px] font-extrabold tracking-[0.14em] text-muted uppercase">
-          Paid by
-        </span>
-        <PaymentChips ariaLabel="Payment method" value={method} onChange={setMethod} />
+        <AmountDisplay value={amount} className="mt-2" />
+        <p className="mb-2.5 text-center text-[13px] leading-5 text-ink-2">
+          {draft === null ? 'Type the new amount' : `Was ${formatGBP(entry.amount)}`}
+        </p>
 
-        <button
-          type="button"
-          aria-label={`Amount £${formatAmount(amount)} — change amount`}
-          aria-expanded={padOpen}
-          onClick={() => setPadOpen(true)}
-          className="block w-full pt-3.5 text-center"
-        >
-          <span className="amount-live mono text-[38px] leading-none font-bold tracking-[-0.015em]">
-            <span className="amount-sym mr-0.5 text-[20px]">£</span>
-            {formatAmount(amount)}
-          </span>
-          <span
-            aria-hidden="true"
-            className={cn('ml-[7px] align-[6px] text-[14px] text-muted', padOpen && 'invisible')}
-          >
-            ✎
-          </span>
-          <span
-            aria-hidden="true"
-            className={cn('edit-amt-rule block', padOpen && 'is-live')}
-            style={{ '--edit-accent': accent } as CSSProperties}
+        <AmountPad
+          value={amount}
+          accent={accentVar(CATEGORY_META[category].accent)}
+          onKey={pressKey}
+          onPick={(preset) => setDraft(amountToInput(preset))}
+        />
+
+        <div className="mt-[11px]">
+          <Segmented
+            ariaLabel="Payment method"
+            options={PAYMENT_OPTIONS}
+            value={method}
+            onChange={setMethod}
           />
-        </button>
-
-        <div className={cn('edit-pad-exp', padOpen && 'is-open')}>
-          <div className="edit-pad-exp-in">
-            {padOpen && (
-              <div className="mt-3">
-                <Keypad
-                  compact
-                  onKey={(key) => setAmount((current) => applyKey(current, key))}
-                  accent={accent}
-                />
-              </div>
-            )}
-          </div>
         </div>
 
-        <Button className="mt-[13px]" disabled={!canSave} onClick={save}>
+        <Button className="mt-[11px] shrink-0" disabled={value === null} onClick={save}>
           Save changes
         </Button>
 
         <button
           type="button"
           onClick={() => dismiss(onDelete)}
-          className="mt-2.5 w-full rounded-[var(--radius-btn)] py-2.5 text-[14px] font-[650] text-red transition-colors active:bg-[color-mix(in_srgb,var(--color-red)_10%,transparent)]"
+          className="edit-delete mt-0.5 min-h-[46px] w-full shrink-0 rounded-[var(--radius-btn)] text-[15px] font-[650]"
         >
           Delete trip
         </button>

@@ -49,12 +49,21 @@
   /* Ink on the two hottest bins and on lit quick-fare pills: white on light's
      deep ambers; dark ink on dark mode's bright ones. */
   --color-heat-ink: #ffffff;
+  /* Text on a takings shade: whichever of dark and white reads better. */
+  --color-heat-ink-low: #1a1409;
+  --color-heat-ink-4: #1a1409;
+  --color-heat-ink-5: #1a1409;
+  --shadow-heat:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.44), inset 0 -1.5px 0 rgba(0, 0, 0, 0.12),
+    0 2px 5px -2px rgba(30, 28, 20, 0.4);
+  --shadow-meter:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.53),
+    0 2px 4px rgba(30, 28, 20, 0.15), 0 20px 34px -16px rgba(30, 28, 20, 0.6);
 
   /* Meter card */
   --color-meter-bg: #16130c;
   --color-meter-line: #2c2413;
   --color-meter-glow: #ffc42e;
-  --color-meter-dim: #8a6e28;
   --color-meter-sub: #c9ae6a;
   --color-meter-flag-ink: #1a1509;
 
@@ -82,12 +91,6 @@
   /* Colours that differ between themes live here, so dark mode is only the
      override block below. */
   /* The meter card hero. */
-  --color-hero-a: #ffffff;
-  --color-hero-b: #fffcf4;
-  --color-hero-line: color-mix(in srgb, var(--color-amber) 16%, var(--color-line));
-  --color-glow-1: rgba(255, 192, 42, 0.24);
-  --color-glow-2: rgba(255, 196, 46, 0.13);
-  --shadow-hero: 0 2px 4px rgba(30, 28, 20, 0.05), 0 18px 36px -16px rgba(217, 148, 0, 0.22);
   /* Keypad keys and their tray. `top` is the hairline lip along the top edge
      and `rim` the hairline along the bottom; elevation comes from
      --shadow-e1. */
@@ -112,8 +115,6 @@
   --color-sheet: #e7e5e0;
   /* The frosted tab bar's translucent fill. */
   --color-tab-frost: color-mix(in srgb, var(--color-panel) 66%, transparent);
-  /* The £ sign on a lit quick-fare pill (softened heat-ink). */
-  --color-qf-on-pound: rgba(255, 255, 255, 0.75);
   /* The Stats day view's category split bar: its recessed inner shadow. */
   --shadow-split: inset 0 1px 2px rgba(30, 28, 20, 0.05);
   /* The Add button's green "Added" flash: top gradient stop and its ink. */
@@ -126,6 +127,8 @@
 
   /* Motion: one shared ease, one spring and three durations. */
   --ease-standard: cubic-bezier(0.22, 0.61, 0.36, 1);
+  /* The rolling digits: quick away, slow to settle. */
+  --ease-drum: cubic-bezier(0.2, 0.9, 0.25, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
   --duration-fast: 120ms;
   --duration-base: 220ms;
@@ -196,6 +199,10 @@
   --color-heat-4: #b5820d;
   --color-heat-5: #f5ae17;
   --color-heat-ink: #1a1409;
+  --color-heat-ink-low: #ffffff;
+  --shadow-heat: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1.5px 0 rgba(0, 0, 0, 0.4);
+  --shadow-meter:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 1px #3b3220, 0 22px 40px -18px #000;
 
   /* Elevation */
   --shadow-e1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 8px -3px rgba(0, 0, 0, 0.5);
@@ -204,12 +211,6 @@
   --shadow-tab-bar: 0 -12px 30px -22px rgba(0, 0, 0, 0.6);
 
   /* Re-lit surfaces */
-  --color-hero-a: #2b220f;
-  --color-hero-b: #1c170c;
-  --color-hero-line: color-mix(in srgb, var(--color-amber) 22%, var(--color-line));
-  --color-glow-1: rgba(255, 174, 31, 0.3);
-  --color-glow-2: rgba(255, 203, 82, 0.14);
-  --shadow-hero: 0 2px 4px rgba(0, 0, 0, 0.4), 0 18px 44px -16px rgba(255, 174, 31, 0.2);
   --color-key-a: #302a20;
   --color-key-b: #221d15;
   /* On a near-black canvas the top lip is most of what separates a key from
@@ -224,7 +225,6 @@
   --shadow-sheet: 0 -20px 50px -20px rgba(0, 0, 0, 0.6);
   --color-sheet: #1a1610;
   --color-tab-frost: rgba(30, 26, 19, 0.68);
-  --color-qf-on-pound: color-mix(in srgb, var(--color-heat-ink) 60%, transparent);
   --shadow-split: inset 0 1px 2px rgba(0, 0, 0, 0.4);
   --color-add-ok-a: #35c97f;
   --color-add-ok-ink: #0e2417;
@@ -242,19 +242,8 @@
 /* Shared derivations for any stamped accent; the engine never stamps amber.
    They read the accent family at use time, so one pair serves every preset. */
 :root[data-accent] {
-  --color-hero-b: color-mix(in srgb, var(--color-amber-soft) 26%, #ffffff);
-  --shadow-hero:
-    0 2px 4px rgba(30, 28, 20, 0.05),
-    0 18px 36px -16px color-mix(in srgb, var(--color-amber) 26%, transparent);
   --color-add-ink: color-mix(in srgb, var(--color-amber) 26%, #14100a);
   --shadow-add: 0 8px 20px -8px color-mix(in srgb, var(--color-amber) 65%, transparent);
-}
-:root[data-accent][data-theme='dark'] {
-  --color-hero-a: color-mix(in srgb, var(--color-amber) 14%, #17130c);
-  --color-hero-b: color-mix(in srgb, var(--color-amber) 6%, #131009);
-  --shadow-hero:
-    0 2px 4px rgba(0, 0, 0, 0.4),
-    0 18px 44px -16px color-mix(in srgb, var(--color-amber) 24%, transparent);
 }
 
 /* Ocean */
@@ -268,8 +257,7 @@
   --color-heat-4: #4292d8;
   --color-heat-5: #145e9e;
   --color-heat-ink: #ffffff;
-  --color-glow-1: rgba(74, 163, 238, 0.22);
-  --color-glow-2: rgba(74, 163, 238, 0.12);
+  --color-heat-ink-5: #ffffff;
 }
 :root[data-accent='ocean'][data-theme='dark'] {
   --color-amber: #4fa8f5;
@@ -281,8 +269,7 @@
   --color-heat-4: #2383c4;
   --color-heat-5: #5eb2f7;
   --color-heat-ink: #081824;
-  --color-glow-1: rgba(79, 168, 245, 0.28);
-  --color-glow-2: rgba(130, 196, 255, 0.13);
+  --color-heat-ink-5: #1a1409;
 }
 
 /* Violet */
@@ -296,8 +283,7 @@
   --color-heat-4: #9a6bde;
   --color-heat-5: #6f3ab2;
   --color-heat-ink: #ffffff;
-  --color-glow-1: rgba(158, 119, 236, 0.22);
-  --color-glow-2: rgba(158, 119, 236, 0.12);
+  --color-heat-ink-5: #ffffff;
 }
 :root[data-accent='violet'][data-theme='dark'] {
   --color-amber: #a683f7;
@@ -309,8 +295,8 @@
   --color-heat-4: #6b48b4;
   --color-heat-5: #a17df2;
   --color-heat-ink: #140c22;
-  --color-glow-1: rgba(166, 131, 247, 0.28);
-  --color-glow-2: rgba(195, 169, 255, 0.13);
+  --color-heat-ink-4: #ffffff;
+  --color-heat-ink-5: #1a1409;
 }
 
 /* Rose */
@@ -324,8 +310,7 @@
   --color-heat-4: #db5586;
   --color-heat-5: #a61a4e;
   --color-heat-ink: #ffffff;
-  --color-glow-1: rgba(240, 102, 154, 0.2);
-  --color-glow-2: rgba(240, 102, 154, 0.11);
+  --color-heat-ink-5: #ffffff;
 }
 :root[data-accent='rose'][data-theme='dark'] {
   --color-amber: #f76898;
@@ -337,8 +322,8 @@
   --color-heat-4: #bb3a6f;
   --color-heat-5: #f45e93;
   --color-heat-ink: #200a12;
-  --color-glow-1: rgba(247, 104, 152, 0.26);
-  --color-glow-2: rgba(255, 157, 190, 0.12);
+  --color-heat-ink-4: #ffffff;
+  --color-heat-ink-5: #1a1409;
 }
 
 /* Graphite */
@@ -352,8 +337,7 @@
   --color-heat-4: #8aa0b4;
   --color-heat-5: #51677d;
   --color-heat-ink: #ffffff;
-  --color-glow-1: rgba(123, 148, 171, 0.2);
-  --color-glow-2: rgba(123, 148, 171, 0.1);
+  --color-heat-ink-5: #ffffff;
 }
 :root[data-accent='graphite'][data-theme='dark'] {
   --color-amber: #9db4ca;
@@ -365,8 +349,8 @@
   --color-heat-4: #5f7a93;
   --color-heat-5: #9fb9d0;
   --color-heat-ink: #0d1319;
-  --color-glow-1: rgba(157, 180, 202, 0.22);
-  --color-glow-2: rgba(192, 210, 226, 0.1);
+  --color-heat-ink-4: #ffffff;
+  --color-heat-ink-5: #1a1409;
 }
 
 /*
@@ -390,8 +374,7 @@
   --color-heat-4: oklch(calc(0.64 + 0.12 * var(--yb)) calc(0.13 + 0.015 * var(--yb)) var(--hue));
   --color-heat-5: oklch(calc(0.47 + 0.16 * var(--yb)) 0.125 var(--hue));
   --color-heat-ink: #ffffff;
-  --color-glow-1: oklch(calc(0.7 + 0.14 * var(--yb)) 0.16 var(--hue) / 0.22);
-  --color-glow-2: oklch(calc(0.7 + 0.14 * var(--yb)) 0.16 var(--hue) / 0.12);
+  --color-heat-ink-5: oklch(clamp(0.19, (0.57 - (0.47 + 0.16 * var(--yb))) * 1000, 1) 0 0);
 }
 :root[data-accent='custom'][data-theme='dark'] {
   --color-amber: oklch(calc(0.72 + 0.09 * var(--yb)) 0.15 var(--hue));
@@ -403,8 +386,7 @@
   --color-heat-4: oklch(calc(0.6 + 0.04 * var(--yb)) calc(0.115 + 0.015 * var(--yb)) var(--hue));
   --color-heat-5: oklch(calc(0.73 + 0.07 * var(--yb)) 0.15 var(--hue));
   --color-heat-ink: oklch(0.17 0.03 var(--hue));
-  --color-glow-1: oklch(calc(0.72 + 0.09 * var(--yb)) 0.15 var(--hue) / 0.28);
-  --color-glow-2: oklch(calc(0.8 + 0.07 * var(--yb)) 0.14 var(--hue) / 0.13);
+  --color-heat-ink-5: #1a1409;
 }
 
 /*
@@ -480,8 +462,8 @@
   }
 
   /* ---- Stats' one-screen frame ----
-     Mirrors `.today-frame`. The month and year stages refuse to shrink below
-     their grids, so a short viewport scrolls instead. */
+     Mirrors `.today-frame`. No level shrinks its content, so
+     a short viewport scrolls instead. */
   .stats-frame {
     display: flex;
     flex-direction: column;
@@ -509,675 +491,583 @@
     }
   }
 
-  /* ---- meter hero card ---- */
-  .meter-card {
-    background: linear-gradient(165deg, var(--color-hero-a) 0%, var(--color-hero-b) 100%);
-    border: 1px solid var(--color-hero-line);
-    box-shadow: var(--shadow-hero);
-  }
-  /* Corner glow that breathes and drifts, under the global reduced-motion
-     guard. */
-  .meter-glow {
-    position: absolute;
-    inset: -20%;
-    pointer-events: none;
-    background:
-      radial-gradient(60% 80% at 100% 0%, var(--color-glow-1), transparent 60%),
-      radial-gradient(52% 62% at 6% 104%, var(--color-glow-2), transparent 60%);
-    animation:
-      meter-breathe 5s ease-in-out infinite,
-      meter-drift 15s ease-in-out infinite;
-  }
-  @keyframes meter-breathe {
-    0%,
-    100% {
-      opacity: 0.6;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
-  @keyframes meter-drift {
-    0%,
-    100% {
-      transform: translate3d(0, 0, 0) scale(1);
-    }
-    50% {
-      transform: translate3d(-14px, 8px, 0) scale(1.06);
-    }
-  }
-  .meter-digits {
-    color: var(--color-amber);
-    letter-spacing: -0.015em;
-  }
-  .meter-symbol {
-    color: color-mix(in srgb, var(--color-amber) 58%, var(--color-muted));
-  }
-  .meter-label {
-    color: var(--color-amber);
-  }
-
-  /* ---- Today reveal ----
-     A static dimmed state while figures load, so it holds under reduced
-     motion. */
-  .meter-card.is-loading .meter-digits {
-    color: color-mix(in srgb, var(--color-amber) 40%, var(--color-muted));
-    opacity: 0.5;
-  }
-  .meter-card.is-loading .meter-label {
-    color: var(--color-muted);
-  }
-  .meter-card.is-loading .meter-strip {
-    opacity: 0.4;
-  }
-  .meter-card.is-loading .meter-glow {
-    opacity: 0.16;
-    animation: none;
-  }
-  /* Plays once when data lands. The count-up lives in useCountUp. */
-  .meter-card.arrive {
-    animation: hero-arrive 620ms var(--ease-standard) both;
-  }
-  .meter-glow.bloom {
-    animation:
-      glow-bloom 900ms var(--ease-standard) both,
-      meter-breathe 5s ease-in-out 900ms infinite,
-      meter-drift 15s ease-in-out 900ms infinite;
-  }
-  @keyframes hero-arrive {
-    from {
-      transform: scale(0.985);
-      opacity: 0.9;
-    }
-    to {
-      transform: scale(1);
-      opacity: 1;
-    }
-  }
-  @keyframes glow-bloom {
-    0% {
-      opacity: 0.16;
-      transform: scale(0.9);
-    }
-    55% {
-      opacity: 1.1;
-      transform: scale(1.05);
-    }
-    100% {
-      opacity: 0.6;
-      transform: scale(1);
-    }
-  }
-
-  /* ---- tappable hero ----
-     The press uses the `scale` property, not `transform`: the arrive
-     animation's fill holds `transform`, and `scale` composes with it. */
-  .meter-tap {
+  /* ---- the takings panel: a black cab with its sign lit ----
+     The body stays black in both themes. `--lit` follows the accent and lights
+     the sign, the digits and the thin line round the edge. */
+  .meter {
+    --lit: var(--color-amber-bright);
+    position: relative;
+    flex: none;
     display: block;
     width: 100%;
+    overflow: hidden;
+    padding: 0 0 15px;
+    text-align: center;
+    border-radius: var(--radius-meter);
+    color: var(--color-meter-sub);
+    background: linear-gradient(
+      176deg,
+      color-mix(in srgb, var(--color-meter-line) 82%, #4a4130) 0%,
+      var(--color-meter-bg) 46%,
+      #0b0906 100%
+    );
+    box-shadow: var(--shadow-meter);
+  }
+  /* The sky reflected in the paint. */
+  .meter::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      120% 92% at 22% -34%,
+      rgba(255, 255, 255, 0.12) 0 58%,
+      rgba(255, 255, 255, 0.02) 58.6%,
+      transparent 80%
+    );
+  }
+  .meter::after {
+    content: '';
+    position: absolute;
+    inset: 6px;
+    pointer-events: none;
+    border-radius: 18px;
+    border: 1px solid color-mix(in srgb, var(--lit) 42%, transparent);
+    -webkit-mask: linear-gradient(#000, rgba(0, 0, 0, 0.4));
+    mask: linear-gradient(#000, rgba(0, 0, 0, 0.4));
+  }
+  .meter-sign {
+    position: relative;
+    z-index: 1;
+    display: inline-block;
+    min-width: 148px;
+    padding: 7px 20px 8px;
+    border-radius: 0 0 15px 15px;
+    font-size: 14px;
+    line-height: 1.2;
+    font-weight: 750;
+    color: var(--color-meter-flag-ink);
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--lit) 78%, #fff),
+      var(--lit) 70%,
+      color-mix(in srgb, var(--lit) 86%, #7a4a00)
+    );
+    box-shadow:
+      inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.27);
+  }
+  /* The light the sign throws down the panel. */
+  .meter-beam {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      58% 86% at 50% 8%,
+      color-mix(in srgb, var(--lit) 30%, transparent),
+      transparent 72%
+    );
+  }
+  .meter-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 9px 12px 0;
+  }
+  .meter-sub {
+    position: relative;
+    display: block;
+    margin: 9px 0 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #dcc592;
+  }
+  .meter-step {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    color: var(--lit);
+    cursor: pointer;
+  }
+  .meter-step > span {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: linear-gradient(#3d3524, #211b10);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.17),
+      0 2px 5px rgba(0, 0, 0, 0.67);
+    transition: transform var(--duration-fast) var(--ease-standard);
+  }
+  .meter-step svg {
+    width: 16px;
+    height: 16px;
+  }
+  .meter-step:active:not(:disabled) > span {
+    transform: scale(0.92);
+  }
+  .meter-step:disabled {
+    opacity: 0.28;
+    cursor: default;
+  }
+  /* The whole-panel button on Today. */
+  .meter-tap {
     font: inherit;
-    color: inherit;
     cursor: pointer;
     transition: scale var(--duration-fast) var(--ease-standard);
   }
   .meter-tap:active {
     scale: 0.99;
   }
-
-  /* ---- Stats calendar: one calendar, three zoom levels ----
-     The stage fills the frame's leftover height so a zoom never resizes the
-     tab. Day cells shade at the user's own quartile bins. */
-
-  /* ---- calendar hero ----
-     Identical at every zoom level, coloured through the hero and glow
-     tokens. */
-  .cal-hero {
-    position: relative;
-    overflow: hidden;
-    flex: 0 0 auto;
-    margin-top: 12px;
-    padding: 12px 6px 14px;
-    text-align: center;
-    border-radius: 22px;
-    background: linear-gradient(180deg, var(--color-hero-a), var(--color-hero-b));
-    border: 1px solid var(--color-hero-line);
-    box-shadow: var(--shadow-hero);
+  .meter-tap .meter-row {
+    margin-top: 14px;
   }
-  /* A faint wash from the hero's top edge. */
-  .cal-hero::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
+  .meter-tap .drums {
+    font-size: 56px;
+  }
+
+  /* ---- rolling digits ---- */
+  .drums {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    height: 1em;
+    font-size: 46px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--lit);
     background: radial-gradient(
-      90% 60% at 50% -10%,
-      color-mix(in srgb, var(--color-glow-1) 55%, transparent),
-      transparent 62%
+      closest-side,
+      color-mix(in srgb, var(--lit) 20%, transparent),
+      transparent
     );
   }
-  .cal-hero-row {
+  .drums > span {
+    display: inline-block;
+  }
+  .drums > .drum-small {
+    font-size: 0.52em;
+  }
+  .drum-pound {
+    opacity: 0.8;
+  }
+  .drum-comma {
+    margin: 0 -0.13em 0 -0.17em;
+  }
+  .drum-point {
+    margin: 0 -0.1em;
+  }
+  /* One digit's window onto its strip, faded at the lips like a real drum. */
+  .drum {
     position: relative;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 9px;
+    height: 1.24em;
+    margin: -0.12em 0;
+    overflow: hidden;
+    -webkit-mask: linear-gradient(transparent, #000 13% 87%, transparent);
+    mask: linear-gradient(transparent, #000 13% 87%, transparent);
   }
-  .cal-hero-row .cal-step {
-    flex: 0 0 auto;
+  .drum-strip {
+    display: block;
+    transform: translateY(calc(var(--digit) * -10%));
+    transition: transform 720ms var(--ease-drum) calc(var(--place) * 28ms);
   }
-  .cal-hero-amt {
-    flex: 1;
-    font-size: 42px;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    line-height: 1;
-    white-space: nowrap;
-    color: var(--color-amber);
-    text-shadow: 0 0 26px var(--color-glow-1);
+  .drum-strip > span {
+    display: block;
+    height: 1.24em;
+    line-height: 1.24;
   }
-  .cal-hero-pence {
-    font-size: 24px;
-    font-weight: 750;
-    letter-spacing: 0;
-  }
-  /* A reserved height, so the day level's Today tag never grows the hero. */
-  .cal-hero-sub {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 16px;
-    margin-top: 8px;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--color-muted);
-  }
-  .cal-hero-sub b {
-    color: var(--color-ink-2);
-    font-weight: 800;
-  }
-  .cal-hero-dot {
-    margin: 0 4px;
-    color: color-mix(in srgb, var(--color-amber) 55%, transparent);
+  .drum-strip.is-new {
+    animation: drum-roll 720ms var(--ease-drum) calc(var(--place) * 28ms) backwards;
   }
 
-  /* The zoom trail, for example `2026 › July › Wed 22`. */
-  .cal-crumbs {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 7px;
-    margin: 0;
-    min-height: 24px;
+  /* Static, so the unlit state holds under reduced motion too. */
+  .meter.is-loading .meter-sign {
+    filter: brightness(0.5) saturate(0.6);
   }
-  .cal-crumb {
-    border: 0;
-    background: color-mix(in srgb, var(--color-panel-3) 70%, transparent);
-    border-radius: 100px;
-    padding: 4px 11px;
-    font-size: 11px;
-    font-weight: 750;
-    color: var(--color-ink-2);
-    cursor: pointer;
-    transition:
-      background var(--duration-fast) var(--ease-standard),
-      color var(--duration-fast) var(--ease-standard);
+  .meter.is-loading .meter-beam,
+  .meter.is-loading .drums,
+  .meter.is-loading .meter-sub {
+    opacity: 0.3;
   }
-  /* The crumb for the level being shown. */
-  .cal-crumb.here {
-    background: var(--color-amber-soft);
-    color: var(--color-amber);
+  /* Once per app open: the sign flickers on and the drums roll to the total. */
+  .meter.is-opening .meter-sign {
+    animation: sign-on 900ms linear backwards;
   }
-  .cal-crumb:disabled {
-    cursor: default;
+  .meter.is-opening .meter-beam {
+    animation: beam-on 1100ms ease-out backwards;
   }
-  .cal-crumb-sep {
-    font-size: 11px;
-    font-weight: 800;
-    color: var(--color-muted);
+  .meter.is-opening .drum-strip {
+    animation: drum-roll 1000ms var(--ease-drum) calc(180ms + var(--place) * 45ms) backwards;
+  }
+  @keyframes sign-on {
+    0%,
+    20% {
+      filter: brightness(0.28) saturate(0.6);
+    }
+    32% {
+      filter: brightness(1.25);
+    }
+    42% {
+      filter: brightness(0.6);
+    }
+    60% {
+      filter: brightness(1.12);
+    }
+    100% {
+      filter: none;
+    }
+  }
+  @keyframes beam-on {
+    0%,
+    30% {
+      opacity: 0;
+    }
+  }
+  @keyframes drum-roll {
+    from {
+      transform: translateY(0);
+    }
   }
 
-  /* ---- payment split strip ----
-     Four states share one seat and one height, so switching periods never
-     moves the calendar: an answer that opens the sheet, the same answer
-     narrowed to its recorded range, a locked line, or an invisible
-     placeholder. Cash and card colour through `--mc`, never the category
-     accent. */
+  /* ---- the cash and card split, inside the panel ----
+     Fixed colours, because the panel is black in both themes. */
   .cal-split {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    width: 100%;
-    min-height: 24px;
-    margin: 6px 0 0;
-    padding: 2px 10px;
-    border: 0;
-    border-radius: 100px;
-    background: transparent;
-    font: inherit;
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: calc(100% - 44px);
+    min-height: 44px;
+    margin: 7px auto -8px;
+    font-size: 14px;
+    font-weight: 700;
     cursor: pointer;
-    transition:
-      background var(--duration-fast) var(--ease-standard),
-      transform var(--duration-fast) var(--ease-standard);
   }
   .cal-split:active {
-    transform: scale(0.985);
-    background: var(--color-panel-2);
+    opacity: 0.72;
   }
-  /* The narrowed range label. */
-  .cal-split-from {
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-muted);
+  .cal-split-bar {
+    display: flex;
+    gap: 3px;
+    height: 6px;
+    margin-bottom: 7px;
   }
-  .cal-split-pair {
-    display: inline-flex;
+  .cal-split-bar > span {
+    flex-basis: 0;
+    border-radius: 4px;
+  }
+  .cal-split-bar > .cash {
+    background: #3ec585;
+  }
+  .cal-split-bar > .card {
+    background: #a2947a;
+  }
+  .cal-split-text {
+    display: flex;
     align-items: center;
-    gap: 9px;
+    justify-content: space-between;
+    font-weight: 600;
   }
   .cal-split-lot {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    font-size: 12.5px;
-    font-weight: 800;
-    color: var(--mc);
-  }
-  .cal-split-glyph {
-    font-size: 12px;
-  }
-  .cal-split-sep {
-    width: 1px;
-    height: 12px;
-    background: var(--color-line);
-  }
-  .cal-split-chev {
-    font-size: 12px;
-    font-weight: 800;
-    color: var(--color-muted);
-  }
-  .cal-split.locked {
-    cursor: default;
-    font-size: 11px;
+    gap: 6px;
     font-weight: 700;
-    color: var(--color-muted);
   }
-  .cal-split.locked:active {
-    transform: none;
-    background: transparent;
+  .cal-split-lot.cash {
+    color: #54dd9a;
   }
-  .cal-split-lock {
-    margin-right: 5px;
-    opacity: 0.55;
+  .cal-split-lot.card {
+    color: #e6dac0;
+  }
+  .cal-split-lot svg {
+    width: 18px;
+    height: 18px;
+  }
+  .cal-split-locked {
+    position: relative;
+    margin: 12px 0 0;
+    font-size: 13px;
+    color: #c3ad7c;
   }
   /* No worked days in the period: the seat is held. */
   .cal-split.gone {
     visibility: hidden;
-    pointer-events: none;
   }
 
-  /* The zoom stage fills the height between the hero and the tab bar, so
-     every level holds one size. At the month and year levels it refuses to
-     shrink below its grid, so a short viewport scrolls instead. */
-  .cal-stage {
+  /* ---- Stats: the calendar panel, one for every level ---- */
+  .cal-panel {
+    flex: 1 0 auto;
     display: flex;
     flex-direction: column;
-    flex: 1 0 auto;
-    justify-content: center;
-    margin-top: 6px;
-  }
-  /* The day level may shrink: its fare list scrolls internally. */
-  .cal-stage.day {
-    flex-shrink: 1;
-    min-height: 0;
-    justify-content: flex-start;
-    margin-top: 0;
-  }
-  /* A size container so the minis fit its height (see `.cal-year`).
-     `contain: size` zeroes its intrinsic height, so flex gives it exactly the
-     leftover space; the floor is the short-viewport guard. */
-  .cal-stage.year {
-    container-type: size;
-    min-height: 420px;
-  }
-
-  .cal-step {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
+    margin-top: 9px;
+    padding: 12px;
     border: 1px solid var(--color-line);
+    border-radius: var(--radius-console);
     background: var(--color-panel);
-    color: var(--color-ink-2);
-    font-size: 17px;
+    box-shadow: var(--shadow-e2);
+  }
+  /* Clips the sideways step without clipping today's ring. */
+  .cal-window {
+    flex: 1;
+    margin: 0 -12px -12px;
+    padding: 12px;
+    overflow: hidden;
+  }
+  .cal-stage {
+    transform-origin: var(--origin, 50% 20%);
+  }
+  .cal-stage[class*='go-'] {
+    animation: stage-arrive 280ms var(--ease-standard);
+  }
+  .cal-stage.go-closer {
+    --from: scale(0.88);
+  }
+  .cal-stage.go-further {
+    --from: scale(1.08);
+  }
+  .cal-stage.go-across {
+    --from: translateY(14px);
+  }
+  .cal-stage.go-back {
+    --from: translateX(-26px);
+  }
+  .cal-stage.go-forward {
+    --from: translateX(26px);
+  }
+  @keyframes stage-arrive {
+    from {
+      opacity: 0;
+      transform: var(--from);
+    }
+  }
+  .cal-panel h3 {
+    margin: 20px 2px 2px;
+    font-size: 15px;
     font-weight: 700;
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-    box-shadow: var(--shadow-e1);
-    transition: transform var(--duration-fast) var(--ease-standard);
-  }
-  .cal-step:active:not(:disabled) {
-    transform: scale(0.9);
-  }
-  .cal-step:disabled {
-    opacity: 0.28;
-    cursor: not-allowed;
-    box-shadow: none;
+    color: var(--color-ink);
   }
 
-  /* Cells size themselves square off the column width. */
-  .cal-grid {
+  /* The five takings shades, on every calendar tile. */
+  .heat {
+    box-shadow: var(--shadow-heat);
+  }
+  .heat.b1 {
+    background: var(--color-heat-1);
+    color: var(--color-heat-ink-low);
+  }
+  .heat.b2 {
+    background: var(--color-heat-2);
+    color: var(--color-heat-ink-low);
+  }
+  .heat.b3 {
+    background: var(--color-heat-3);
+    color: var(--color-heat-ink-low);
+  }
+  .heat.b4 {
+    background: var(--color-heat-4);
+    color: var(--color-heat-ink-4);
+  }
+  .heat.b5 {
+    background: var(--color-heat-5);
+    color: var(--color-heat-ink-5);
+  }
+
+  /* ---- week: seven columns ---- */
+  .cal-cols {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 5px;
+    height: 216px;
+    padding: 12px 7px 9px;
+    border-radius: 20px;
+    background: var(--color-panel-2);
+    box-shadow: var(--shadow-tray);
   }
-  /* The month level adds the week rail as an eighth column. At a 375px
-     viewport the day cells get (339 - 36 - 7 x 3) / 7 = 40.3px each, which is
-     the floor they must not go under. */
-  .cal-grid.railed {
-    --cal-rail-w: 36px;
-    --cal-rail-gap: 3px;
-    grid-template-columns: repeat(7, 1fr) var(--cal-rail-w);
-    column-gap: var(--cal-rail-gap);
-  }
-  .cal-dow {
-    font-size: 9.5px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    color: var(--color-muted);
-    text-align: center;
-    padding-bottom: 2px;
-  }
-  /* The rail's header labels a gutter, so it is quieter than the weekdays. */
-  .cal-dow.rail {
-    font-size: 8.5px;
-    letter-spacing: 0.05em;
-    color: color-mix(in srgb, var(--color-muted) 80%, transparent);
-  }
-  /* Day cells: worked (heat bins b1 to b5), past day off (dashed), future
-     (faint, disabled). Today's ring layers on top of any state. */
-  .cal-cell {
-    aspect-ratio: 1;
-    border-radius: 9px;
-    display: grid;
-    place-items: center;
-    border: 0;
-    padding: 0;
-    background: transparent;
-    font-family: inherit;
-    font-size: 11px;
-    font-weight: 750;
+  .cal-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.25;
     color: var(--color-ink-2);
     cursor: pointer;
-    transition:
-      transform var(--duration-fast) var(--ease-standard),
-      box-shadow var(--duration-fast) var(--ease-standard);
   }
-  .cal-cell:active:not(:disabled) {
-    transform: scale(0.92);
-  }
-  .cal-cell.off {
-    border: 1px dashed color-mix(in srgb, var(--color-line) 80%, var(--color-muted));
-    color: var(--color-muted);
-    font-weight: 650;
-  }
-  .cal-cell.future {
-    border: 1px solid color-mix(in srgb, var(--color-line) 60%, transparent);
-    color: color-mix(in srgb, var(--color-muted) 55%, transparent);
+  .cal-col:disabled {
     cursor: default;
   }
-  .cal-cell.b1 {
-    background: var(--color-heat-1);
+  .cal-col-amt {
+    margin-bottom: 6px;
   }
-  .cal-cell.b2 {
-    background: var(--color-heat-2);
+  .cal-col-amt.mono {
+    font-size: 14px;
+    letter-spacing: -0.04em;
+    color: var(--color-ink);
   }
-  .cal-cell.b3 {
-    background: var(--color-heat-3);
+  .cal-col-bar {
+    width: 100%;
+    margin-bottom: 8px;
+    border-radius: 13px;
+    transform-origin: bottom;
+    animation: column-grow 520ms cubic-bezier(0.2, 1.25, 0.35, 1) calc(var(--column) * 38ms)
+      backwards;
   }
-  .cal-cell.b4 {
+  @keyframes column-grow {
+    from {
+      transform: scaleY(0.05);
+    }
+  }
+  .cal-col.empty .cal-col-bar {
+    height: 6px;
+    border-radius: 4px;
+    background: var(--color-line);
+  }
+  .cal-col-day {
+    width: 36px;
+    padding: 3px 0;
+    border-radius: 10px;
+  }
+  .cal-col.today .cal-col-day {
+    background: var(--color-ink);
+    color: var(--color-panel);
+  }
+  .cal-wcompare {
+    margin: 12px 2px 0;
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--color-ink-2);
+  }
+  .cal-wcompare b {
+    font-weight: 700;
+    color: var(--color-ink);
+  }
+  .cal-wcompare.good b {
+    color: color-mix(in srgb, var(--color-green) 82%, var(--color-ink));
+  }
+
+  /* ---- week totals, as full-width lines ---- */
+  .cal-weekline {
+    display: grid;
+    grid-template-columns: 112px 1fr 58px;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 2px;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-ink-2);
+    cursor: pointer;
+  }
+  .cal-weekline + .cal-weekline {
+    border-top: 1px solid var(--color-line);
+  }
+  .cal-weekline-bar {
+    display: block;
+    height: 10px;
+    border-radius: 5px;
     background: var(--color-heat-4);
-    color: var(--color-heat-ink);
   }
-  .cal-cell.b5 {
-    background: var(--color-heat-5);
-    color: var(--color-heat-ink);
+  .cal-weekline b {
+    font-size: 15px;
+    font-weight: 700;
+    text-align: right;
+    color: var(--color-ink);
   }
-  /* Dark only: the two hottest cells glow, derived from heat-5 so every
-     accent glows in its own colour. Minis are excluded; the glow would
-     smear. */
-  :root[data-theme='dark'] .cal-cell.b4 {
-    box-shadow: 0 0 10px -4px color-mix(in srgb, var(--color-heat-5) 50%, transparent);
+
+  /* ---- month ---- */
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
   }
-  :root[data-theme='dark'] .cal-cell.b5 {
-    box-shadow: 0 0 14px -3px color-mix(in srgb, var(--color-heat-5) 60%, transparent);
+  .cal-dow {
+    padding-bottom: 2px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--color-ink-2);
+  }
+  .cal-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 52px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    cursor: pointer;
+  }
+  .cal-cell b {
+    font-weight: 700;
+    letter-spacing: -0.06em;
+  }
+  .cal-cell.off {
+    background: var(--color-panel-2);
+    color: var(--color-ink-2);
+  }
+  .cal-cell.future {
+    color: var(--color-muted);
+    cursor: default;
   }
   .cal-cell.today {
     box-shadow:
       0 0 0 2px var(--color-panel),
-      0 0 0 3.5px var(--color-amber);
+      0 0 0 4px var(--color-ink);
   }
-  /* The neighbouring month's days in a full Mon to Sun row, faded back.
-     Inert and `aria-hidden` in the markup, so no tab stop or announcement. */
+  /* The neighbouring month's days in a full row. Inert. */
   .cal-cell.spill {
-    opacity: 0.3;
+    opacity: 0.34;
     cursor: default;
   }
 
-  /* The week rail: a total per row, without tile chrome so it takes the
-     least width from the day cells. */
-  .cal-rail {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    justify-content: center;
-    gap: 1px;
-    border: 0;
-    border-radius: 7px;
-    padding: 0 0 0 3px;
-    background: transparent;
-    font-family: inherit;
-    cursor: pointer;
-    transition:
-      background var(--duration-fast) var(--ease-standard),
-      transform var(--duration-fast) var(--ease-standard);
-  }
-  .cal-rail:active {
-    transform: scale(0.94);
-    background: var(--color-panel-2);
-  }
-  .cal-rail-amt {
-    font-size: 10.5px;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    line-height: 1.1;
-    color: var(--color-ink);
-  }
-  .cal-rail-date {
-    font-size: 7.5px;
-    font-weight: 750;
-    letter-spacing: 0.02em;
-    line-height: 1;
-    color: var(--color-muted);
-  }
-  /* A week with no work. */
-  .cal-rail.empty .cal-rail-amt {
-    font-weight: 700;
-    color: color-mix(in srgb, var(--color-muted) 70%, transparent);
-  }
-
-  /* The week level. Bars run against the user's personal p90, not the week's
-     own peak, so a full track means the same in every week and agrees with
-     the month grid. */
-  .cal-week {
-    display: flex;
-    flex-direction: column;
-  }
-  .cal-wdays {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-  .cal-wday {
-    display: grid;
-    grid-template-columns: 46px 1fr 68px;
-    align-items: center;
-    gap: 9px;
-    border: 0;
-    padding: 3px 2px;
-    border-radius: 9px;
-    background: transparent;
-    font-family: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition:
-      transform var(--duration-fast) var(--ease-standard),
-      background var(--duration-fast) var(--ease-standard);
-  }
-  .cal-wday:active:not(:disabled) {
-    transform: scale(0.98);
-    background: var(--color-panel-2);
-  }
-  .cal-wday-name {
-    font-size: 10.5px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    color: var(--color-ink-2);
-  }
-  .cal-wday-name span {
-    display: block;
-    font-size: 9px;
-    font-weight: 650;
-    letter-spacing: 0;
-    color: var(--color-muted);
-  }
-  .cal-wday-track {
-    display: block;
-    height: 14px;
-    border-radius: 100px;
-    background: var(--color-panel-2);
-    overflow: hidden;
-  }
-  .cal-wday-bar {
-    display: block;
-    height: 100%;
-    border-radius: 100px;
-    background: var(--color-heat-4);
-  }
-  /* A day above the user's p90 takes the grid's hottest shade. */
-  .cal-wday-bar.hot {
-    background: var(--color-heat-5);
-  }
-  .cal-wday-amt {
-    font-size: 12.5px;
-    font-weight: 800;
-    text-align: right;
-    color: var(--color-ink);
-  }
-  .cal-wday.off .cal-wday-track {
-    background: transparent;
-    border: 1px dashed color-mix(in srgb, var(--color-line) 80%, var(--color-muted));
-  }
-  .cal-wday.off .cal-wday-amt {
-    font-weight: 700;
-    color: var(--color-muted);
-  }
-  .cal-wday.future {
-    opacity: 0.5;
-    cursor: default;
-  }
-  .cal-wday.today .cal-wday-name {
-    color: var(--color-amber);
-  }
-  /* The week against the user's usual one. Green when ahead; otherwise the
-     quiet panel, because a week below the median is not a warning. */
-  .cal-wcompare {
-    display: flex;
-    align-items: flex-start;
-    gap: 9px;
-    margin: 14px 0 0;
-    padding: 10px 12px;
-    border-radius: 12px;
-    background: var(--color-panel-2);
-    font-size: 11.5px;
-    line-height: 1.5;
-    color: var(--color-ink-2);
-  }
-  .cal-wcompare b {
-    font-weight: 800;
-    color: var(--color-ink);
-  }
-  .cal-wcompare-ic {
-    flex: 0 0 auto;
-    font-size: 13px;
-    line-height: 1.35;
-  }
-  .cal-wcompare.good {
-    background: color-mix(in srgb, var(--color-green) 10%, transparent);
-  }
-  .cal-wcompare.good b {
-    color: var(--color-green);
-  }
-
-  /* The year level: twelve mini months in a 3 by 4 grid. Each mini is one
-     button; its dot grid is decorative and the button carries the name. */
+  /* ---- year: twelve small months ---- */
   .cal-year {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px 12px;
-    /* Height fit: the minis must never spill under the tab bar or the hero,
-       so on short viewports the grid narrows until it fits the stage. Height
-       is linear in width: 186px of fixed chrome (names, totals, paddings and
-       row gaps, sized for a year of six-week months) plus about 1.1px of
-       height per 1px of width. On tall viewports the cap exceeds 100%. Where
-       container units are unsupported they fall back to viewport units, which
-       also resolves past 100%. */
-    width: min(100%, calc((100cqh - 186px) / 1.1));
-    margin-inline: auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px 14px;
   }
   .cal-mini {
-    border: 0;
-    background: transparent;
-    padding: 4px 5px 5px;
-    border-radius: 12px;
-    font-family: inherit;
+    /* A five-week month lines up with its six-week neighbour at the top. */
+    align-self: start;
     text-align: left;
     cursor: pointer;
-    transition: transform var(--duration-fast) var(--ease-standard);
-  }
-  .cal-mini:active:not(:disabled) {
-    transform: scale(0.95);
   }
   .cal-mini:disabled {
-    opacity: 0.55;
+    opacity: 0.4;
     cursor: default;
   }
   .cal-mini-name {
     display: block;
-    margin-bottom: 3px;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--color-ink-2);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-ink);
   }
   .cal-mini-grid {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 2.5px;
+    gap: 2px;
+    margin: 5px 0 6px;
   }
-  /* Mini day dots: the month grid's states, shrunk. */
   .cal-mini-cell {
     aspect-ratio: 1;
-    border-radius: 3px;
+    border-radius: 3.5px;
+  }
+  .cal-mini-cell.heat {
+    box-shadow: none;
   }
   .cal-mini-cell.off {
     background: var(--color-panel-3);
@@ -1185,140 +1075,109 @@
   .cal-mini-cell.future {
     background: color-mix(in srgb, var(--color-panel-3) 55%, transparent);
   }
-  .cal-mini-cell.b1 {
-    background: var(--color-heat-1);
-  }
-  .cal-mini-cell.b2 {
-    background: var(--color-heat-2);
-  }
-  .cal-mini-cell.b3 {
-    background: var(--color-heat-3);
-  }
-  .cal-mini-cell.b4 {
-    background: var(--color-heat-4);
-  }
-  .cal-mini-cell.b5 {
-    background: var(--color-heat-5);
-  }
   .cal-mini-cell.today {
-    box-shadow: 0 0 0 1.5px var(--color-amber);
+    box-shadow: 0 0 0 1.5px var(--color-ink);
   }
   .cal-mini-total {
     display: block;
-    margin-top: 4px;
-    font-size: 10px;
-    font-weight: 750;
-    color: var(--color-muted);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--color-ink);
   }
 
-  /* The day level: the category split when both kinds of fare are present,
-     then the day's fares as read-only cards. A day with no fares centres the
-     day-off note instead. */
-  .cal-day {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .cal-day.centered {
-    justify-content: center;
-    padding-bottom: 26px;
-  }
-  /* Segments sized by amount, with a 2px panel seam between them. */
+  /* ---- day ---- */
   .cal-day-split {
+    margin-bottom: 14px;
+  }
+  .cal-day-split > div {
     display: flex;
-    height: 9px;
-    margin-top: 14px;
-    border-radius: 100px;
-    background: var(--color-panel-2);
-    overflow: hidden;
-    box-shadow: var(--shadow-split);
+    gap: 3px;
+    height: 10px;
   }
-  .cal-day-split-seg {
-    height: 100%;
+  .cal-day-split > div > span {
+    flex-basis: 0;
+    border-radius: 5px;
   }
-  .cal-day-split-seg + .cal-day-split-seg {
-    box-shadow: inset 2px 0 0 var(--color-panel);
+  .cal-day-split .standard_fare {
+    background: var(--color-heat-4);
+  }
+  .cal-day-split .school_run {
+    background: var(--color-teal);
   }
   .cal-catkey {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px 16px;
-    margin-top: 10px;
-  }
-  .cal-catkey-key {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--color-ink-2);
-  }
-  .cal-catkey-key b {
-    font-weight: 800;
-    color: var(--color-ink);
-  }
-  .cal-catkey-dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 2px;
-    flex: 0 0 auto;
-  }
-  /* The day's fares reuse the Today card anatomy. A long list scrolls
-     inside itself; the min-height keeps a card and a half in view
-     before the frame's short-viewport guard takes over. */
-  .cal-day-cards {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin: 14px 0 0;
-    padding: 0;
-    list-style: none;
-    min-height: 84px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  .cal-day-card {
-    position: relative;
-    overflow: hidden;
-    /* Never compress inside the height-capped list. */
-    flex-shrink: 0;
-    background: var(--color-panel);
-    border: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
-    border-radius: var(--radius-tile);
-    box-shadow: var(--shadow-e1);
-  }
-  /* The card clips, so the focus ring sits inside it. */
-  .cal-day-card > .card-row:focus-visible {
-    outline-offset: -2px;
-  }
-  .cal-day-note {
-    margin-top: 12px;
-    padding: 11px 12px;
-    background: var(--color-panel-2);
-    border-radius: 12px;
-    font-size: 11.5px;
-    line-height: 1.5;
+    justify-content: space-between;
+    gap: 2px 12px;
+    margin: 8px 2px 0;
+    font-size: 14px;
     font-weight: 650;
     color: var(--color-ink-2);
-    text-align: center;
   }
-  /* The "Today" tag in the hero's supporting line. */
-  .cal-tag {
-    display: inline-flex;
+  .cal-catkey b {
+    color: var(--color-ink);
+  }
+  .cal-fares {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cal-fare {
+    display: grid;
+    grid-template-columns: 56px 1fr auto 14px;
+    align-items: center;
+    width: 100%;
+    min-height: 58px;
+    margin-bottom: 6px;
+    padding: 0 14px;
+    border-radius: 15px;
+    text-align: left;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-ink);
+    background: linear-gradient(180deg, var(--color-key-a), var(--color-key-b));
+    box-shadow:
+      inset 0 -1px 0 var(--color-line),
+      var(--shadow-e1);
+    cursor: pointer;
+  }
+  .cal-fare-time {
+    font-size: 13px;
+    color: var(--color-ink-2);
+  }
+  .cal-fare-kind small {
+    display: flex;
     align-items: center;
     gap: 5px;
-    margin-left: 8px;
-    padding: 2px 7px;
-    border-radius: 100px;
-    font-size: 9.5px;
-    line-height: 1.1;
-    font-weight: 800;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--color-amber);
-    background: var(--color-amber-soft);
+    font-size: 13px;
+    color: var(--color-ink-2);
+  }
+  .cal-fare-kind svg {
+    width: 15px;
+    height: 15px;
+  }
+  .cal-fare b {
+    margin-right: 8px;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .cal-fare > svg {
+    width: 14px;
+    height: 14px;
+    color: var(--color-muted);
+  }
+  .cal-day-note {
+    padding: 34px 0;
+    text-align: center;
+    font-size: 15px;
+    color: var(--color-ink-2);
+  }
+  .cal-col:active:not(:disabled),
+  .cal-weekline:active,
+  button.cal-cell:active:not(:disabled),
+  .cal-mini:active:not(:disabled),
+  .cal-fare:active {
+    opacity: 0.72;
   }
 
   /* ---- input console ---- */
@@ -1344,9 +1203,8 @@
     vertical-align: 0.52em;
     letter-spacing: 0;
   }
-  /* A live readout reuses the hero's `.meter-digits` and `.meter-symbol`
-     recipes. Keep them reading `--color-amber` directly rather than a token of
-     their own: every accent block overrides it, so one rule serves all accents.
+  /* A live readout is painted in the driver's accent. Keep these rules
+     reading `--color-amber` directly rather than a token of their own: every accent block overrides it, so one rule serves all accents.
      `.amount-sym` owns the £ colour here because a `text-muted` utility would
      out-specify these rules and the accent would never arrive. */
   .amount-live {
@@ -1432,7 +1290,8 @@
      the launch's scale, which on iOS turned the soft shadow into a hard disc
      and exposed the layer's backing store as a pale square. Transform and
      opacity transitions still composite without them. */
-  .keypad-key::after {
+  .keypad-key::after,
+  .qf-chip::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -1477,7 +1336,7 @@
      `perspective` on the tray would give one shared vanishing point and swing
      the corner keys sideways.
 
-     `is-lit` holds the key for LIT_MS in `Keypad.tsx` (`LAUNCH_UP_MS +
+     `is-lit` holds the key for LIT_MS in `usePressPop.ts` (`LAUNCH_UP_MS +
      APEX_DWELL_MS`) so a quick tap is seen; `:active` keeps a held finger lit.
      The hold is longer than the rise, so the key stands at full extension for
      a visible moment. If a press reads as too brief, the dwell is the knob.
@@ -1486,7 +1345,9 @@
      No ring, glow or cast shadow by design. The launch is one transform plus
      the flood's opacity; nothing repaints from press to release. */
   .keypad-key.is-lit,
-  .keypad-key:active {
+  .keypad-key:active,
+  .qf-chip.is-lit,
+  .qf-chip:active {
     transform: perspective(560px) translateZ(calc(var(--keypad-pop) * 30px))
       translateY(calc(var(--keypad-pop) * -4px)) scale(calc(1 + var(--keypad-pop) * 0.05));
     color: var(--color-heat-ink);
@@ -1499,12 +1360,16 @@
       color var(--duration-fast) var(--ease-standard);
   }
   .keypad-key.is-lit::after,
-  .keypad-key:active::after {
+  .keypad-key:active::after,
+  .qf-chip.is-lit::after,
+  .qf-chip:active::after,
+  .qf-chip[aria-pressed='true']::after {
     opacity: 1;
   }
   /* The glyph scales on top of the cap so the number jumps out, and sits
      above the flood layer. */
-  .keypad-digit {
+  .keypad-digit,
+  .qf-label {
     position: relative;
     z-index: 2;
     display: block;
@@ -1513,15 +1378,16 @@
     transition: transform var(--duration-launch-digit-down) var(--ease-launch-down);
   }
   .keypad-key.is-lit .keypad-digit,
-  .keypad-key:active .keypad-digit {
+  .keypad-key:active .keypad-digit,
+  .qf-chip.is-lit .qf-label,
+  .qf-chip:active .qf-label {
     transform: scale(calc(1 + var(--keypad-pop) * 0.07));
     /* The glyph leaves 30ms after the cap and catches up at the apex, so the
        two do not move as one rigid body. */
     transition: transform var(--duration-launch-up) var(--ease-launch) var(--delay-launch-digit);
   }
-  /* The compact pads mount inside `.edit-pad-exp-in`, which must clip for the
-     0fr to 1fr reveal to animate. A full pop would be sliced at the fold, so
-     they take a gentle lift. */
+  /* The Settings quick-fare editor's pad sits in a fold that clips, which would
+     slice a full pop, so its keys take a gentle lift. */
   .keypad-key.is-compact {
     --keypad-pop: 1;
     /* Corner radius is absolute, so a 58px key needs a smaller one than a
@@ -1551,8 +1417,8 @@
 
      Armed by `is-busy` on the shared tray, because the quick fares are a
      sibling of the keypad. Held while any key is up, so fast typing does not
-     strobe. The compact pads never carry `.console-tray`, so none of this
-     reaches the edit sheet.
+     strobe. The compact pad never carries `.console-tray`, so none of this
+     reaches the Settings sheet.
 
      It fades opacity only; animating the tray's `background` would repaint
      the largest box in the console every frame.
@@ -1583,60 +1449,49 @@
   }
 
   /* ---- quick-fare column ----
-     Flat pills, visibly not digit keys. A pill fills in the category accent
-     (--qf-accent, set inline) while the amount equals its preset. */
+     Tinted, so visibly not digit keys, but they pop like one. A chip stays
+     flooded in the category accent (--qf-accent, set inline) while the amount
+     equals its preset. */
   .qf-col {
-    /* Above the tray scrim, since the chips are unpositioned. A stacking
-       context is safe here: the launched key is outside this column and still
-       paints over it. */
-    position: relative;
-    z-index: 1;
+    /* No stacking context here: it would trap a popped chip beneath the keys
+       and paint the resting ones over a popped key. */
     display: flex;
     flex: 0 0 26%;
     min-width: 0;
     flex-direction: column;
-    gap: 8px;
+    gap: 9px;
     padding-left: 10px;
     border-left: 1px solid var(--color-line);
   }
   .qf-chip {
+    --key-flood: var(--qf-accent);
+    /* Positioned, like the keys, so the tray's scrim paints behind it. */
+    position: relative;
+    display: grid;
     flex: 1;
+    place-items: center;
     min-height: 0;
     border: 0;
-    border-radius: 100px;
-    padding: 0 4px;
-    font-size: 16px;
-    font-weight: 750;
-    color: var(--color-amber);
+    border-radius: 18px;
+    font-size: 17px;
+    font-weight: 700;
+    color: color-mix(in srgb, var(--color-amber) 62%, var(--color-ink));
     letter-spacing: -0.01em;
     background: var(--color-amber-soft);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 22%, transparent);
     cursor: pointer;
-    /* Transitions fire only on a pick. No `will-change`: a chip animates only
-       its own press, so the hint would be a permanent texture for nothing. */
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    /* The same fall as a key; see `.keypad-key`. */
     transition:
-      transform var(--duration-fast) var(--ease-standard),
-      box-shadow var(--duration-fast) var(--ease-standard),
-      background var(--duration-fast) var(--ease-standard),
+      transform var(--duration-launch-down) var(--ease-launch-down),
       color var(--duration-fast) var(--ease-standard);
   }
-  .qf-chip:active {
-    transform: scale(0.94);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 30%, transparent);
+  .qf-chip[aria-pressed='true'] {
+    color: var(--color-heat-ink);
   }
   .qf-pound {
-    color: color-mix(in srgb, var(--color-amber) 55%, var(--color-muted));
-    font-size: 12px;
+    font-size: 13px;
     margin-right: 1px;
-    transition: color var(--duration-fast) var(--ease-standard);
-  }
-  .qf-chip.is-on {
-    background: var(--qf-accent);
-    color: var(--color-heat-ink);
-    box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--qf-accent) 65%, transparent);
-  }
-  .qf-chip.is-on .qf-pound {
-    color: var(--color-qf-on-pound);
   }
 
   /* ---- settings gear ---- */
@@ -2151,42 +2006,27 @@
   }
 
   /* ---- split Add row: one half per payment method ---- */
-  /* The console has no spare height, so the halves occupy exactly the row a
-     single button would: 17px padding twice plus one 17px line. The stacked
-     kicker and word sit inside that and do not set it. */
   .add-split-row {
     position: relative;
     display: flex;
-    gap: 8px;
+    gap: 9px;
   }
   .add-split-half {
     display: flex;
     flex: 1 1 0;
-    min-height: calc(17px * 2 + 17px * 1.5);
-    flex-direction: column;
+    min-height: 58px;
     align-items: center;
     justify-content: center;
-    gap: 1px;
-  }
-  /* Names the action above the method, so a half reads as one press. */
-  .add-split-kicker {
-    font-size: 9px;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    opacity: 0.62;
-  }
-  .add-split-word {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
+    gap: 9px;
     font-size: 17px;
-    font-weight: 800;
-    line-height: 1.1;
+    font-weight: 750;
   }
-  .add-split-icon {
-    font-size: 16px;
+  .add-split-half svg,
+  .add-split-ok svg,
+  .seg-option svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
   }
   /* Overlays the halves for the flash; inherits its green from
      `.add-button-ok`. */
@@ -2348,9 +2188,9 @@
     background: color-mix(in srgb, var(--mc) 14%, transparent);
     color: var(--mc);
   }
-  .pay-tag-icon {
-    font-size: 10px;
-    line-height: 1;
+  .pay-tag svg {
+    width: 12px;
+    height: 12px;
   }
   .pay-tag-none {
     padding: 2px 7px;
@@ -2494,10 +2334,8 @@
   }
   .pay-sw {
     flex: 0 0 auto;
-    width: 11px;
-    height: 11px;
-    border-radius: 3px;
-    background: var(--mc);
+    width: 18px;
+    color: var(--mc);
   }
   .pay-done {
     background: var(--color-panel);
@@ -2508,107 +2346,14 @@
     scale: 0.98;
   }
 
-  /* ---- edit sheet: category chips ---- */
-  /* The accent is set inline via --chip-accent. The add console uses its
-     segmented control instead. */
-  .cat-chip {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 12px 10px;
-    border: 1.5px solid var(--color-line);
-    border-radius: 14px;
-    background: var(--color-panel);
-    font-size: 13.5px;
-    font-weight: 700;
-    color: var(--color-ink-2);
-    transition:
-      border-color var(--duration-fast) var(--ease-standard),
-      background var(--duration-fast) var(--ease-standard),
-      color var(--duration-fast) var(--ease-standard);
+  /* ---- edit sheet ----
+     Nearly full height, so the pad gets the same room as on Today. */
+  .edit-sheet {
+    height: calc(100svh - 22px);
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
   }
-  .cat-chip-dot {
-    flex: 0 0 auto;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--chip-accent);
-  }
-  .cat-chip.is-selected {
-    border-color: color-mix(in srgb, var(--chip-accent) 55%, transparent);
-    background: color-mix(in srgb, var(--chip-accent) 10%, var(--color-panel));
-    color: var(--color-ink);
-  }
-
-  /* ---- edit sheet: cash/card chips ---- */
-  /* The method colour is set inline via --mc, never the category accent. */
-  .pay-chip {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    padding: 12px 10px;
-    border: 1.5px solid var(--color-line);
-    border-radius: 14px;
-    background: var(--color-panel);
-    font-size: 13.5px;
-    font-weight: 700;
-    color: var(--color-ink-2);
-    transition:
-      border-color var(--duration-fast) var(--ease-standard),
-      background var(--duration-fast) var(--ease-standard),
-      color var(--duration-fast) var(--ease-standard);
-  }
-  .pay-chip-icon {
-    font-size: 15px;
-    line-height: 1;
-    filter: grayscale(0.4) opacity(0.6);
-    transition: filter var(--duration-fast) var(--ease-standard);
-  }
-  .pay-chip.is-selected {
-    border-color: color-mix(in srgb, var(--mc) 55%, transparent);
-    background: color-mix(in srgb, var(--mc) 10%, var(--color-panel));
-    color: var(--mc);
-  }
-  .pay-chip.is-selected .pay-chip-icon {
-    filter: none;
-  }
-
-  /* ---- edit sheet: the rule under the tappable amount ----
-     The accent is set inline via --edit-accent. */
-  .edit-amt-rule {
-    height: 3px;
-    width: 40px;
-    margin: 10px auto 2px;
-    border-radius: 100px;
-    background: var(--color-line);
-    transition:
-      background var(--duration-base) var(--ease-standard),
-      width var(--duration-base) var(--ease-standard);
-  }
-  .edit-amt-rule.is-live {
-    width: 64px;
-    background: var(--edit-accent, var(--color-amber));
-  }
-
-  /* ---- edit sheet: keypad reveal ----
-     The row animates 0fr to 1fr so the sheet grows in place. The keypad
-     mounts with the reveal, which keeps it out of the accessibility tree until
-     it is on screen. */
-  .edit-pad-exp {
-    display: grid;
-    grid-template-rows: 0fr;
-    transition: grid-template-rows var(--duration-base) var(--ease-standard);
-  }
-  .edit-pad-exp.is-open {
-    grid-template-rows: 1fr;
-  }
-  .edit-pad-exp > .edit-pad-exp-in {
-    min-height: 0;
-    overflow: hidden;
+  .edit-delete {
+    color: color-mix(in srgb, var(--color-red) 78%, var(--color-ink));
   }
 
   /* ---- splash loading pulse ---- */
@@ -2656,7 +2401,11 @@
   .keypad-key.is-lit,
   .keypad-key:active,
   .keypad-key.is-lit .keypad-digit,
-  .keypad-key:active .keypad-digit {
+  .keypad-key:active .keypad-digit,
+  .qf-chip.is-lit,
+  .qf-chip:active,
+  .qf-chip.is-lit .qf-label,
+  .qf-chip:active .qf-label {
     transform: none;
   }
 

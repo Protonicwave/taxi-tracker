@@ -1,47 +1,58 @@
+import type { CSSProperties } from 'react';
 import { cn } from '@/lib/cn';
 import { formatGBP, formatGBPWhole } from '@/lib/currency';
-import { formatMonthLong, formatMonthShort, formatWeekday, parseISODate } from '@/lib/date';
-import type { CalendarUsualWeek, CalendarWeekDay, CalendarWeekSummary } from './weekSelection';
+import { formatMonthLong, formatWeekday, parseISODate } from '@/lib/date';
+import type {
+  CalendarUsualWeek,
+  CalendarWeekDay,
+  CalendarWeekListItem,
+  CalendarWeekSummary,
+} from './weekSelection';
+import { WEEKDAY_NAMES } from './weekdayNames';
+import { WeekList } from './WeekList';
 
 /**
- * Bars are scaled to the personal p90, not the week's best day, so a quiet
- * week looks quiet and the bars agree with the month grid's shading.
+ * Columns are scaled to the personal p90, not the week's best day, so a quiet
+ * week looks quiet and the columns agree with the month grid's shading.
  */
 export function WeekBody({
   summary,
   scale,
   usual,
+  earlier,
   today,
   onOpenDay,
+  onOpenWeek,
 }: {
   summary: CalendarWeekSummary;
-  /** The personal p90 in GBP, which a full bar stands for. */
+  /** The personal p90 in GBP, which a full column stands for. */
   scale: number;
   usual: CalendarUsualWeek | null;
+  earlier: readonly CalendarWeekListItem[];
   /** The working day, which decides whether the week has finished. */
   today: string;
   onOpenDay: (date: string) => void;
+  onOpenWeek: (weekStart: string) => void;
 }) {
   return (
-    <div className="cal-stage">
-      <div className="cal-week">
-        <div className="cal-wdays">
-          {summary.days.map((day) => (
-            <WeekDayRow key={day.date} day={day} scale={scale} onOpen={onOpenDay} />
-          ))}
-        </div>
-        {/* An unworked week shows no comparison. */}
-        {usual !== null && summary.daysWorked > 0 ? (
-          <UsualWeekLine summary={summary} usual={usual} today={today} />
-        ) : null}
+    <>
+      <div className="cal-cols">
+        {summary.days.map((day) => (
+          <DayColumn key={day.date} day={day} scale={scale} onOpen={onOpenDay} />
+        ))}
       </div>
-    </div>
+      {/* An unworked week shows no comparison. */}
+      {usual !== null && summary.daysWorked > 0 ? (
+        <UsualWeekLine summary={summary} usual={usual} today={today} />
+      ) : null}
+      {earlier.length > 0 ? (
+        <WeekList title="Earlier weeks" weeks={earlier} onOpenWeek={onOpenWeek} />
+      ) : null}
+    </>
   );
 }
 
-const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-function WeekDayRow({
+function DayColumn({
   day,
   scale,
   onOpen,
@@ -53,17 +64,14 @@ function WeekDayRow({
   const date = parseISODate(day.date);
   const worked = day.state === 'worked';
   const future = day.state === 'future';
-
-  // Clamped so a day above p90 fills the track and any worked day keeps a
-  // visible stub.
-  const width = worked && scale > 0 ? Math.max(4, Math.min(100, (day.total / scale) * 100)) : 0;
-
   const named = `${formatWeekday(date)} ${String(day.day)} ${formatMonthLong(date)}`;
+  // Any worked day keeps a visible stub. `scale` is above 0 once a day is worked.
+  const height = Math.max(16, Math.min(1, day.total / scale) * 120);
 
   return (
     <button
       type="button"
-      className={cn('cal-wday', !worked && 'off', future && 'future', day.isToday && 'today')}
+      className={cn('cal-col', !worked && 'empty', day.isToday && 'today')}
       disabled={future}
       aria-label={
         future
@@ -74,22 +82,22 @@ function WeekDayRow({
         onOpen(day.date);
       }}
     >
-      <span className="cal-wday-name">
+      <span className={cn('cal-col-amt', worked && 'mono')}>
+        {worked ? formatGBPWhole(day.total) : future ? '' : 'off'}
+      </span>
+      <span
+        className={cn('cal-col-bar', day.bin !== null && `heat b${String(day.bin)}`)}
+        style={
+          {
+            '--column': day.weekday,
+            height: worked ? `${String(height)}px` : undefined,
+          } as CSSProperties
+        }
+      />
+      <span className="cal-col-day">
         {WEEKDAY_NAMES[day.weekday]}
-        <span>
-          {day.day} {formatMonthShort(date)}
-        </span>
-      </span>
-      <span className="cal-wday-track">
-        {worked ? (
-          <span
-            className={cn('cal-wday-bar', day.bin === 5 && 'hot')}
-            style={{ width: `${String(width)}%` }}
-          />
-        ) : null}
-      </span>
-      <span className="cal-wday-amt mono">
-        {worked ? formatGBP(day.total) : future ? '—' : 'off'}
+        <br />
+        {day.day}
       </span>
     </button>
   );
@@ -113,31 +121,25 @@ function UsualWeekLine({
   // Compared in whole pounds as displayed, so a 40p gap reads as level rather
   // than "£0 above".
   const gap = Math.round(usual.difference);
-  const good = gap >= 0;
   const over = `${formatGBPWhole(usual.usual)} over the last ${String(usual.sampleSize)}`;
 
   return (
-    <p className={cn('cal-wcompare', !running && good && 'good')}>
-      <span className="cal-wcompare-ic" aria-hidden="true">
-        {running || gap === 0 ? '●' : good ? '▲' : '▼'}
-      </span>
-      <span>
-        {running ? (
-          <>
-            Week still running — <b>{formatGBPWhole(summary.total)}</b> of a usual{' '}
-            <b>{formatGBPWhole(usual.usual)}</b>.
-          </>
-        ) : gap === 0 ? (
-          <>Level with your usual week ({over}).</>
-        ) : (
-          <>
-            <b>
-              {formatGBPWhole(Math.abs(gap))} {good ? 'above' : 'below'}
-            </b>{' '}
-            your usual week ({over}).
-          </>
-        )}
-      </span>
+    <p className={cn('cal-wcompare', !running && gap > 0 && 'good')}>
+      {running ? (
+        <>
+          Week still running: <b>{formatGBPWhole(summary.total)}</b> of a usual{' '}
+          <b>{formatGBPWhole(usual.usual)}</b>.
+        </>
+      ) : gap === 0 ? (
+        <>Level with your usual week ({over}).</>
+      ) : (
+        <>
+          <b>
+            {formatGBPWhole(Math.abs(gap))} {gap > 0 ? 'above' : 'below'}
+          </b>{' '}
+          your usual week ({over}).
+        </>
+      )}
     </p>
   );
 }

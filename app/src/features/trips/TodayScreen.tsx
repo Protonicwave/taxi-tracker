@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDayBoundary } from '@/data/day-boundary';
-import { useQuickFares } from '@/data/quick-fares';
 import { addFare, useTransactions } from '@/data/transactions';
 import { CATEGORY_META } from '@/domain/category';
 import type { FareCategory, PaymentMethod } from '@/domain/transaction';
@@ -10,16 +9,16 @@ import { cn } from '@/lib/cn';
 import { formatDayMonth, formatWeekday, parseISODate } from '@/lib/date';
 import { playSound } from '@/lib/sfx';
 import { useShiftNow } from '@/lib/useShiftNow';
-import { Keypad, type KeypadKey } from '@/ui/Keypad';
+import type { KeypadKey } from '@/ui/Keypad';
 import { Meter } from '@/ui/Meter';
 import { Segmented } from '@/ui/Segmented';
 import { useShowToast } from '@/ui/toast-context';
 import { AddTripActions } from './AddTripActions';
 import { AmountDisplay } from './AmountDisplay';
+import { AmountPad } from './AmountPad';
 import { AmountRule } from './AmountRule';
 import { amountToInput, applyKey, parseAmount } from './amount';
 import { CATEGORY_OPTIONS } from './categoryOptions';
-import { QuickFares } from './QuickFares';
 import { SyncIndicator } from './SyncIndicator';
 import { selectTodayEntries } from './todaySelection';
 import { TripEditSheet } from './TripEditSheet';
@@ -34,9 +33,6 @@ import { useTripEditing } from './useTripEditing';
  */
 export function TodayScreen() {
   const { transactions, status, fromCache, pendingWrites, error } = useTransactions();
-  // Defaults arrive at once while the stored presets load, so there is no
-  // layout shift.
-  const { amounts: quickFares } = useQuickFares();
 
   // The working day, not the calendar day: between midnight and the boundary,
   // fares are logged to the night before. The clock is live, so a screen left
@@ -54,18 +50,11 @@ export function TodayScreen() {
 
   const [category, setCategory] = useState<FareCategory>('standard_fare');
   const [amount, setAmount] = useState('');
-  // The rack focus dims the other keys and the quick fares, a sibling of the
-  // keypad, so the flag goes on the shared tray. It is toggled directly rather
-  // than held in state, which re-rendered the whole screen twice per digit.
-  const trayRef = useRef<HTMLDivElement | null>(null);
-  const setPadBusy = useCallback((busy: boolean) => {
-    trayRef.current?.classList.toggle('is-busy', busy);
-  }, []);
-
   // Stable, via the functional update, so the memoised pad is not rebuilt.
   const pressKey = useCallback((key: KeypadKey) => {
     setAmount((current) => applyKey(current, key));
   }, []);
+  const pickQuickFare = (preset: number) => setAmount(amountToInput(preset));
   const [tripsOpen, setTripsOpen] = useState(false);
   const { editingId, setEditingId, justSavedId, persist, saveEdit, removeTrip } = useTripEditing();
   // Names the save confirmation only; the method never carries to the next
@@ -142,7 +131,8 @@ export function TodayScreen() {
       <Meter
         label={`${dayLabel}’s takings`}
         amount={total}
-        tripCount={tripCount}
+        sub={`${String(tripCount)} ${tripCount === 1 ? 'trip' : 'trips'}`}
+        revealKey="today-total"
         loading={status !== 'ready'}
         onOpen={() => setTripsOpen(true)}
       />
@@ -163,17 +153,7 @@ export function TodayScreen() {
         <AmountDisplay value={amount} className="mt-2.5 mb-1" />
         <AmountRule value={amount} category={category} />
 
-        {/* `setPadBusy` toggles `is-busy` on this node directly, so className
-            must stay constant or a render will wipe it mid-press. */}
-        <div ref={trayRef} className="keypad-tray console-tray">
-          <Keypad onKey={pressKey} accent={accent} onBusyChange={setPadBusy} />
-          <QuickFares
-            amounts={quickFares}
-            value={amount}
-            accent={accent}
-            onPick={(preset) => setAmount(amountToInput(preset))}
-          />
-        </div>
+        <AmountPad value={amount} accent={accent} onKey={pressKey} onPick={pickQuickFare} />
 
         <AddTripActions
           enabled={canAdd || savedMethod !== null}

@@ -1,17 +1,17 @@
-import type { CSSProperties } from 'react';
 import { PAYMENT_META } from '@/domain/payment';
+import type { PaymentMethod } from '@/domain/transaction';
 import { formatDayMonthShort, parseISODate } from '@/lib/date';
-import { paymentColourVar } from '@/lib/paymentColour';
+import { PaymentIcon } from '@/ui/icons';
 import type { PaymentSplit, PaymentSplitAnswer } from './calendarSelection';
 
 /**
- * The cash/card split of the period on screen. `summarisePaymentSplit` decides
- * the state; this only renders it. Every state keeps the same height so
- * changing months never shifts the calendar, and only an answer is tappable.
+ * The cash/card split of the period on screen, inside the takings panel.
+ * `summarisePaymentSplit` decides the state; this only renders it. Only an
+ * answer is tappable.
  */
 export function PaymentSplitStrip({ split, onOpen }: { split: PaymentSplit; onOpen: () => void }) {
   if (split.state === 'absent') {
-    // `visibility: hidden` keeps the height without the line.
+    // Keeps the height, so the panel never jumps between periods.
     return <div className="cal-split gone" aria-hidden="true" />;
   }
 
@@ -35,13 +35,10 @@ function shortDate(iso: string): string {
 
 function LockedLine({ methodFrom }: { methodFrom: string | null }) {
   return (
-    <p className="cal-split locked">
-      <span className="cal-split-lock" aria-hidden="true">
-        🔒
-      </span>
+    <p className="cal-split-locked">
       {methodFrom === null
         ? 'Cash and card not recorded yet'
-        : `Cash/card recorded from ${shortDate(methodFrom)}`}
+        : `Cash and card recorded from ${shortDate(methodFrom)}`}
     </p>
   );
 }
@@ -60,28 +57,24 @@ function AnswerLine({ split, onOpen }: { split: PaymentSplitAnswer; onOpen: () =
       }
       onClick={onOpen}
     >
-      {from === null ? null : <span className="cal-split-from">From {from}</span>}
-      <span className="cal-split-pair" aria-hidden="true">
-        <Lot method="cash" percent={split.cashPercent} />
-        <span className="cal-split-sep" />
-        <Lot method="card" percent={split.cardPercent} />
+      <span className="cal-split-bar" aria-hidden="true">
+        <span className="cash" style={{ flexGrow: split.cashPercent }} />
+        <span className="card" style={{ flexGrow: split.cardPercent }} />
       </span>
-      <span className="cal-split-chev" aria-hidden="true">
-        ›
+      <span className="cal-split-text" aria-hidden="true">
+        <Lot method="cash" percent={split.cashPercent} />
+        {from === null ? null : <span>from {from}</span>}
+        <Lot method="card" percent={split.cardPercent} />
       </span>
     </button>
   );
 }
 
-function Lot({ method, percent }: { method: 'cash' | 'card'; percent: number }) {
-  const meta = PAYMENT_META[method];
+function Lot({ method, percent }: { method: PaymentMethod; percent: number }) {
   return (
-    <span
-      className="cal-split-lot"
-      style={{ '--mc': paymentColourVar(meta.colour) } as CSSProperties}
-    >
-      <span className="cal-split-glyph">{meta.icon}</span>
-      {percent}%
+    <span className={`cal-split-lot ${method}`}>
+      <PaymentIcon method={method} />
+      {PAYMENT_META[method].label} {percent}%
     </span>
   );
 }

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import { cn } from '@/lib/cn';
 import { playSound } from '@/lib/sfx';
+import { usePressPop } from '@/ui/usePressPop';
 import { amountToInput, formatAmount } from './amount';
 
 interface QuickFaresProps {
@@ -12,6 +12,8 @@ interface QuickFaresProps {
   accent: string;
   /** Fill the amount with the preset in pounds. It does not save. */
   onPick: (amount: number) => void;
+  /** As on `Keypad`: called when a chip goes up or comes down. */
+  onBusyChange?: (busy: boolean) => void;
 }
 
 /** Chip label: whole pounds bare ("5"), otherwise two decimals ("7.50"). */
@@ -24,7 +26,8 @@ function chipLabel(input: string): string {
  * Preset fare chips beside the keypad. A tap only fills the amount; Add is
  * still the confirm.
  */
-export function QuickFares({ amounts, value, accent, onPick }: QuickFaresProps) {
+export function QuickFares({ amounts, value, accent, onPick, onBusyChange }: QuickFaresProps) {
+  const pressable = usePressPop(onBusyChange);
   return (
     <div
       role="group"
@@ -46,16 +49,20 @@ export function QuickFares({ amounts, value, accent, onPick }: QuickFaresProps) 
             aria-pressed={lit}
             // A chip saves nothing, so it gets the key tick, not the Saved
             // sound. `playSound` applies the sound settings.
-            onClick={() => {
+            {...pressable(() => {
               playSound('tick');
               onPick(amount);
-            }}
-            className={cn('qf-chip mono', lit && 'is-on')}
+            })}
+            // Constant, as `usePressPop` requires: the stylesheet reads the
+            // matching state from `aria-pressed`.
+            className="qf-chip mono"
           >
-            <span className="qf-pound" aria-hidden="true">
-              £
+            <span className="qf-label">
+              <span className="qf-pound" aria-hidden="true">
+                £
+              </span>
+              {chipLabel(input)}
             </span>
-            {chipLabel(input)}
           </button>
         );
       })}
